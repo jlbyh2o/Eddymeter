@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { InternetRequiredNotice } from "@/components/internet-required-notice";
 import { fetchReferenceData, geoDataOffline } from "@/lib/api";
+import { referenceDataQueryKey } from "@/lib/settings";
 
 /**
  * Shows a notice when AS and country lookups are unavailable because the
@@ -8,7 +9,7 @@ import { fetchReferenceData, geoDataOffline } from "@/lib/api";
  */
 export function ReferenceDataNotice() {
   const referenceData = useQuery({
-    queryKey: ["reference-data"],
+    queryKey: referenceDataQueryKey,
     queryFn: ({ signal }) => fetchReferenceData(signal),
     refetchInterval: 5 * 60_000,
   });

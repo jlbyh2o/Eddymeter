@@ -4,6 +4,7 @@ import {
   apiFetch,
   fetchHealth,
   fetchReferenceData,
+  fieldError,
   geoDataOffline,
   isUnauthorized,
 } from "./api";
@@ -51,6 +52,30 @@ describe("apiFetch", () => {
     await apiFetch("/api/users");
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(init.headers).not.toHaveProperty("Content-Type");
+  });
+
+  it("carries the server's messages for invalid fields", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          {
+            error: "Port 2055 is listed more than once.",
+            fields: { listen_addrs: "Port 2055 is listed more than once.", bad: 3 },
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const error = await apiFetch("/api/settings/collection", { method: "PUT", body: {} }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).fields).toEqual({
+      listen_addrs: "Port 2055 is listed more than once.",
+    });
+    expect(fieldError(error, "listen_addrs")).toBe("Port 2055 is listed more than once.");
+    expect(fieldError(new Error("x"), "listen_addrs")).toBeUndefined();
   });
 
   it("returns undefined for 204 No Content", async () => {

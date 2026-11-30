@@ -1,0 +1,132 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"slices"
+	"testing"
+
+	"github.com/jlbyh2o/Flowalyzer/internal/collector"
+	"github.com/jlbyh2o/Flowalyzer/internal/flow"
+	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Flowalyzer/internal/settings/settingstest"
+)
+
+func newSettings(t *testing.T) *settings.Service {
+	t.Helper()
+	svc := settings.New(settings.Options{Store: settingstest.NewStore(), Logger: slog.New(slog.DiscardHandler)})
+	if err := svc.Load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return svc
+}
+
+func TestRetentionApplier(t *testing.T) {
+	svc := newSettings(t)
+	var applied []int
+	fail := false
+	svc.AddApplier(retentionApplier(func(_ context.Context, days int) error {
+		if fail {
+			return errors.New("ClickHouse is unavailable")
+		}
+		applied = append(applied, days)
+		return nil
+	}))
+	ctx := context.Background()
+
+	if _, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 14}); err != nil {
+		t.Fatal(err)
+	}
+	// Other sections don't touch the retention.
+	if _, err := svc.SetExport(ctx, settings.Export{RawRowCap: 10}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(applied, []int{14}) {
+		t.Errorf("applied = %v, want [14]", applied)
+	}
+
+	fail = true
+	if _, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 60}); err == nil {
+		t.Error("a retention that could not be applied was accepted")
+	}
+	if got := svc.Get().Retention.FlowDays; got != 14 {
+		t.Errorf("retention = %d, want 14 kept", got)
+	}
+}
+
+func TestPipelineAppliesListenAddrs(t *testing.T) {
+	c, err := collector.New(collector.Config{Listen: []string{"127.0.0.1:0"}},
+		flow.SinkFunc(func([]flow.Record) {}), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Listen(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- c.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	p := &pipeline{collector: c}
+
+	svc := newSettings(t)
+	svc.AddApplier(p.applySettings)
+
+	// A free port is opened at once.
+	free, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	freeAddr := free.LocalAddr().(*net.UDPAddr).AddrPort()
+	_ = free.Close()
+	if _, err := svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{freeAddr.String()}}); err != nil {
+		t.Fatalf("SetCollection: %v", err)
+	}
+	if got := c.Addrs(); len(got) != 1 || got[0] != freeAddr {
+		t.Fatalf("Addrs = %v, want [%v]", got, freeAddr)
+	}
+
+	// A port in use is rejected with the reason, and the collector keeps
+	// its socket.
+	busy, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = busy.Close() }()
+	before := c.Addrs()
+	_, err = svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{busy.LocalAddr().String()}})
+	v, ok := errors.AsType[*settings.ValidationError](err)
+	if !ok || v.Fields["listen_addrs"] == "" {
+		t.Fatalf("SetCollection with a port in use = %v, want a listen_addrs error", err)
+	}
+	if got := c.Addrs(); !slices.Equal(got, before) {
+		t.Errorf("Addrs = %v, want %v kept", got, before)
+	}
+	if problems := p.ListenProblems(); len(problems) != 0 {
+		t.Errorf("ListenProblems = %v, want none: the old sockets are still open", problems)
+	}
+	if !slices.Equal(svc.Get().Collection.ListenAddrs, []string{freeAddr.String()}) {
+		t.Errorf("a rejected change was saved: %v", svc.Get().Collection.ListenAddrs)
+	}
+
+	// With FLOWALYZER_FLOW_ADDRS set, saved changes don't move the
+	// collector.
+	p.listenOverridden = true
+	if _, err := svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{busy.LocalAddr().String()}}); err != nil {
+		t.Fatalf("SetCollection with an override: %v", err)
+	}
+	if got := c.Addrs(); !slices.Equal(got, before) {
+		t.Errorf("Addrs = %v, want %v kept", got, before)
+	}
+	if got := p.ListenOverride(); !slices.Equal(got, []string{freeAddr.String()}) {
+		t.Errorf("ListenOverride = %v", got)
+	}
+}

@@ -631,3 +631,99 @@ func TestLoadRemovesTempFiles(t *testing.T) {
 		t.Errorf("iana files = %v", got)
 	}
 }
+
+func TestRequestCheckChecksEveryDatasetNow(t *testing.T) {
+	f := newFixture(t)
+	f.srv.publish("2026-11", buildASDB(t, defaultAS), buildCountryDB(t, defaultCountries))
+	m := f.manager(t)
+	if m.Checking() {
+		t.Fatal("Checking before Run")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		m.Run(ctx)
+		close(done)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+	waitIdle := func() {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for m.Checking() || m.LookupAS(cloudflare) == 0 {
+			if time.Now().After(deadline) {
+				t.Fatal("the check never finished")
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	waitIdle()
+	f.srv.takeRequests()
+
+	// Nothing is due an hour later, but a requested check looks anyway.
+	f.clock.Advance(time.Hour)
+	m.RequestCheck()
+	if !m.Checking() {
+		t.Error("Checking = false right after RequestCheck")
+	}
+	m.RequestCheck() // Merged with the pending request.
+	waitIdle()
+
+	requests := f.srv.takeRequests()
+	if !slices.ContainsFunc(requests, func(r string) bool { return strings.Contains(r, "/iana/") }) {
+		t.Errorf("requests = %v, want the IANA registries", requests)
+	}
+	for _, st := range m.Status() {
+		if !st.CheckedAt.Equal(f.clock.Now()) || st.State != StateOK {
+			t.Errorf("status after a requested check = %+v", st)
+		}
+	}
+}
+
+func TestRequestCheckDuringACheckRunsAnother(t *testing.T) {
+	f := newFixture(t)
+	f.srv.publish("2026-11", buildASDB(t, defaultAS), buildCountryDB(t, defaultCountries))
+	m := f.manager(t)
+
+	// A scheduled check is under way when the request arrives: the request
+	// is queued, not dropped, and Checking stays true until it is done.
+	m.checkMu.Lock()
+	m.checkRunning = true
+	m.checkMu.Unlock()
+	m.RequestCheck()
+	m.checkMu.Lock()
+	m.checkRunning = false
+	m.checkMu.Unlock()
+	if !m.Checking() {
+		t.Fatal("Checking = false with a request queued")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		m.Run(ctx)
+		close(done)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+	// Run's first pass is scheduled; the queued request then forces a
+	// second one, which ends with nothing pending.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		m.checkMu.Lock()
+		pending := m.checkPending
+		m.checkMu.Unlock()
+		if !pending && !m.Checking() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the requested check never ran")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}

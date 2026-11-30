@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,6 +16,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/flow"
 	"github.com/jlbyh2o/Flowalyzer/internal/ingest"
 	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
+	"github.com/jlbyh2o/Flowalyzer/internal/settings"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 )
 
@@ -33,18 +36,24 @@ type pipeline struct {
 	writer     *ingest.Writer
 	conn       driver.Conn
 
+	// listenOverridden is set when FLOWALYZER_FLOW_ADDRS sets the listen
+	// addresses, so the settings don't.
+	listenOverridden bool
+
 	// Each stage runs until its own context is canceled, so stop can shut
 	// them down in order rather than all at once.
 	stopCollector, stopDevices, stopInterfaces, stopWriter context.CancelFunc
 	collectorDone, devicesDone, interfacesDone, writerDone chan struct{}
 }
 
-// startPipeline starts receiving flows. ctx bounds startup only; call stop
-// to shut the pipeline down.
+// startPipeline starts receiving flows on the listen addresses from the
+// settings, unless FLOWALYZER_FLOW_ADDRS overrides them. ctx bounds startup
+// only; call stop to shut the pipeline down.
 func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 	pg *pgxpool.Pool, geo ingest.GeoLookup, knownPort func(protocol uint8, port uint16) bool,
+	listen []string,
 ) (*pipeline, error) {
-	p := &pipeline{log: logger}
+	p := &pipeline{log: logger, listenOverridden: len(cfg.FlowAddrs) > 0}
 
 	p.devices = devices.New(devices.Options{Store: devices.NewPostgresStore(pg), Logger: logger})
 	if err := p.devices.Load(ctx); err != nil {
@@ -72,14 +81,23 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 		p.writer.Push(records)
 	}))
 
-	addrs := cfg.FlowAddrs
-	if len(addrs) == 0 {
-		addrs = config.DefaultFlowAddrs
+	addrs := listen
+	if p.listenOverridden {
+		addrs = cfg.FlowAddrs
 	}
 	p.collector, err = collector.New(collector.Config{Listen: addrs}, p.gate, logger)
 	if err == nil {
-		// Listen now so a port that is already in use stops startup.
-		err = p.collector.Listen()
+		if p.listenOverridden {
+			// Listen now so a port that is already in use stops startup.
+			err = p.collector.Listen()
+		} else {
+			// Ports from the settings that can't be opened don't stop
+			// startup: the web UI must come up so an admin can change them.
+			for _, e := range p.collector.ListenAvailable() {
+				logger.Error("could not open a flow port; change it on the Settings page",
+					slog.Any("error", e))
+			}
+		}
 	}
 	if err != nil {
 		p.stopWriter()
@@ -97,6 +115,50 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 		}
 	})
 	return p, nil
+}
+
+// applySettings is a settings.Applier that moves the collector to new
+// listen addresses. If one can't be opened, the collector keeps its old
+// addresses and the change is rejected with the reason.
+func (p *pipeline) applySettings(_ context.Context, old, next settings.Settings) error {
+	if p.listenOverridden || slices.Equal(old.Collection.ListenAddrs, next.Collection.ListenAddrs) {
+		return nil
+	}
+	err := p.collector.SetListen(next.Collection.ListenAddrs)
+	if listenErr, ok := errors.AsType[*collector.ListenError](err); ok {
+		return settings.FieldError("listen_addrs", listenErr.Reason())
+	}
+	return err
+}
+
+// ListenOverride returns the listen addresses set by FLOWALYZER_FLOW_ADDRS,
+// or nil if it is not set.
+func (p *pipeline) ListenOverride() []string {
+	if !p.listenOverridden {
+		return nil
+	}
+	return p.collector.ListenConfig()
+}
+
+// ListenProblems explains, for each configured listen address the collector
+// could not open, why not.
+func (p *pipeline) ListenProblems() []string {
+	failures := p.collector.ListenFailures()
+	out := make([]string, len(failures))
+	for i, f := range failures {
+		out[i] = f.Reason()
+	}
+	return out
+}
+
+// Listening returns the local addresses of the collector's sockets.
+func (p *pipeline) Listening() []string {
+	addrs := p.collector.Addrs()
+	out := make([]string, len(addrs))
+	for i, a := range addrs {
+		out[i] = a.String()
+	}
+	return out
 }
 
 // goRun runs fn in a goroutine with its own context. It returns the

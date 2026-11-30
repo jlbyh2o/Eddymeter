@@ -1,0 +1,398 @@
+// Package settings holds the application settings that admins change in the
+// web UI: the organization's name and time zone, flow retention, the flow
+// listener addresses, the reference data source, and the raw export row cap.
+//
+// Settings are stored in PostgreSQL's settings table, one JSON value per key,
+// and cached in memory by a Service. Values that were never saved take their
+// defaults. Each change is validated, applied to the running components (for
+// example, the flows table TTL or the collector's sockets), and only then
+// saved, so a change that can't take effect is rejected without being stored.
+//
+// Bootstrap settings that are needed before the databases can be reached,
+// such as the web UI ports, are environment variables; see package config.
+package settings
+
+import (
+	"fmt"
+	"net"
+	"net/netip"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/jlbyh2o/Flowalyzer/internal/config"
+	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
+	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+
+	// Embed the time zone database, so time zones are validated and used
+	// the same way on every host, including minimal container images.
+	_ "time/tzdata"
+)
+
+// Settings holds every setting, grouped in sections as the UI shows them.
+type Settings struct {
+	Organization  Organization  `json:"organization"`
+	Retention     Retention     `json:"retention"`
+	Collection    Collection    `json:"collection"`
+	ReferenceData ReferenceData `json:"reference_data"`
+	Export        Export        `json:"export"`
+}
+
+// Organization describes the organization the install belongs to.
+type Organization struct {
+	// Name is shown in the UI. It may be empty.
+	Name string `json:"name"`
+	// TimeZone is the IANA name of the time zone times are shown in, such
+	// as "America/Denver". Empty means not set: the UI then uses each
+	// browser's time zone, and the server uses UTC.
+	TimeZone string `json:"time_zone"`
+}
+
+// Location returns the organization's time zone, or UTC if it is not set.
+func (o Organization) Location() *time.Location {
+	if o.TimeZone == "" {
+		return time.UTC
+	}
+	loc, err := time.LoadLocation(o.TimeZone)
+	if err != nil {
+		return time.UTC // Not reached: the name was validated.
+	}
+	return loc
+}
+
+// Retention says how long flow data is kept.
+type Retention struct {
+	// FlowDays is how many days raw flow records are kept.
+	FlowDays int `json:"flow_days"`
+}
+
+// Collection configures flow collection.
+type Collection struct {
+	// ListenAddrs are the UDP addresses that receive NetFlow and IPFIX, in
+	// host:port form, where an empty host means every address, such as
+	// ":2055" or "192.0.2.1:4739".
+	ListenAddrs []string `json:"listen_addrs"`
+}
+
+// ReferenceData configures where AS and country data comes from.
+type ReferenceData struct {
+	// GeoSource names the AS and country data source; see GeoSources.
+	GeoSource string `json:"geo_source"`
+}
+
+// Export configures CSV exports.
+type Export struct {
+	// RawRowCap is the most flow records a raw CSV export contains.
+	RawRowCap int `json:"raw_row_cap"`
+}
+
+// GeoSource describes an AS and country data source.
+type GeoSource struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GeoSourceDBIPLite is DB-IP's free Lite databases, which need no account.
+const GeoSourceDBIPLite = "dbip-lite"
+
+// GeoSources lists the supported AS and country data sources.
+var GeoSources = []GeoSource{
+	{ID: GeoSourceDBIPLite, Name: "DB-IP Lite"},
+}
+
+// Limits.
+const (
+	// MaxOrganizationName is the longest organization name, in characters.
+	MaxOrganizationName = 100
+	// MaxListenAddrs is the most flow listener addresses.
+	MaxListenAddrs = 16
+	// DefaultRawRowCap is the default raw export row cap.
+	DefaultRawRowCap = 1_000_000
+	// MaxRawRowCap is the largest raw export row cap.
+	MaxRawRowCap = 100_000_000
+	// MinFlowRetentionDays and MaxFlowRetentionDays bound flow retention.
+	MinFlowRetentionDays = 1
+	MaxFlowRetentionDays = clickhouse.MaxFlowRetentionDays
+)
+
+// Defaults returns the settings used for values that were never saved.
+func Defaults() Settings {
+	return Settings{
+		Retention:     Retention{FlowDays: clickhouse.DefaultFlowRetentionDays},
+		Collection:    Collection{ListenAddrs: slices.Clone(config.DefaultFlowAddrs)},
+		ReferenceData: ReferenceData{GeoSource: GeoSourceDBIPLite},
+		Export:        Export{RawRowCap: DefaultRawRowCap},
+	}
+}
+
+// Clone returns a deep copy.
+func (s Settings) Clone() Settings {
+	s.Collection.ListenAddrs = slices.Clone(s.Collection.ListenAddrs)
+	return s
+}
+
+// Equal reports whether two settings are the same.
+func (s Settings) Equal(o Settings) bool {
+	return s.Organization == o.Organization &&
+		s.Retention == o.Retention &&
+		slices.Equal(s.Collection.ListenAddrs, o.Collection.ListenAddrs) &&
+		s.ReferenceData == o.ReferenceData &&
+		s.Export == o.Export
+}
+
+// ValidationError reports invalid settings. Fields maps each invalid field,
+// by its JSON name within its section (such as "time_zone"), to a message
+// meant for the user.
+type ValidationError struct {
+	Fields map[string]string
+}
+
+func (e *ValidationError) Error() string {
+	keys := slices.Sorted(func(yield func(string) bool) {
+		for k := range e.Fields {
+			if !yield(k) {
+				return
+			}
+		}
+	})
+	parts := make([]string, len(keys))
+	for i, k := range keys {
+		parts[i] = k + ": " + e.Fields[k]
+	}
+	return "invalid settings: " + strings.Join(parts, "; ")
+}
+
+// FieldError returns a ValidationError for one field.
+func FieldError(field, message string) *ValidationError {
+	return &ValidationError{Fields: map[string]string{field: message}}
+}
+
+// field describes one stored setting.
+type field struct {
+	// key is the settings table key.
+	key string
+	// name is the JSON name within its section, used in validation errors.
+	name string
+	// ptr returns a pointer to the value in s, for JSON encoding.
+	ptr func(s *Settings) any
+	// normalize cleans up the value in s and returns a message if it is
+	// invalid.
+	normalize func(s *Settings) string
+	// repair, if set, fixes a saved value that is no longer valid, when a
+	// better fix than the default exists. It reports whether it changed s.
+	repair func(s *Settings) bool
+}
+
+// Setting keys in the settings table.
+const (
+	KeyOrganizationName  = "organization_name"
+	KeyTimeZone          = "time_zone"
+	KeyFlowRetentionDays = postgres.SettingFlowRetentionDays
+	KeyFlowListenAddrs   = "flow_listen_addrs"
+	KeyGeoSource         = "geo_source"
+	KeyRawExportRowCap   = "raw_export_row_cap"
+)
+
+// Fields by section.
+var (
+	organizationFields = []field{
+		{key: KeyOrganizationName, name: "name",
+			ptr: func(s *Settings) any { return &s.Organization.Name },
+			normalize: func(s *Settings) string {
+				var msg string
+				s.Organization.Name, msg = normalizeName(s.Organization.Name)
+				return msg
+			}},
+		{key: KeyTimeZone, name: "time_zone",
+			ptr: func(s *Settings) any { return &s.Organization.TimeZone },
+			normalize: func(s *Settings) string {
+				var msg string
+				s.Organization.TimeZone, msg = normalizeTimeZone(s.Organization.TimeZone)
+				return msg
+			}},
+	}
+	retentionFields = []field{
+		{key: KeyFlowRetentionDays, name: "flow_days",
+			ptr: func(s *Settings) any { return &s.Retention.FlowDays },
+			normalize: func(s *Settings) string {
+				return checkRange(s.Retention.FlowDays, MinFlowRetentionDays, MaxFlowRetentionDays, "days")
+			},
+			// Earlier versions allowed longer retention. Keep as much data
+			// as allowed rather than fall back to the much shorter default.
+			repair: func(s *Settings) bool {
+				if s.Retention.FlowDays > MaxFlowRetentionDays {
+					s.Retention.FlowDays = MaxFlowRetentionDays
+					return true
+				}
+				return false
+			}},
+	}
+	collectionFields = []field{
+		{key: KeyFlowListenAddrs, name: "listen_addrs",
+			ptr: func(s *Settings) any { return &s.Collection.ListenAddrs },
+			normalize: func(s *Settings) string {
+				var msg string
+				s.Collection.ListenAddrs, msg = NormalizeListenAddrs(s.Collection.ListenAddrs)
+				return msg
+			}},
+	}
+	referenceDataFields = []field{
+		{key: KeyGeoSource, name: "geo_source",
+			ptr: func(s *Settings) any { return &s.ReferenceData.GeoSource },
+			normalize: func(s *Settings) string {
+				src := strings.TrimSpace(s.ReferenceData.GeoSource)
+				if src == "" {
+					src = GeoSourceDBIPLite
+				}
+				s.ReferenceData.GeoSource = src
+				if !slices.ContainsFunc(GeoSources, func(g GeoSource) bool { return g.ID == src }) {
+					return fmt.Sprintf("%q is not a supported source", src)
+				}
+				return ""
+			}},
+	}
+	exportFields = []field{
+		{key: KeyRawExportRowCap, name: "raw_row_cap",
+			ptr: func(s *Settings) any { return &s.Export.RawRowCap },
+			normalize: func(s *Settings) string {
+				return checkRange(s.Export.RawRowCap, 1, MaxRawRowCap, "rows")
+			}},
+	}
+	allFields = slices.Concat(organizationFields, retentionFields, collectionFields, referenceDataFields, exportFields)
+)
+
+// normalizeFields normalizes the given fields of s and returns a
+// ValidationError if any is invalid.
+func normalizeFields(s *Settings, fields []field) error {
+	var errs map[string]string
+	for _, f := range fields {
+		if msg := f.normalize(s); msg != "" {
+			if errs == nil {
+				errs = map[string]string{}
+			}
+			errs[f.name] = msg
+		}
+	}
+	if errs != nil {
+		return &ValidationError{Fields: errs}
+	}
+	return nil
+}
+
+func normalizeName(name string) (string, string) {
+	name = strings.TrimSpace(name)
+	switch {
+	case !utf8.ValidString(name):
+		return name, "The name is not valid text."
+	case utf8.RuneCountInString(name) > MaxOrganizationName:
+		return name, fmt.Sprintf("Use at most %d characters.", MaxOrganizationName)
+	case strings.ContainsFunc(name, unicode.IsControl):
+		return name, "The name can't contain control characters."
+	}
+	return name, ""
+}
+
+func normalizeTimeZone(tz string) (string, string) {
+	tz = strings.TrimSpace(tz)
+	if tz == "" {
+		return "", ""
+	}
+	// "Local" means the server's zone, which is not a stable choice.
+	if tz == "Local" || strings.Contains(tz, "..") {
+		return tz, fmt.Sprintf("%q is not a known time zone.", tz)
+	}
+	if _, err := time.LoadLocation(tz); err != nil {
+		return tz, fmt.Sprintf("%q is not a known time zone.", tz)
+	}
+	return tz, ""
+}
+
+func checkRange(v, lo, hi int, unit string) string {
+	if v < lo || v > hi {
+		return fmt.Sprintf("Enter a number of %s from %s to %s.", unit, formatInt(lo), formatInt(hi))
+	}
+	return ""
+}
+
+// formatInt formats n with thousands separators.
+func formatInt(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
+// NormalizeListenAddrs checks a list of flow listener addresses and returns
+// them in canonical form. Each entry is a UDP port ("2055"), which listens
+// on every address, or a host:port pair with an IP address
+// ("192.0.2.1:2055", "[2001:db8::1]:4739"). On failure it returns a message
+// for the user.
+func NormalizeListenAddrs(addrs []string) ([]string, string) {
+	if len(addrs) == 0 {
+		return addrs, "Add at least one port."
+	}
+	if len(addrs) > MaxListenAddrs {
+		return addrs, fmt.Sprintf("Use at most %d addresses.", MaxListenAddrs)
+	}
+	out := make([]string, 0, len(addrs))
+	type parsed struct {
+		host netip.Addr // invalid for every address
+		port uint16
+	}
+	var seen []parsed
+	for _, raw := range addrs {
+		addr, host, port, msg := normalizeListenAddr(raw)
+		if msg != "" {
+			return addrs, msg
+		}
+		for _, p := range seen {
+			// The same port on every address and on one address conflict.
+			if p.port == port && (!p.host.IsValid() || !host.IsValid() || p.host == host) {
+				return addrs, fmt.Sprintf("Port %d is listed more than once.", port)
+			}
+		}
+		seen = append(seen, parsed{host: host, port: port})
+		out = append(out, addr)
+	}
+	return out, ""
+}
+
+func normalizeListenAddr(raw string) (addr string, host netip.Addr, port uint16, msg string) {
+	s := strings.TrimSpace(raw)
+	hostPart, portPart := "", s
+	if !isDigits(s) {
+		var err error
+		hostPart, portPart, err = net.SplitHostPort(s)
+		if err != nil {
+			return "", host, 0, fmt.Sprintf("%q is not a port or an address:port pair.", raw)
+		}
+	}
+	n, err := strconv.ParseUint(portPart, 10, 16)
+	if err != nil || n == 0 || !isDigits(portPart) {
+		return "", host, 0, fmt.Sprintf("%q: the port must be a number from 1 to 65535.", raw)
+	}
+	port = uint16(n)
+	if hostPart != "" {
+		host, err = netip.ParseAddr(hostPart)
+		if err != nil || host.Zone() != "" {
+			return "", host, 0, fmt.Sprintf("%q: use an IP address, not a host name.", raw)
+		}
+		host = host.Unmap()
+		if host.IsUnspecified() {
+			// 0.0.0.0 and :: listen on every address, like no host.
+			host = netip.Addr{}
+		}
+	}
+	if !host.IsValid() {
+		return ":" + strconv.Itoa(int(port)), host, port, ""
+	}
+	return netip.AddrPortFrom(host, port).String(), host, port, ""
+}
+
+func isDigits(s string) bool {
+	return s != "" && strings.IndexFunc(s, func(r rune) bool { return r < '0' || r > '9' }) < 0
+}

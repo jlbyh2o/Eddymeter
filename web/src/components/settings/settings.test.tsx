@@ -1,0 +1,280 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type * as React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SettingsResponse } from "@/lib/settings";
+import { exporterSetupFetch } from "@/test/exporter-setup";
+import { CollectionSettings } from "./collection-settings";
+import { OrganizationSettings } from "./organization-settings";
+import { ReferenceDataStatus } from "./reference-data-settings";
+import { RetentionSettings } from "./retention-settings";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function response(overrides: Partial<SettingsResponse["server"]> = {}): SettingsResponse {
+  return {
+    settings: {
+      organization: { name: "", time_zone: "" },
+      retention: { flow_days: 30 },
+      collection: { listen_addrs: [":2055", ":4739"] },
+      reference_data: { geo_source: "dbip-lite" },
+      export: { raw_row_cap: 1_000_000 },
+    },
+    limits: {
+      max_organization_name: 100,
+      min_flow_retention_days: 1,
+      max_flow_retention_days: 365,
+      max_listen_addrs: 16,
+      max_raw_row_cap: 100_000_000,
+      geo_sources: [{ id: "dbip-lite", name: "DB-IP Lite" }],
+    },
+    server: {
+      https_addr: ":8443",
+      http_addr: ":8080",
+      flow_addrs_env: "FLOWALYZER_FLOW_ADDRS",
+      flow_addrs_override: null,
+      flow_listening: ["[::]:2055", "[::]:4739"],
+      flow_listen_problems: [],
+      ...overrides,
+    },
+  };
+}
+
+function renderWithQuery(ui: React.ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
+}
+
+function requestOf(fetchMock: ReturnType<typeof vi.fn>, call = 0) {
+  const [path, init] = fetchMock.mock.calls[call] as unknown as [string, RequestInit];
+  return { path, method: init?.method, body: init?.body ? JSON.parse(init.body as string) : null };
+}
+
+describe("OrganizationSettings", () => {
+  it("suggests the browser's time zone and saves the section", async () => {
+    const saved = response();
+    saved.settings.organization = { name: "Example", time_zone: "Asia/Tokyo" };
+    const fetchMock = vi.fn(async () => Response.json(saved));
+    vi.stubGlobal("fetch", fetchMock);
+    const onSaved = vi.fn();
+    renderWithQuery(<OrganizationSettings data={response()} canEdit onSaved={onSaved} />);
+
+    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(screen.getByLabelText("Time zone")).toHaveValue(browserZone);
+    fireEvent.change(screen.getByLabelText("Organization name"), {
+      target: { value: " Example " },
+    });
+    fireEvent.change(screen.getByLabelText("Time zone"), { target: { value: "Asia/Tokyo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved));
+    expect(requestOf(fetchMock)).toEqual({
+      path: "/api/settings/organization",
+      method: "PUT",
+      body: { name: "Example", time_zone: "Asia/Tokyo" },
+    });
+  });
+
+  it("shows the server's message next to the field", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          {
+            error: '"Mars/Base" is not a known time zone.',
+            fields: { time_zone: '"Mars/Base" is not a known time zone.' },
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    renderWithQuery(<OrganizationSettings data={response()} canEdit />);
+    fireEvent.change(screen.getByLabelText("Time zone"), { target: { value: "Mars/Base" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText('"Mars/Base" is not a known time zone.')).toBeInTheDocument();
+    expect(screen.getByLabelText("Time zone")).toHaveAttribute("aria-invalid", "true");
+    // The message is shown once, by the field, not again above the form.
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("is read-only for viewers", () => {
+    renderWithQuery(<OrganizationSettings data={response()} canEdit={false} />);
+    expect(screen.getByLabelText("Organization name")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+});
+
+describe("RetentionSettings", () => {
+  it("checks the range before saving", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<RetentionSettings data={response()} canEdit />);
+    const input = screen.getByLabelText("Keep flow records for (days)");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: "400" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Enter a whole number from 1 to 365.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+/** Renders ui inside a router, for components with links. */
+function renderInRouter(ui: React.ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const rootRoute = createRootRoute({ component: () => ui });
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+describe("CollectionSettings", () => {
+  it("shows the ports and where exporters should send flows", async () => {
+    vi.stubGlobal("fetch", exporterSetupFetch());
+    renderInRouter(<CollectionSettings data={response()} canEdit />);
+    expect(await screen.findByLabelText("Listen on")).toHaveValue("2055\n4739");
+    expect(screen.getByText("UDP [::]:2055")).toBeInTheDocument();
+    expect(await screen.findByText("192.0.2.10")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Devices" })).toHaveAttribute("href", "/devices");
+  });
+
+  it("keeps the typed ports and shows why the server rejected them", async () => {
+    const reason = "UDP port 9995 is already in use by another program.";
+    const fetchMock = exporterSetupFetch(async () =>
+      Response.json({ error: reason, fields: { listen_addrs: reason } }, { status: 400 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderInRouter(<CollectionSettings data={response()} canEdit />);
+
+    fireEvent.change(await screen.findByLabelText("Listen on"), {
+      target: { value: "9995\n4739" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    const put = fetchMock.mock.calls.findIndex(([, init]) => init?.method === "PUT");
+    expect(requestOf(fetchMock, put)).toEqual({
+      path: "/api/settings/collection",
+      method: "PUT",
+      body: { listen_addrs: ["9995", "4739"] },
+    });
+    expect(screen.getByLabelText("Listen on")).toHaveValue("9995\n4739");
+  });
+
+  it("warns about ports that could not be opened", async () => {
+    vi.stubGlobal("fetch", exporterSetupFetch());
+    renderInRouter(
+      <CollectionSettings
+        data={response({
+          flow_listen_problems: ["UDP port 6343 is already in use by another program."],
+        })}
+        canEdit
+      />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "UDP port 6343 is already in use by another program.",
+    );
+  });
+
+  it("says when an environment variable overrides the ports", async () => {
+    vi.stubGlobal("fetch", exporterSetupFetch());
+    renderInRouter(
+      <CollectionSettings
+        data={response({
+          flow_addrs_override: ["127.0.0.1:9995"],
+          flow_listening: ["127.0.0.1:9995"],
+        })}
+        canEdit
+      />,
+    );
+    expect(await screen.findByText("FLOWALYZER_FLOW_ADDRS")).toBeInTheDocument();
+    expect(screen.getAllByText(/127\.0\.0\.1:9995/).length).toBeGreaterThan(0);
+  });
+});
+
+describe("ReferenceDataStatus", () => {
+  const dataset = {
+    name: "dbip-asn",
+    description: "AS numbers and names",
+    source: "DB-IP Lite",
+    version: "2026-11",
+    loaded: true,
+    state: "ok",
+    updatedAt: "2026-11-15T12:00:00Z",
+    checkedAt: "2026-11-15T12:00:00Z",
+  };
+
+  it("checks for updates on request and polls until the check is done", async () => {
+    let checking = false;
+    const fetchMock = vi.fn(async (_path: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        checking = true;
+        return Response.json({ datasets: [dataset], checking }, { status: 202 });
+      }
+      const body = { datasets: [dataset], checking };
+      checking = false;
+      return Response.json(body);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<ReferenceDataStatus canCheck />);
+
+    expect(await screen.findByText("AS numbers and names")).toBeInTheDocument();
+    expect(screen.getByText("Up to date")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Check for updates now" }));
+    expect(await screen.findByRole("button", { name: "Checking…" })).toBeDisabled();
+    expect(fetchMock.mock.calls.some(([p]) => p === "/api/reference-data/check")).toBe(true);
+    await waitFor(
+      () =>
+        expect(screen.getByRole("button", { name: "Check for updates now" })).not.toBeDisabled(),
+      { timeout: 5000 },
+    );
+  });
+
+  it("shows times in the organization's time zone", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ datasets: [dataset], checking: false })),
+    );
+    const settings = response();
+    settings.settings.organization.time_zone = "Asia/Tokyo";
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["settings"], settings);
+    render(
+      <QueryClientProvider client={client}>
+        <ReferenceDataStatus canCheck={false} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Times are in Asia/Tokyo.")).toBeInTheDocument();
+    // 12:00 UTC is 21:00 in Tokyo.
+    expect(await screen.findAllByText(/9:00/)).toHaveLength(2);
+  });
+
+  it("hides the check button from viewers", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ datasets: [dataset], checking: false })),
+    );
+    renderWithQuery(<ReferenceDataStatus canCheck={false} />);
+    expect(await screen.findByText("AS numbers and names")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check for updates now" })).toBeNull();
+  });
+});

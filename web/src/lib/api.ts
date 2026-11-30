@@ -1,12 +1,20 @@
 /** An error response from the Flowalyzer API. */
 export class ApiError extends Error {
   readonly status: number;
+  /** Messages for invalid fields, by field name, when the server sends them. */
+  readonly fields: Record<string, string>;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, fields: Record<string, string> = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.fields = fields;
   }
+}
+
+/** Returns the server's message for one field of a failed request, if any. */
+export function fieldError(error: unknown, field: string): string | undefined {
+  return error instanceof ApiError ? error.fields[field] : undefined;
 }
 
 /** Reports whether error means the session is missing or has expired. */
@@ -40,7 +48,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   });
 
   if (!response.ok) {
-    throw new ApiError(response.status, await errorMessage(response));
+    const { message, fields } = await errorBody(response);
+    throw new ApiError(response.status, message, fields);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -48,16 +57,26 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   return (await response.json()) as T;
 }
 
-async function errorMessage(response: Response): Promise<string> {
+async function errorBody(
+  response: Response,
+): Promise<{ message: string; fields: Record<string, string> }> {
+  const fallback = `Request failed: HTTP ${response.status}`;
   try {
-    const body = (await response.json()) as { error?: unknown };
-    if (typeof body.error === "string" && body.error !== "") {
-      return body.error;
+    const body = (await response.json()) as { error?: unknown; fields?: unknown };
+    const fields: Record<string, string> = {};
+    if (body.fields && typeof body.fields === "object") {
+      for (const [key, value] of Object.entries(body.fields)) {
+        if (typeof value === "string") {
+          fields[key] = value;
+        }
+      }
     }
+    const message = typeof body.error === "string" && body.error !== "" ? body.error : fallback;
+    return { message, fields };
   } catch {
-    // Not JSON; fall through to the generic message.
+    // Not JSON; use the generic message.
+    return { message: fallback, fields: {} };
   }
-  return `Request failed: HTTP ${response.status}`;
 }
 
 export interface Health {
@@ -89,6 +108,8 @@ export interface ReferenceDataset {
 
 export interface ReferenceData {
   datasets: ReferenceDataset[];
+  /** True while the server is checking for newer data. */
+  checking: boolean;
 }
 
 /** Fetches the status of the reference datasets. */
@@ -105,7 +126,7 @@ export async function fetchReferenceData(signal?: AbortSignal): Promise<Referenc
  * could not be downloaded. Besides a missing connection, this covers
  * failures such as a proxy or firewall rejecting the download.
  */
-export function geoDataOffline(data: ReferenceData): boolean {
+export function geoDataOffline(data: Pick<ReferenceData, "datasets">): boolean {
   return data.datasets.some(
     (d) =>
       d.name.startsWith("dbip-") && !d.loaded && (d.state === "offline" || d.state === "error"),

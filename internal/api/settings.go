@@ -1,0 +1,165 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/jlbyh2o/Flowalyzer/internal/config"
+	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+)
+
+// ServerInfo describes the running server for the settings page: what it
+// listens on and which settings environment variables override.
+type ServerInfo struct {
+	// HTTPSAddr and HTTPAddr are the web UI's listen addresses. They are
+	// bootstrap settings, shown read-only. HTTPAddr is empty when the HTTP
+	// redirect is turned off.
+	HTTPSAddr string
+	HTTPAddr  string
+	// FlowAddrsOverride holds the flow listen addresses set by
+	// FLOWALYZER_FLOW_ADDRS, which take precedence over the saved setting.
+	// It is nil when the variable is not set.
+	FlowAddrsOverride []string
+	// FlowListening returns the addresses the collector is listening on.
+	FlowListening func() []string
+	// FlowListenProblems explains why configured flow listen addresses
+	// could not be opened, if any.
+	FlowListenProblems func() []string
+}
+
+// WithSettings adds the settings API. Any signed-in user can read the
+// settings; only admins can change them. Each section is replaced as a
+// whole, and the response is the same as GET /api/settings.
+//
+//	GET /api/settings                  every setting, limits, and server info
+//	PUT /api/settings/organization     {"name": "...", "time_zone": "America/Denver"}
+//	PUT /api/settings/retention        {"flow_days": 30}
+//	PUT /api/settings/collection       {"listen_addrs": ["2055", ":4739"]}
+//	PUT /api/settings/reference-data   {"geo_source": "dbip-lite"}
+//	PUT /api/settings/export           {"raw_row_cap": 1000000}
+//
+// Invalid input gets 400 with a message per field:
+//
+//	{"error": "...", "fields": {"time_zone": "..."}}
+func WithSettings(logger *slog.Logger, svc *settings.Service, info ServerInfo) Option {
+	return func(rt *router) {
+		get := func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, settingsResponseFor(svc.Get(), info))
+		}
+		rt.user(http.MethodGet, "/api/settings", get)
+		rt.admin(http.MethodPut, "/api/settings/organization",
+			updateSection(logger, info, svc.SetOrganization))
+		rt.admin(http.MethodPut, "/api/settings/retention",
+			updateSection(logger, info, svc.SetRetention))
+		rt.admin(http.MethodPut, "/api/settings/collection",
+			updateSection(logger, info, svc.SetCollection))
+		rt.admin(http.MethodPut, "/api/settings/reference-data",
+			updateSection(logger, info, svc.SetReferenceData))
+		rt.admin(http.MethodPut, "/api/settings/export",
+			updateSection(logger, info, svc.SetExport))
+	}
+}
+
+type settingsResponse struct {
+	Settings settings.Settings `json:"settings"`
+	Limits   settingsLimits    `json:"limits"`
+	Server   serverJSON        `json:"server"`
+}
+
+type settingsLimits struct {
+	MaxOrganizationName  int                  `json:"max_organization_name"`
+	MinFlowRetentionDays int                  `json:"min_flow_retention_days"`
+	MaxFlowRetentionDays int                  `json:"max_flow_retention_days"`
+	MaxListenAddrs       int                  `json:"max_listen_addrs"`
+	MaxRawRowCap         int                  `json:"max_raw_row_cap"`
+	GeoSources           []settings.GeoSource `json:"geo_sources"`
+}
+
+type serverJSON struct {
+	HTTPSAddr string `json:"https_addr"`
+	// HTTPAddr is empty when the HTTP redirect is turned off.
+	HTTPAddr string `json:"http_addr"`
+	// FlowAddrsEnv names the variable that overrides the flow listen
+	// addresses; FlowAddrsOverride holds its value, or null.
+	FlowAddrsEnv      string   `json:"flow_addrs_env"`
+	FlowAddrsOverride []string `json:"flow_addrs_override"`
+	// FlowListening are the addresses flows are received on now.
+	FlowListening []string `json:"flow_listening"`
+	// FlowListenProblems explains why configured addresses are missing
+	// from FlowListening.
+	FlowListenProblems []string `json:"flow_listen_problems"`
+}
+
+func settingsResponseFor(s settings.Settings, info ServerInfo) settingsResponse {
+	listening, problems := []string{}, []string{}
+	if info.FlowListening != nil {
+		listening = info.FlowListening()
+	}
+	if info.FlowListenProblems != nil {
+		problems = info.FlowListenProblems()
+	}
+	return settingsResponse{
+		Settings: s,
+		Limits: settingsLimits{
+			MaxOrganizationName:  settings.MaxOrganizationName,
+			MinFlowRetentionDays: settings.MinFlowRetentionDays,
+			MaxFlowRetentionDays: settings.MaxFlowRetentionDays,
+			MaxListenAddrs:       settings.MaxListenAddrs,
+			MaxRawRowCap:         settings.MaxRawRowCap,
+			GeoSources:           settings.GeoSources,
+		},
+		Server: serverJSON{
+			HTTPSAddr:          info.HTTPSAddr,
+			HTTPAddr:           info.HTTPAddr,
+			FlowAddrsEnv:       config.EnvFlowAddrs,
+			FlowAddrsOverride:  info.FlowAddrsOverride,
+			FlowListening:      listening,
+			FlowListenProblems: problems,
+		},
+	}
+}
+
+type settingsErrorResponse struct {
+	Error  string            `json:"error"`
+	Fields map[string]string `json:"fields,omitempty"`
+}
+
+// updateSection handles a PUT that replaces one settings section.
+func updateSection[T any](logger *slog.Logger, info ServerInfo,
+	set func(context.Context, T) (settings.Settings, error),
+) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var section T
+		if !decodeJSON(w, r, &section) {
+			return
+		}
+		updated, err := set(r.Context(), section)
+		if err != nil {
+			writeSettingsError(w, logger, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, settingsResponseFor(updated, info))
+	}
+}
+
+func writeSettingsError(w http.ResponseWriter, logger *slog.Logger, err error) {
+	if v, ok := errors.AsType[*settings.ValidationError](err); ok {
+		msg := "Check the highlighted settings."
+		if len(v.Fields) == 1 {
+			for _, m := range v.Fields {
+				msg = m
+			}
+		}
+		writeJSON(w, http.StatusBadRequest, settingsErrorResponse{Error: msg, Fields: v.Fields})
+		return
+	}
+	logger.Error("settings change failed", slog.Any("error", err))
+	// Only admins can change settings, so the reason can be shown.
+	if applyErr, ok := errors.AsType[*settings.ApplyError](err); ok {
+		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: applyErr.Error()})
+		return
+	}
+	writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal error"})
+}

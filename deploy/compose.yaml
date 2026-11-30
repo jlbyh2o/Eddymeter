@@ -79,7 +79,7 @@ services:
     image: ghcr.io/jlbyh2o/flowalyzer:${FLOWALYZER_VERSION:-latest}
     # Host networking preserves the real source address of each flow
     # exporter, which is how Flowalyzer identifies devices. Flows arrive on
-    # UDP 2055 and 4739; set FLOWALYZER_FLOW_ADDRS to change that.
+    # UDP 2055 and 4739 by default; change the ports on the Settings page.
     network_mode: host
     environment:
       FLOWALYZER_HTTPS_ADDR: ":${FLOWALYZER_HTTPS_PORT:-8443}"

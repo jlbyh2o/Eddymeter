@@ -15,6 +15,44 @@ var _ ReferenceData = (*refdata.Manager)(nil)
 type fakeReferenceData []refdata.Status
 
 func (f fakeReferenceData) Status() []refdata.Status { return f }
+func (fakeReferenceData) RequestCheck()              {}
+func (fakeReferenceData) Checking() bool             { return false }
+
+// checkingReferenceData records check requests.
+type checkingReferenceData struct {
+	fakeReferenceData
+	checking bool
+}
+
+func (c *checkingReferenceData) RequestCheck() { c.checking = true }
+
+func (c *checkingReferenceData) Checking() bool { return c.checking }
+
+func TestReferenceDataCheck(t *testing.T) {
+	rd := &checkingReferenceData{fakeReferenceData: fakeReferenceData{{Name: refdata.DatasetASN}}}
+	h, _ := newTestHandlerWithAuth(nil, WithReferenceData(rd))
+	admin := &client{t: t, h: h}
+	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
+		`{"username":"admin","display_name":"Admin","password":"`+adminPassword+`"}`), http.StatusCreated)
+	expectStatus(t, admin.do(http.MethodPost, "/api/users",
+		`{"username":"viewer","password":"`+viewerPassword+`","role":"viewer"}`), http.StatusCreated)
+	viewer := &client{t: t, h: h}
+	expectStatus(t, viewer.do(http.MethodPost, "/api/auth/login",
+		`{"username":"viewer","password":"`+viewerPassword+`"}`), http.StatusOK)
+
+	expectStatus(t, viewer.do(http.MethodPost, "/api/reference-data/check", ""), http.StatusForbidden)
+	if rd.checking {
+		t.Fatal("a viewer started a check")
+	}
+	rec := admin.do(http.MethodPost, "/api/reference-data/check", "")
+	expectStatus(t, rec, http.StatusAccepted)
+	if body := decode[referenceDataResponse](t, rec); !body.Checking || len(body.Datasets) != 1 {
+		t.Errorf("response = %+v, want checking", body)
+	}
+	if body := decode[referenceDataResponse](t, viewer.do(http.MethodGet, "/api/reference-data", "")); !body.Checking {
+		t.Error("status does not report the check under way")
+	}
+}
 
 func TestReferenceData(t *testing.T) {
 	checked := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)

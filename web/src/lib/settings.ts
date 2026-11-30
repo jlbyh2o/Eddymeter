@@ -1,0 +1,178 @@
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { apiFetch, type ReferenceData } from "./api";
+
+/** The settings admins change on the Settings page, by section. */
+export interface Settings {
+  organization: {
+    name: string;
+    /** IANA time zone name; empty when not set. */
+    time_zone: string;
+  };
+  retention: { flow_days: number };
+  collection: {
+    /** UDP listen addresses, such as ":2055" or "192.0.2.1:4739". */
+    listen_addrs: string[];
+  };
+  reference_data: { geo_source: string };
+  export: { raw_row_cap: number };
+}
+
+export type SettingsSection = keyof Settings;
+
+export interface GeoSource {
+  id: string;
+  name: string;
+}
+
+export interface SettingsLimits {
+  max_organization_name: number;
+  min_flow_retention_days: number;
+  max_flow_retention_days: number;
+  max_listen_addrs: number;
+  max_raw_row_cap: number;
+  geo_sources: GeoSource[];
+}
+
+/** Facts about the running server that the settings page shows. */
+export interface ServerInfo {
+  https_addr: string;
+  /** Empty when the HTTP redirect is turned off. */
+  http_addr: string;
+  /** The environment variable that overrides the flow listen addresses. */
+  flow_addrs_env: string;
+  /** The addresses that variable sets, or null when it is not set. */
+  flow_addrs_override: string[] | null;
+  /** The addresses flows are received on now. */
+  flow_listening: string[];
+  /** Why configured addresses are missing from flow_listening, if they are. */
+  flow_listen_problems: string[];
+}
+
+export interface SettingsResponse {
+  settings: Settings;
+  limits: SettingsLimits;
+  server: ServerInfo;
+}
+
+export const settingsQueryOptions = queryOptions({
+  queryKey: ["settings"] as const,
+  queryFn: ({ signal }) => apiFetch<SettingsResponse>("/api/settings", { signal }),
+});
+
+const sectionPaths: Record<SettingsSection, string> = {
+  organization: "organization",
+  retention: "retention",
+  collection: "collection",
+  reference_data: "reference-data",
+  export: "export",
+};
+
+/** Saves one settings section and returns the resulting settings. */
+export function updateSettings<S extends SettingsSection>(
+  section: S,
+  value: Settings[S],
+): Promise<SettingsResponse> {
+  return apiFetch<SettingsResponse>(`/api/settings/${sectionPaths[section]}`, {
+    method: "PUT",
+    body: value,
+  });
+}
+
+export const referenceDataQueryKey = ["reference-data"] as const;
+
+/** Asks the server to look for newer reference data now. */
+export function checkReferenceData(): Promise<ReferenceData> {
+  return apiFetch<ReferenceData>("/api/reference-data/check", { method: "POST" });
+}
+
+/** Returns the browser's time zone, or "UTC" if it is unknown. */
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+/** Returns the IANA time zone names the browser knows, sorted, with UTC. */
+export function listTimeZones(): string[] {
+  let zones: string[] = [];
+  try {
+    zones = Intl.supportedValuesOf("timeZone");
+  } catch {
+    // Older browsers: only the browser's own zone and UTC are offered.
+    zones = [browserTimeZone()];
+  }
+  return [...new Set([...zones, "UTC"])].sort();
+}
+
+/**
+ * Returns the time zone to show times in: the organization's, or the
+ * browser's if the organization has none set.
+ */
+export function effectiveTimeZone(settings: Settings | undefined): string {
+  return settings?.organization.time_zone || browserTimeZone();
+}
+
+/**
+ * The organization's time zone, for formatting times. It reads the settings
+ * the app layout prefetches and doesn't fetch them itself, so components
+ * that show times don't each make a request; until the settings arrive, it
+ * returns the browser's zone.
+ */
+export function useTimeZone(): string {
+  const settings = useQuery({ ...settingsQueryOptions, enabled: false });
+  return effectiveTimeZone(settings.data?.settings);
+}
+
+/** Formats an ISO timestamp as a date and time in timeZone. */
+export function formatDateTime(iso: string, timeZone: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  }).format(date);
+}
+
+/**
+ * Splits the text of the listen address box into addresses. Entries may be
+ * separated by line breaks, spaces, commas, or semicolons; blanks and
+ * repeats are dropped. The server validates the rest.
+ */
+export function parseListenAddrs(text: string): string[] {
+  const seen = new Set<string>();
+  for (const part of text.split(/[\s,;]+/)) {
+    if (part !== "") {
+      seen.add(part);
+    }
+  }
+  return [...seen];
+}
+
+/** Formats listen addresses for the address box: ":2055" becomes "2055". */
+export function formatListenAddrs(addrs: string[]): string {
+  return addrs.map((a) => (a.startsWith(":") ? a.slice(1) : a)).join("\n");
+}
+
+/**
+ * Parses a whole number typed into a field and checks it is within bounds.
+ * It returns the number, or a message saying what to enter.
+ */
+export function parseWholeNumber(
+  text: string,
+  min: number,
+  max: number,
+): { value: number } | { error: string } {
+  const cleaned = text.trim().replace(/[,_\s]/g, "");
+  const value = Number(cleaned);
+  if (!/^\d+$/.test(cleaned) || value < min || value > max) {
+    return {
+      error: `Enter a whole number from ${min.toLocaleString("en-US")} to ${max.toLocaleString("en-US")}.`,
+    };
+  }
+  return { value };
+}

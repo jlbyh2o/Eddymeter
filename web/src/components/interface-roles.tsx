@@ -41,6 +41,7 @@ import {
   unconfirmedMessage,
   validateInterfaceName,
 } from "@/lib/interfaces";
+import { formatDateTime, useTimeZone } from "@/lib/settings";
 
 /**
  * Lists a device's interfaces and lets admins name them and set their
@@ -60,6 +61,7 @@ export function InterfaceRoles({
   warn?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const timeZone = useTimeZone();
   const query = useQuery(deviceInterfacesQueryOptions(deviceId));
   const interfaces = query.data ?? [];
   const summary = summarizeRoles(interfaces);
@@ -192,7 +194,7 @@ export function InterfaceRoles({
                 </TableCell>
                 <TableCell
                   className="text-muted-foreground"
-                  title={new Date(iface.last_seen).toLocaleString()}
+                  title={formatDateTime(iface.last_seen, timeZone)}
                 >
                   {formatAgo(iface.last_seen)}
                 </TableCell>
