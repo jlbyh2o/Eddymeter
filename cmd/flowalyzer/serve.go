@@ -5,21 +5,25 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jlbyh2o/Flowalyzer/internal/api"
+	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
 	"github.com/jlbyh2o/Flowalyzer/internal/version"
 	"github.com/jlbyh2o/Flowalyzer/internal/webui"
 )
@@ -60,43 +64,101 @@ func serve() error {
 		logger.Error("could not apply the flow retention setting", slog.Any("error", err))
 	}
 
-	listener, err := net.Listen("tcp", cfg.HTTPAddr)
+	authn, err := auth.NewService(auth.NewPostgresStore(pg), auth.Options{Logger: logger})
 	if err != nil {
-		return fmt.Errorf("listen on %s: %w", cfg.HTTPAddr, err)
+		return err
+	}
+	go authn.Run(ctx)
+
+	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg), logger)
+	if err := certs.Init(ctx); err != nil {
+		return err
+	}
+	go certs.Run(ctx)
+
+	httpsListener, err := net.Listen("tcp", cfg.HTTPSAddr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.HTTPSAddr, err)
+	}
+	var httpListener net.Listener
+	if cfg.HTTPAddr != "" {
+		httpListener, err = net.Listen("tcp", cfg.HTTPAddr)
+		if err != nil {
+			_ = httpsListener.Close()
+			return fmt.Errorf("listen on %s: %w", cfg.HTTPAddr, err)
+		}
 	}
 
 	checks := map[string]api.HealthCheck{
 		"postgres":   pg.Ping,
 		"clickhouse": ch.PingContext,
 	}
-	server := &http.Server{
-		Handler:           api.NewHandler(logger, webui.Handler(), checks),
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-		BaseContext:       func(net.Listener) context.Context { return ctx },
+	// Requests get their own base context, canceled only after the servers
+	// have shut down, so in-flight requests can finish during a graceful
+	// shutdown.
+	requestCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
+	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn))
+	httpsServer.TLSConfig = certs.TLSConfig()
+	servers := []*http.Server{httpsServer}
+
+	defer cancelRequests()
+	serveErr := make(chan error, 2)
+	go func() { serveErr <- httpsServer.ServeTLS(httpsListener, "", "") }()
+	attrs := []any{slog.String("https", httpsListener.Addr().String())}
+	if httpListener != nil {
+		_, httpsPort, _ := net.SplitHostPort(httpsListener.Addr().String())
+		httpServer := newServer(requestCtx, logger, api.RedirectToHTTPS(httpsPort))
+		servers = append(servers, httpServer)
+		go func() { serveErr <- httpServer.Serve(httpListener) }()
+		attrs = append(attrs, slog.String("http_redirect", httpListener.Addr().String()))
 	}
+	logger.Info("flowalyzer started", attrs...)
 
-	serveErr := make(chan error, 1)
-	go func() { serveErr <- server.Serve(listener) }()
-	logger.Info("flowalyzer started", slog.String("http", listener.Addr().String()))
-
+	var runErr error
 	select {
 	case err := <-serveErr:
 		if !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("http server: %w", err)
+			runErr = fmt.Errorf("http server: %w", err)
 		}
-		return nil
 	case <-ctx.Done():
 	}
 
 	logger.Info("shutting down")
+	stop()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("http shutdown: %w", err)
+	for _, server := range servers {
+		if err := server.Shutdown(shutdownCtx); err != nil && runErr == nil {
+			runErr = fmt.Errorf("http shutdown: %w", err)
+		}
 	}
-	return nil
+	return runErr
+}
+
+func newServer(ctx context.Context, logger *slog.Logger, handler http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+		ErrorLog:          log.New(serverErrorLog{logger}, "", 0),
+	}
+}
+
+// serverErrorLog sends http.Server's error log to slog. TLS handshake
+// failures, which browsers cause routinely until the user accepts the
+// self-signed certificate, are logged only at debug level.
+type serverErrorLog struct{ logger *slog.Logger }
+
+func (l serverErrorLog) Write(p []byte) (int, error) {
+	msg := strings.TrimSpace(string(p))
+	level := slog.LevelWarn
+	if strings.Contains(msg, "TLS handshake error") {
+		level = slog.LevelDebug
+	}
+	l.logger.Log(context.Background(), level, msg)
+	return len(p), nil
 }
 
 func openPostgres(ctx context.Context, logger *slog.Logger, url string) (*pgxpool.Pool, error) {

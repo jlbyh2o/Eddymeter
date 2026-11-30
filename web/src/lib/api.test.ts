@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchHealth } from "./api";
+import { ApiError, apiFetch, fetchHealth, isUnauthorized } from "./api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -20,5 +20,63 @@ describe("fetchHealth", () => {
       vi.fn(async () => new Response("down", { status: 503 })),
     );
     await expect(fetchHealth()).rejects.toThrow("HTTP 503");
+  });
+});
+
+describe("apiFetch", () => {
+  it("sends a JSON body and decodes the response", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ id: 1 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(apiFetch("/api/users", { method: "POST", body: { a: 1 } })).resolves.toEqual({
+      id: 1,
+    });
+    const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe("/api/users");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe('{"a":1}');
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+  });
+
+  it("omits Content-Type without a body", async () => {
+    const fetchMock = vi.fn(async () => Response.json({}));
+    vi.stubGlobal("fetch", fetchMock);
+    await apiFetch("/api/users");
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).not.toHaveProperty("Content-Type");
+  });
+
+  it("returns undefined for 204 No Content", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 204 })),
+    );
+    await expect(apiFetch("/api/auth/logout", { method: "POST" })).resolves.toBeUndefined();
+  });
+
+  it("throws an ApiError with the server's message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "username is already taken" }, { status: 409 })),
+    );
+    const error = await apiFetch("/api/users").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 409, message: "username is already taken" });
+  });
+
+  it("falls back to a generic message for non-JSON errors", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("oops", { status: 502 })),
+    );
+    await expect(apiFetch("/api/users")).rejects.toThrow("Request failed: HTTP 502");
+  });
+});
+
+describe("isUnauthorized", () => {
+  it("recognizes only 401 API errors", () => {
+    expect(isUnauthorized(new ApiError(401, "not signed in"))).toBe(true);
+    expect(isUnauthorized(new ApiError(403, "forbidden"))).toBe(false);
+    expect(isUnauthorized(new Error("401"))).toBe(false);
   });
 });

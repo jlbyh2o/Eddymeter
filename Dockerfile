@@ -32,6 +32,7 @@ LABEL org.opencontainers.image.title="Flowalyzer" \
       org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=go /out/flowalyzer /flowalyzer
 USER nonroot:nonroot
-EXPOSE 8080
+# HTTPS for the web UI and API, and plain HTTP that redirects to it.
+EXPOSE 8443 8080
 ENTRYPOINT ["/flowalyzer"]
 CMD ["serve"]

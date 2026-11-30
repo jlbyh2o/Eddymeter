@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/jlbyh2o/Flowalyzer/internal/auth"
+	"github.com/jlbyh2o/Flowalyzer/internal/auth/authtest"
 	"github.com/jlbyh2o/Flowalyzer/internal/version"
 )
 
@@ -18,10 +20,19 @@ func newTestHandler() http.Handler {
 }
 
 func newTestHandlerWithChecks(checks map[string]HealthCheck) http.Handler {
+	h, _ := newTestHandlerWithAuth(checks)
+	return h
+}
+
+func newTestHandlerWithAuth(checks map[string]HealthCheck) (http.Handler, *auth.Service) {
 	ui := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "ui")
 	})
-	return NewHandler(slog.New(slog.DiscardHandler), ui, checks)
+	authn, err := auth.NewService(authtest.NewStore(), auth.Options{Params: authtest.FastParams})
+	if err != nil {
+		panic(err)
+	}
+	return NewHandler(slog.New(slog.DiscardHandler), ui, checks, authn), authn
 }
 
 func do(h http.Handler, method, target string) *httptest.ResponseRecorder {

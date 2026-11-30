@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { type NavItem, navItems, visibleNavItems } from "./nav";
+
+describe("visibleNavItems", () => {
+  const items: NavItem[] = [
+    { to: "/", label: "Home" },
+    { to: "/users", label: "Users", roles: ["admin"] },
+  ];
+
+  it("shows admin-only items to admins", () => {
+    expect(visibleNavItems(items, "admin").map((i) => i.label)).toEqual(["Home", "Users"]);
+  });
+
+  it("hides admin-only items from viewers", () => {
+    expect(visibleNavItems(items, "viewer").map((i) => i.label)).toEqual(["Home"]);
+  });
+
+  it("keeps user management admin-only in the real navigation", () => {
+    expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/users")).toBe(false);
+  });
+});

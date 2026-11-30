@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -36,12 +37,13 @@ func initSecrets(args []string) error {
 	return nil
 }
 
-// healthcheck queries the local service's health endpoint. It is used as the
-// container health check, since the runtime image has no shell or curl.
+// healthcheck queries the local service's health endpoint over HTTPS. It is
+// used as the container health check, since the runtime image has no shell
+// or curl.
 func healthcheck() error {
-	addr := os.Getenv(config.EnvHTTPAddr)
+	addr := os.Getenv(config.EnvHTTPSAddr)
 	if addr == "" {
-		addr = config.DefaultHTTPAddr
+		addr = config.DefaultHTTPSAddr
 	}
 	url, err := healthURL(addr)
 	if err != nil {
@@ -55,7 +57,12 @@ func healthcheck() error {
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req) //nolint:gosec // Loopback only.
+	client := &http.Client{Transport: &http.Transport{
+		// The certificate is usually self-signed, and the connection never
+		// leaves this host, so it is not verified.
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // Loopback only; see above.
+	}}
+	resp, err := client.Do(req) //nolint:gosec // Loopback only.
 	if err != nil {
 		return err
 	}
@@ -66,11 +73,12 @@ func healthcheck() error {
 	return nil
 }
 
-// healthURL turns a listen address into a URL on the loopback interface.
+// healthURL turns an HTTPS listen address into a URL on the loopback
+// interface.
 func healthURL(listenAddr string) (string, error) {
 	host, port, err := net.SplitHostPort(listenAddr)
 	if err != nil {
-		return "", fmt.Errorf("invalid %s: %w", config.EnvHTTPAddr, err)
+		return "", fmt.Errorf("invalid %s: %w", config.EnvHTTPSAddr, err)
 	}
 	if port == "" {
 		return "", errors.New("listen address has no port")
@@ -78,5 +86,5 @@ func healthURL(listenAddr string) (string, error) {
 	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
 		host = "127.0.0.1"
 	}
-	return "http://" + net.JoinHostPort(host, port) + "/api/health", nil
+	return "https://" + net.JoinHostPort(host, port) + "/api/health", nil
 }
