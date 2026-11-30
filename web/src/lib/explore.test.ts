@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addCondition,
+  addConditions,
   type BuilderItem,
   type Chip,
   chipText,
@@ -65,6 +66,19 @@ describe("URL state", () => {
     expect(searchFromView(view)).toEqual({ from: view.from, to: view.to });
     expect(rangeRequest(view)).toEqual({ from: view.from, to: view.to });
     expect(rangeRequest(DEFAULT_VIEW)).toEqual({ range: "1h" });
+  });
+
+  it("keeps the Sankey chart type", () => {
+    const view = {
+      ...DEFAULT_VIEW,
+      chart: "sankey" as const,
+      groupBy: ["internal.host", "service"],
+    };
+    const search = searchFromView(view);
+    expect(search).toEqual({ c: "sankey", g: "internal.host,service" });
+    expect(viewFromSearch(validateExploreSearch({ ...search }))).toEqual(view);
+    expect(validateExploreSearch({ c: "area" })).toEqual({ c: "area" });
+    expect(searchFromView({ ...DEFAULT_VIEW, chart: "area" })).toEqual({});
   });
 
   it("keeps an explicitly empty group-by", () => {
@@ -172,6 +186,20 @@ describe("chips and filter text", () => {
         "(service = https or service = http)",
       ),
     ).toBe("service = https or service = http");
+  });
+
+  it("adds several conditions at once, such as both ends of a Sankey link", () => {
+    const items: BuilderItem[] = [
+      { kind: "chip", chip: chip("service", "=", "dns"), text: "service = dns" },
+    ];
+    expect(addConditions("", null, ["a = 1", "b = 2", "a = 1"])).toBe("a = 1 and b = 2");
+    expect(addConditions("service = dns", items, ["service = dns", "remote.as = 13335"])).toBe(
+      "service = dns and remote.as = 13335",
+    );
+    expect(addConditions("service = dns", items, ["service = dns"])).toBe("service = dns");
+    expect(addConditions("a = 1 or b = 2", null, ["c = 3", "d = 4"])).toBe(
+      "(a = 1 or b = 2) and c = 3 and d = 4",
+    );
   });
 
   it("sets the direction quick filter", () => {

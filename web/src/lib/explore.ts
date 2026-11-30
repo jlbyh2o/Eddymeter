@@ -195,7 +195,14 @@ export function runExplore(req: ExploreRequest, signal?: AbortSignal): Promise<E
 // ---------------------------------------------------------------------------
 // View state in the URL.
 
-export type ChartType = "area" | "line";
+export type ChartType = "area" | "line" | "sankey";
+
+/** The chart types, in the order the toggle shows them. */
+export const CHART_TYPES: { value: ChartType; label: string }[] = [
+  { value: "area", label: "Stacked" },
+  { value: "line", label: "Lines" },
+  { value: "sankey", label: "Sankey" },
+];
 
 /** Time range presets, as relative ranges the API accepts. */
 export const RANGE_PRESETS = [
@@ -290,8 +297,9 @@ export function validateExploreSearch(raw: Record<string, unknown>): ExploreSear
     out.m = m as Metric;
   }
   const c = str(raw.c);
-  if (c === "area" || c === "line") {
-    out.c = c;
+  const chart = CHART_TYPES.find((t) => t.value === c);
+  if (chart) {
+    out.c = chart.value;
   }
   const n = Number(raw.n);
   if (Number.isInteger(n) && n >= 1 && n <= 50) {
@@ -460,16 +468,31 @@ export function composeFilter(items: ItemDraft[]): string {
  * in parentheses so the new condition applies to all of it.
  */
 export function addCondition(current: string, items: BuilderItem[] | null, cond: string): string {
+  return addConditions(current, items, [cond]);
+}
+
+/**
+ * Adds several conditions to a filter at once, as addCondition does,
+ * leaving out any the filter already has.
+ */
+export function addConditions(
+  current: string,
+  items: BuilderItem[] | null,
+  conds: string[],
+): string {
+  const unique = conds.filter((c, i) => conds.indexOf(c) === i);
   if (current.trim() === "") {
-    return cond;
+    return unique.join(" and ");
   }
   if (items) {
-    if (items.some((it) => it.text === cond)) {
+    const have = new Set(items.map((it) => it.text));
+    const added = unique.filter((c) => !have.has(c));
+    if (added.length === 0) {
       return current;
     }
-    return [...items.map((it) => it.text), cond].join(" and ");
+    return [...items.map((it) => it.text), ...added].join(" and ");
   }
-  return `(${current}) and ${cond}`;
+  return [`(${current})`, ...unique].join(" and ");
 }
 
 /** Quick direction filters shown above the chart. */

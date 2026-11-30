@@ -16,7 +16,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { type ChartType, type ExploreView, type FieldCatalog, RANGE_PRESETS } from "@/lib/explore";
+import {
+  CHART_TYPES,
+  type ChartType,
+  type ExploreView,
+  type FieldCatalog,
+  RANGE_PRESETS,
+} from "@/lib/explore";
 import { fromZonedInput, METRICS, type Metric, toZonedInput } from "@/lib/format";
 
 /** The most group-by dimensions a report takes (internal/explore). */
@@ -226,7 +232,7 @@ export function LimitPicker({ value, onChange }: { value: number; onChange: (n: 
   );
 }
 
-/** A two-option toggle for the chart type. */
+/** A toggle for the chart type. */
 export function ChartTypeToggle({
   value,
   onChange,
@@ -237,7 +243,7 @@ export function ChartTypeToggle({
   return (
     <fieldset className="inline-flex rounded-lg border p-0.5">
       <legend className="sr-only">Chart type</legend>
-      {(["area", "line"] as const).map((c) => (
+      {CHART_TYPES.map(({ value: c, label }) => (
         <button
           key={c}
           type="button"
@@ -245,7 +251,7 @@ export function ChartTypeToggle({
           className={`rounded-md px-2 py-0.5 text-sm ${value === c ? "bg-muted font-medium" : "text-muted-foreground"}`}
           onClick={() => onChange(c)}
         >
-          {c === "area" ? "Stacked" : "Lines"}
+          {label}
         </button>
       ))}
     </fieldset>

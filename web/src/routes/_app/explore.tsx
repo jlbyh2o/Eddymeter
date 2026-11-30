@@ -11,6 +11,7 @@ import {
 } from "@/components/explore/controls";
 import { ExportMenu, rawExportMessage } from "@/components/explore/export-menu";
 import { FilterBar } from "@/components/explore/filter-bar";
+import { SankeyChart } from "@/components/explore/sankey-chart";
 import { TopTable } from "@/components/explore/top-table";
 import { TrafficChart } from "@/components/explore/traffic-chart";
 import { errorText, FormError } from "@/components/form-error";
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   addCondition,
+  addConditions,
   DIRECTION_FILTERS,
   type ExploreView,
   fieldsQueryOptions,
@@ -109,6 +111,9 @@ function ExplorePage() {
   const builder = current?.builder ?? null;
   const directions = selectedDirections(builder).join(",");
   const addFilter = (cond: string) => setView({ filter: addCondition(view.filter, builder, cond) });
+  const addFilters = (conds: string[]) =>
+    setView({ filter: addConditions(view.filter, builder, conds) });
+  const sankey = view.chart === "sankey";
   // Don't show an earlier filter's report under a filter with errors.
   const result = current?.valid === false ? undefined : report.data;
   // Export what is on screen, once it matches the current view.
@@ -245,7 +250,7 @@ function ExplorePage() {
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base">
-                Traffic over time
+                {sankey ? "Traffic flow" : "Traffic over time"}
                 <span className="ml-2 text-sm font-normal text-muted-foreground">
                   {formatTime(Date.parse(result.from), timeZone)} –{" "}
                   {formatTime(Date.parse(result.to), timeZone)}
@@ -269,17 +274,23 @@ function ExplorePage() {
               )}
             </CardHeader>
             <CardContent>
-              <TrafficChart
-                result={result}
-                chart={view.chart}
-                timeZone={timeZone}
-                onZoom={(from, to) =>
-                  setView({ from: new Date(from).toISOString(), to: new Date(to).toISOString() })
-                }
-              />
+              {sankey ? (
+                <SankeyChart result={result} onFilter={addFilters} />
+              ) : (
+                <TrafficChart
+                  result={result}
+                  chart={view.chart}
+                  timeZone={timeZone}
+                  onZoom={(from, to) =>
+                    setView({ from: new Date(from).toISOString(), to: new Date(to).toISOString() })
+                  }
+                />
+              )}
               <p className="mt-2 text-xs text-muted-foreground">
-                Drag across the chart to zoom in. Click a value in the table to filter by it;
-                Alt-click to exclude it.
+                {sankey
+                  ? "Click a node to filter by it, or a band to filter by the values at both of its ends."
+                  : "Drag across the chart to zoom in."}{" "}
+                Click a value in the table to filter by it; Alt-click to exclude it.
               </p>
             </CardContent>
           </Card>

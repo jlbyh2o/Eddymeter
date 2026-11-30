@@ -1,8 +1,9 @@
 # Explore
 
 The Explore page answers "who is using the network, and for what?" It is the
-page you land on after signing in. It shows traffic over time and a table of
-the top talkers for a time range, a filter, and the dimensions you group by.
+page you land on after signing in. It shows traffic over time (or how it
+flows between dimensions, as a Sankey diagram) and a table of the top
+talkers for a time range, a filter, and the dimensions you group by.
 
 Everything on the page is in the URL, so you can bookmark a view or paste a
 link into a ticket or chat.
@@ -89,6 +90,27 @@ what "internet usage" means; **All** removes the condition.
 The chart shows the top groups and Other, stacked or as lines. It colors up
 to eight groups; any more are added to Other in the chart, while the table
 still lists them.
+
+### Sankey diagram
+
+**Sankey** shows how traffic flows between the group-by dimensions instead
+of over time, for example internal host → service → remote AS. Each
+dimension is a column, in group-by order, and each band's width is its share
+of the metric over the whole range (for bits per second, the average rate).
+
+- It needs at least two group-by dimensions and uses the first three; with
+  more, it says which three it shows and adds up the rest.
+- It is drawn from the same top N groups as the table, with the same
+  friendly names. Everything outside the top N flows through an **Other**
+  node in each column.
+- The same value in two columns, such as an address that is both a source
+  and a destination, is a separate node in each.
+- Hover a node or band to see its value and share of the total. **Click a
+  node** to filter by its value; **click a band** to filter by the values at
+  both of its ends. Other can't be added to a filter, so a band from Other
+  filters by its other end only.
+- The largest values in each column get their own color, as in the time
+  chart; the rest, and Other, are gray.
 
 The table lists each group with its share of the total, plus bytes, packets,
 and flow records. Click a column heading to sort. Values show friendly names

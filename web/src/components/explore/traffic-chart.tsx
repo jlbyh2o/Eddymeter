@@ -26,11 +26,11 @@ echarts.use([
  * deficiencies on light and dark surfaces. More series than colors fold
  * into "Other", which is gray.
  */
-const COLORS = {
+export const COLORS = {
   light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
   dark: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
 };
-const OTHER_COLOR = { light: "#a3a3a3", dark: "#6b6b6b" };
+export const OTHER_COLOR = { light: "#a3a3a3", dark: "#6b6b6b" };
 export const MAX_SERIES = COLORS.light.length;
 
 export interface ChartSeries {
@@ -73,7 +73,7 @@ const HTML_ESCAPES: Record<string, string> = {
   "'": "&#39;",
 };
 
-function escapeHTML(s: string): string {
+export function escapeHTML(s: string): string {
   return s.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
 }
 
@@ -103,7 +103,7 @@ export function tooltipHTML(
  * Chart chrome for each theme, matching the UI's color tokens (ECharts
  * draws on a canvas, which can't use the CSS variables directly).
  */
-const CHART_THEMES = {
+export const CHART_THEMES = {
   light: {
     text: "#666666",
     grid: "#e5e5e5",
