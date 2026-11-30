@@ -5,22 +5,59 @@ IPFIX, based on packet captures from a MikroTik router running RouterOS 7.25.1 w
 VLANs on a bridge, IPv4 masquerade NAT, FastTrack enabled, and native IPv6.
 They guide how Flowalyzer decodes, stores, and counts MikroTik flows.
 
-Addresses below use documentation ranges: `192.0.2.0/24` is a LAN,
-`198.51.100.7` is the router's public address, and `203.0.113.5` is a server
-on the internet.
+Addresses below use documentation ranges: `192.0.2.0/24` is a LAN with
+Flowalyzer at `192.0.2.2`, `198.51.100.7` is the router's public address,
+and `203.0.113.5` is a server on the internet.
 
 ## Recommended configuration
 
+The easiest way to set up a router is the **MikroTik RouterOS** helper in
+Flowalyzer: on the **Devices** page, choose **Add a device**, or open a
+device that is marked as MikroTik. It fills in this server's address and a
+port the collector listens on, and shows commands to paste into the router's
+terminal (WinBox, WebFig, or SSH). They are the same as the ones below, with
+`192.0.2.2` replaced by Flowalyzer's address and `2055` and `4739` (the
+default ports) by the ports it listens on:
+
 ```routeros
 /ip traffic-flow set enabled=yes interfaces=all active-flow-timeout=1m inactive-flow-timeout=15s
-/ip traffic-flow target add dst-address=<flowalyzer-ip> port=2055 version=ipfix
+/ip traffic-flow target remove [find dst-address=192.0.2.2 port=2055]
+/ip traffic-flow target remove [find dst-address=192.0.2.2 port=4739]
+/ip traffic-flow target add dst-address=192.0.2.2 port=2055 version=ipfix
 ```
 
 - **`active-flow-timeout=1m`:** the default of 30 minutes means a long-lived
   connection isn't reported until it ends or 30 minutes pass, so charts show
   late, spiky traffic. One minute keeps reports close to real time.
+- **`inactive-flow-timeout=15s`:** the RouterOS default, set explicitly so
+  every router is configured the same way.
 - **`interfaces=all`:** this does **not** cause duplicate records (see below).
+- **Removing existing targets first:** the `remove` lines delete any target
+  that already points at Flowalyzer's address on one of its ports. Pasting the
+  commands again, or switching to another port, leaves exactly one target, so
+  the router never sends Flowalyzer each flow twice. Targets for other
+  collectors are left alone.
 - **Target comments:** `target add` doesn't accept a `comment` parameter.
+
+To check the configuration:
+
+```routeros
+/ip traffic-flow print
+/ip traffic-flow target print
+```
+
+To stop sending flows to Flowalyzer, remove its target. Traffic Flow is
+turned off only if no other targets remain; the timeouts are left as they
+are:
+
+```routeros
+/ip traffic-flow target remove [find dst-address=192.0.2.2 port=2055]
+/ip traffic-flow target remove [find dst-address=192.0.2.2 port=4739]
+:if ([:len [/ip traffic-flow target find]] = 0) do={/ip traffic-flow set enabled=no}
+```
+
+Within a minute of the first flows, the router appears on the Devices page
+as pending. Its flows are stored once an admin approves it.
 
 ## Templates
 

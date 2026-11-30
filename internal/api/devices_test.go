@@ -87,6 +87,7 @@ func TestViewersCanListButNotChangeDevices(t *testing.T) {
 		{http.MethodPatch, path, `{"name":"x"}`},
 		{http.MethodPost, path + "/ignore", ""},
 		{http.MethodPost, path + "/unignore", ""},
+		{http.MethodPut, path + "/vendor", `{"vendor_hint":"MikroTik"}`},
 		{http.MethodDelete, path, ""},
 	} {
 		if rec := viewer.do(req.method, req.path, req.body); rec.Code != http.StatusForbidden {
@@ -115,6 +116,14 @@ func TestAdminManagesDevices(t *testing.T) {
 	if d := decode[deviceJSON](t, rec); d.Name != "Core" {
 		t.Errorf("renamed %+v", d)
 	}
+
+	rec = admin.do(http.MethodPut, path+"/vendor", `{"vendor_hint":"mikrotik"}`)
+	expectStatus(t, rec, http.StatusOK)
+	if d := decode[deviceJSON](t, rec); d.VendorHint != devices.VendorMikroTik || d.Name != "Core" {
+		t.Errorf("after setting the vendor %+v", d)
+	}
+	expectStatus(t, admin.do(http.MethodPut, path+"/vendor", `{"vendor_hint":"bad\u0000"}`), http.StatusBadRequest)
+	expectStatus(t, admin.do(http.MethodPut, "/api/devices/999/vendor", `{"vendor_hint":""}`), http.StatusNotFound)
 
 	expectStatus(t, admin.do(http.MethodPost, path+"/unignore", ""), http.StatusConflict)
 	expectStatus(t, admin.do(http.MethodPost, path+"/ignore", ""), http.StatusOK)

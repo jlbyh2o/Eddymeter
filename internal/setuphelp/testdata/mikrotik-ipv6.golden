@@ -1,0 +1,10 @@
+# setup
+/ip traffic-flow set enabled=yes interfaces=all active-flow-timeout=1m inactive-flow-timeout=15s
+/ip traffic-flow target remove [find dst-address=2001:db8::10 port=2055]
+/ip traffic-flow target add dst-address=2001:db8::10 port=2055 version=ipfix
+# undo
+/ip traffic-flow target remove [find dst-address=2001:db8::10 port=2055]
+:if ([:len [/ip traffic-flow target find]] = 0) do={/ip traffic-flow set enabled=no}
+# verify
+/ip traffic-flow print
+/ip traffic-flow target print

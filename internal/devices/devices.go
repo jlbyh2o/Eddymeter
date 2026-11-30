@@ -119,6 +119,28 @@ func NormalizeName(name string) (string, error) {
 	return name, nil
 }
 
+// VendorMikroTik is the vendor hint of MikroTik RouterOS devices.
+const VendorMikroTik = "MikroTik"
+
+// NormalizeVendorHint trims a vendor hint and checks that it is valid. An
+// empty hint is valid and means the vendor is unknown. A hint that matches
+// a known vendor, such as VendorMikroTik, regardless of case, is returned
+// with that vendor's spelling.
+func NormalizeVendorHint(hint string) (string, error) {
+	hint = strings.TrimSpace(hint)
+	switch {
+	case !utf8.ValidString(hint):
+		return "", &ValidationError{Message: "the vendor is not valid UTF-8"}
+	case utf8.RuneCountInString(hint) > MaxNameLength:
+		return "", &ValidationError{Message: "the vendor is too long"}
+	case strings.ContainsFunc(hint, unicode.IsControl):
+		return "", &ValidationError{Message: "the vendor contains control characters"}
+	case strings.EqualFold(hint, VendorMikroTik):
+		return VendorMikroTik, nil
+	}
+	return hint, nil
+}
+
 // normalizeAddr returns the form of addr devices are stored under: IPv4
 // addresses as IPv4, not IPv4-mapped IPv6, and without an IPv6 zone.
 func normalizeAddr(addr netip.Addr) netip.Addr {

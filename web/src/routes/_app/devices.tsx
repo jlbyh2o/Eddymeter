@@ -1,13 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { EllipsisIcon } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
+import { AddDevicePanel } from "@/components/add-device";
 import { DeleteDeviceDialog, DeviceNameDialog } from "@/components/device-dialogs";
 import { errorText, FormError } from "@/components/form-error";
 import { PendingDevices } from "@/components/pending-devices";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +34,7 @@ import {
 import {
   type Device,
   type DeviceStatus,
+  deviceLabel,
   devicesQueryKey,
   devicesQueryOptions,
   formatAgo,
@@ -53,18 +62,55 @@ function DevicesPage() {
   const canManage = user.role === "admin";
   const devices = useQuery(devicesQueryOptions);
   const { pending, others } = partitionDevices(devices.data ?? []);
+  const noDevices = devices.isSuccess && devices.data.length === 0;
+  const [adding, setAdding] = useState(false);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Devices</h1>
-        <p className="text-muted-foreground">
-          Routers and switches that send flows to Flowalyzer. Flows from a device are stored only
-          after an admin approves it.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Devices</h1>
+          <p className="text-muted-foreground">
+            Routers and switches that send flows to Flowalyzer. Flows from a device are stored only
+            after an admin approves it.
+          </p>
+        </div>
+        {!noDevices && (
+          <Button onClick={() => setAdding(true)}>
+            <PlusIcon />
+            Add a device
+          </Button>
+        )}
       </div>
 
       <FormError message={errorText(devices.error)} />
+
+      {noDevices && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Add your first device</CardTitle>
+            <CardDescription>
+              Point a router at this server. It shows up below as soon as its first flows arrive.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AddDevicePanel />
+          </CardContent>
+        </Card>
+      )}
+
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Add a device</DialogTitle>
+            <DialogDescription>
+              Point a router at this server. It shows up under "Waiting for approval" as soon as its
+              first flows arrive.
+            </DialogDescription>
+          </DialogHeader>
+          <AddDevicePanel />
+        </DialogContent>
+      </Dialog>
 
       <Card className={pending.length > 0 ? "ring-2 ring-primary/40" : undefined}>
         <CardHeader>
@@ -123,7 +169,15 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
         <TableBody>
           {devices.map((device) => (
             <TableRow key={device.id}>
-              <TableCell className="font-medium">{device.name || "—"}</TableCell>
+              <TableCell className="font-medium">
+                <Link
+                  to="/devices/$deviceId"
+                  params={{ deviceId: String(device.id) }}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {deviceLabel(device)}
+                </Link>
+              </TableCell>
               <TableCell className="font-mono">{device.address}</TableCell>
               <TableCell>
                 <Badge variant={device.status === "approved" ? "default" : "secondary"}>

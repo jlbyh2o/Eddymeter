@@ -217,6 +217,36 @@ func TestNamesAreValidatedAndUnique(t *testing.T) {
 	}
 }
 
+func TestSetVendorHint(t *testing.T) {
+	ctx := context.Background()
+	s, _ := newService(t, devicestest.NewStore())
+	s.ExporterDiscovered(exporterA)
+	if err := s.Sync(ctx); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	a := approve(t, s, exporterA, "Edge")
+
+	v, err := s.SetVendorHint(ctx, a.ID, "  mikrotik ")
+	if err != nil || v.VendorHint != devices.VendorMikroTik {
+		t.Fatalf("SetVendorHint: %+v, %v", v, err)
+	}
+	if v, err = s.SetVendorHint(ctx, a.ID, "Juniper"); err != nil || v.VendorHint != "Juniper" {
+		t.Errorf("SetVendorHint(Juniper): %+v, %v", v, err)
+	}
+	if v, err = s.SetVendorHint(ctx, a.ID, ""); err != nil || v.VendorHint != "" {
+		t.Errorf("clearing the vendor hint: %+v, %v", v, err)
+	}
+	for _, hint := range []string{"bad\x00vendor", string(make([]rune, devices.MaxNameLength+1)), "\xff"} {
+		_, err := s.SetVendorHint(ctx, a.ID, hint)
+		if _, ok := errors.AsType[*devices.ValidationError](err); !ok {
+			t.Errorf("SetVendorHint(%q): %v, want a ValidationError", hint, err)
+		}
+	}
+	if _, err := s.SetVendorHint(ctx, 999, devices.VendorMikroTik); !errors.Is(err, devices.ErrNotFound) {
+		t.Errorf("SetVendorHint of a missing device: %v, want ErrNotFound", err)
+	}
+}
+
 func TestSyncSavesCollectorActivity(t *testing.T) {
 	ctx := context.Background()
 	store := devicestest.NewStore()

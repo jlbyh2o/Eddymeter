@@ -151,6 +151,9 @@ func (s *Store) Update(_ context.Context, id uint32, u devices.Update, now time.
 	if u.Status != nil {
 		d.Status = *u.Status
 	}
+	if u.VendorHint != nil {
+		d.VendorHint = *u.VendorHint
+	}
 	d.UpdatedAt = now
 	s.devices[id] = d
 	return d, nil
