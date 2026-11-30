@@ -43,9 +43,14 @@ const (
 
 // DefaultFlowAddrs are the UDP addresses that receive NetFlow and IPFIX
 // until an admin changes them in the settings: port 2055, the usual NetFlow
-// port and MikroTik's default, and 4739, the IANA port for IPFIX. Each
-// accepts NetFlow v5, v9, and IPFIX.
-var DefaultFlowAddrs = []string{":2055", ":4739"}
+// port and MikroTik's default, and 4739, the IANA port for IPFIX.
+// DefaultSFlowAddrs, with the IANA sFlow port 6343, receive sFlow. Every
+// flow listener accepts NetFlow v5, v9, IPFIX, and sFlow v5; the lists are
+// separate so each protocol gets its standard port.
+var (
+	DefaultFlowAddrs  = []string{":2055", ":4739"}
+	DefaultSFlowAddrs = []string{":6343"}
+)
 
 // Disabled is the value that turns off the plain HTTP redirect listener.
 const Disabled = "off"
@@ -72,9 +77,9 @@ type Config struct {
 	// AS and country databases.
 	DataDir string
 	// FlowAddrs are the UDP host:port addresses that receive flows, from
-	// FLOWALYZER_FLOW_ADDRS. When set, they override the flow listen
-	// addresses in the settings; when the variable is not set, it is empty
-	// and the settings apply.
+	// FLOWALYZER_FLOW_ADDRS. When set, they override both the NetFlow/IPFIX
+	// and the sFlow listen addresses in the settings; when the variable is
+	// not set, it is empty and the settings apply.
 	FlowAddrs []string
 }
 

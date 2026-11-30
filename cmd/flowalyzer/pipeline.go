@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"slices"
+	"strconv"
+	"sync"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,6 +20,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/ingest"
 	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Flowalyzer/internal/setuphelp"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 )
 
@@ -40,6 +44,10 @@ type pipeline struct {
 	// addresses, so the settings don't.
 	listenOverridden bool
 
+	// sflowAddrs are the configured sFlow listen addresses, for SFlowPorts.
+	sflowMu    sync.Mutex
+	sflowAddrs []string
+
 	// Each stage runs until its own context is canceled, so stop can shut
 	// them down in order rather than all at once.
 	stopCollector, stopDevices, stopInterfaces, stopWriter context.CancelFunc
@@ -47,13 +55,16 @@ type pipeline struct {
 }
 
 // startPipeline starts receiving flows on the listen addresses from the
-// settings, unless FLOWALYZER_FLOW_ADDRS overrides them. ctx bounds startup
-// only; call stop to shut the pipeline down.
+// collection settings, unless FLOWALYZER_FLOW_ADDRS overrides them. ctx
+// bounds startup only; call stop to shut the pipeline down.
 func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 	pg *pgxpool.Pool, geo ingest.GeoLookup, knownPort func(protocol uint8, port uint16) bool,
-	listen []string,
+	collection settings.Collection,
 ) (*pipeline, error) {
 	p := &pipeline{log: logger, listenOverridden: len(cfg.FlowAddrs) > 0}
+	if !p.listenOverridden {
+		p.sflowAddrs = slices.Clone(collection.SFlowListenAddrs)
+	}
 
 	p.devices = devices.New(devices.Options{Store: devices.NewPostgresStore(pg), Logger: logger})
 	if err := p.devices.Load(ctx); err != nil {
@@ -81,7 +92,7 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 		p.writer.Push(records)
 	}))
 
-	addrs := listen
+	addrs := collection.AllListenAddrs()
 	if p.listenOverridden {
 		addrs = cfg.FlowAddrs
 	}
@@ -121,14 +132,51 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 // listen addresses. If one can't be opened, the collector keeps its old
 // addresses and the change is rejected with the reason.
 func (p *pipeline) applySettings(_ context.Context, old, next settings.Settings) error {
-	if p.listenOverridden || slices.Equal(old.Collection.ListenAddrs, next.Collection.ListenAddrs) {
+	if p.listenOverridden {
 		return nil
 	}
-	err := p.collector.SetListen(next.Collection.ListenAddrs)
-	if listenErr, ok := errors.AsType[*collector.ListenError](err); ok {
-		return settings.FieldError("listen_addrs", listenErr.Reason())
+	nextAddrs := next.Collection.AllListenAddrs()
+	if !slices.Equal(old.Collection.AllListenAddrs(), nextAddrs) {
+		err := p.collector.SetListen(nextAddrs)
+		if listenErr, ok := errors.AsType[*collector.ListenError](err); ok {
+			field := "listen_addrs"
+			if slices.Contains(next.Collection.SFlowListenAddrs, listenErr.Addr) {
+				field = "sflow_listen_addrs"
+			}
+			return settings.FieldError(field, listenErr.Reason())
+		}
+		if err != nil {
+			return err
+		}
 	}
-	return err
+	p.sflowMu.Lock()
+	p.sflowAddrs = slices.Clone(next.Collection.SFlowListenAddrs)
+	p.sflowMu.Unlock()
+	return nil
+}
+
+// SFlowPorts returns the ports of the configured sFlow listen addresses
+// that the collector is listening on. Every port accepts sFlow; these are
+// the ones meant for it. It returns nil when FLOWALYZER_FLOW_ADDRS sets the
+// listen addresses, since that list doesn't say which port is for what.
+func (p *pipeline) SFlowPorts() []uint16 {
+	p.sflowMu.Lock()
+	addrs := p.sflowAddrs
+	p.sflowMu.Unlock()
+	listening := setuphelp.ListenPorts(p.collector.Addrs())
+	var out []uint16
+	for _, a := range addrs {
+		_, portText, err := net.SplitHostPort(a)
+		if err != nil {
+			continue
+		}
+		port, err := strconv.ParseUint(portText, 10, 16)
+		if err == nil && slices.Contains(listening, uint16(port)) && !slices.Contains(out, uint16(port)) {
+			out = append(out, uint16(port))
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // ListenOverride returns the listen addresses set by FLOWALYZER_FLOW_ADDRS,

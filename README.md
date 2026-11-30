@@ -54,11 +54,13 @@ or AS numbers.
 | IPFIX | Planned, Milestone 1 |
 | NetFlow v9 | Planned, Milestone 1 |
 | NetFlow v5 | Planned, Milestone 1 |
-| sFlow v5 | Planned, Milestone 2 |
+| sFlow v5 | Supported, Milestone 2 |
 
 Flowalyzer aims to work with any device that exports these standard
 protocols. MikroTik RouterOS v7 is the first platform with a built-in setup
 helper. Support for more vendors will be tested and documented over time.
+Setup guides: [MikroTik RouterOS](docs/exporters/mikrotik-routeros.md) and
+[sFlow switches](docs/exporters/sflow.md).
 
 ## Requirements (planned)
 

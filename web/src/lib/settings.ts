@@ -10,8 +10,13 @@ export interface Settings {
   };
   retention: { flow_days: number; hourly_days: number };
   collection: {
-    /** UDP listen addresses, such as ":2055" or "192.0.2.1:4739". */
+    /**
+     * UDP listen addresses for NetFlow and IPFIX, such as ":2055" or
+     * "192.0.2.1:4739". There is at least one.
+     */
     listen_addrs: string[];
+    /** UDP listen addresses for sFlow, such as ":6343"; may be empty. */
+    sflow_listen_addrs: string[];
   };
   reference_data: { geo_source: string };
   export: { raw_row_cap: number };

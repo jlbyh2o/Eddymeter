@@ -62,7 +62,7 @@ const settings: SettingsResponse = {
   settings: {
     organization: { name: "", time_zone: "" },
     retention: { flow_days: 30, hourly_days: 365 },
-    collection: { listen_addrs: [":2055", ":4739"] },
+    collection: { listen_addrs: [":2055", ":4739"], sflow_listen_addrs: [":6343"] },
     reference_data: { geo_source: "dbip-lite" },
     export: { raw_row_cap: 1_000_000 },
   },
@@ -243,7 +243,7 @@ describe("SetupWizard", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { onStepChange } = renderWizard("collection");
 
-    const ports = await screen.findByLabelText("Listen on");
+    const ports = await screen.findByLabelText("NetFlow and IPFIX ports");
     const next = screen.getByRole("button", { name: "Next" });
     expect(next).toBeEnabled();
 
@@ -252,6 +252,12 @@ describe("SetupWizard", () => {
     expect(screen.getByText("Save your changes to continue.")).toBeInTheDocument();
 
     fireEvent.change(ports, { target: { value: "2055\n4739" } });
+    expect(next).toBeEnabled();
+    // The sFlow ports count as unsaved changes too.
+    const sflow = screen.getByLabelText("sFlow ports");
+    fireEvent.change(sflow, { target: { value: "" } });
+    expect(next).toBeDisabled();
+    fireEvent.change(sflow, { target: { value: "6343" } });
     expect(next).toBeEnabled();
     fireEvent.click(next);
     expect(onStepChange).toHaveBeenCalledWith("reference-data");

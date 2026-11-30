@@ -13,9 +13,11 @@ export interface ServerAddress {
 export interface ExporterSetup {
   /** Best guess first. */
   addresses: ServerAddress[];
-  /** UDP ports the collector listens on; each accepts NetFlow v5, v9, and IPFIX. */
+  /** UDP ports the collector listens on; each accepts NetFlow v5, v9, IPFIX, and sFlow v5. */
   ports: number[];
-  /** The port to suggest, or 0 if the collector isn't listening. */
+  /** The ports among `ports` meant for sFlow, such as 6343; may be empty. */
+  sflow_ports: number[];
+  /** The NetFlow and IPFIX port to suggest, or 0 if the collector isn't listening. */
   suggested_port: number;
 }
 

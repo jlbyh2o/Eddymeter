@@ -505,7 +505,8 @@ func TestMalformed(t *testing.T) {
 	}{
 		{"empty", nil, true},
 		{"unknown version", []byte{0, 7, 0, 0}, true},
-		{"sFlow", put(nil, uint32(5), uint32(1)), true},
+		{"sFlow v4", put(nil, uint32(4), uint32(1)), true},
+		{"short sFlow v5", put(nil, uint32(5), uint32(1)), false},
 		{"short IPFIX header", good[:10], false},
 		{"IPFIX length beyond packet", withLength(good, uint16(len(good)+4)), false},
 		{"IPFIX length below header", withLength(good, 8), false},
@@ -622,6 +623,11 @@ func FuzzDecode(f *testing.F) {
 	f.Add(v9Packet(1, 2, 3, v9OptionsTemplateSet(300, []field{{1, 4}}, []field{{ieSamplingInterval, 4}})))
 	f.Add(v5Packet(1, 2, 3, 4, v5Record{src: lanHost}))
 	f.Add([]byte{0, 0, 0, 5})
+	f.Add(sflowDatagram(1, counterSample(), flowSample(512, 3, 7,
+		rawHeader(sflowHeaderEthernet, 1514, cat(ethernetHeader(etherTypeIPv4, 20), ipv4Header(6, 0, lanHost, server), tcpHeader(1, 2, 3))),
+		extendedSwitch(20, 30))))
+	f.Add(sflowDatagram(0, expandedFlowSample(1, 0, 1, 0, 2,
+		rawHeader(sflowHeaderIPv6, 100, cat(ipv6Header(0, lanHost6, server6), put(nil, uint8(17), uint8(0), uint16(0), uint32(0)), udpHeader(1, 2))))))
 	f.Fuzz(func(t *testing.T, packet []byte) {
 		s := NewSession(exporterAddr, Limits{})
 		// Decode twice so templates from the first pass are used.

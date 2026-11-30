@@ -136,7 +136,7 @@ func TestCollectorEndToEnd(t *testing.T) {
 	}
 
 	ipfix := ipfixPacket(3)
-	sflow := []byte{0, 0, 0, 5, 0, 0, 0, 1}
+	sflow := []byte{0, 0, 0, 4, 0, 0, 0, 1} // sFlow v4 isn't decoded
 	malformed := ipfix[:30]
 	unknown := []byte{0, 7, 0, 0}
 	send(t, addrs[0], ipfix, sflow, malformed, unknown)
@@ -175,6 +175,65 @@ func TestCollectorEndToEnd(t *testing.T) {
 
 	if err := stop(); err != nil {
 		t.Errorf("Run returned %v", err)
+	}
+}
+
+// sflowDatagram builds an sFlow v5 datagram from agent 192.0.2.200 with one
+// counter sample and one flow sample of an IPv4 UDP packet, sampled 1 in
+// 256.
+func sflowDatagram() []byte {
+	u32 := binary.BigEndian.AppendUint32
+	header := []byte{
+		0x45, 0, 0, 28, 0, 1, 0, 0, 64, 17, 0, 0, 192, 0, 2, 10, 203, 0, 113, 5, // IPv4
+		0x13, 0x88, 0, 53, 0, 8, 0, 0, // UDP 5000 → 53
+	}
+	record := u32(nil, 1) // raw packet header
+	record = u32(record, uint32(16+len(header)))
+	record = u32(record, 11) // header protocol: IPv4
+	record = u32(record, 90) // frame length
+	record = u32(record, 0)  // stripped
+	record = u32(record, uint32(len(header)))
+	record = append(record, header...)
+	sample := u32(nil, 1) // flow sample
+	sample = u32(sample, uint32(32+len(record)))
+	for _, v := range []uint32{1, 3, 256, 1000, 0, 3, 7, 1} {
+		sample = u32(sample, v) // sequence, source, rate, pool, drops, in, out, records
+	}
+	sample = append(sample, record...)
+	counters := u32(nil, 2) // counter sample with no records
+	counters = u32(counters, 12)
+	counters = u32(counters, 1)
+	counters = u32(counters, 3)
+	counters = u32(counters, 0)
+
+	b := u32(nil, 5)
+	b = u32(b, 1)
+	b = append(b, 192, 0, 2, 200)
+	for _, v := range []uint32{0, 1, 1000, 2} {
+		b = u32(b, v) // sub-agent, sequence, uptime, samples
+	}
+	b = append(b, counters...)
+	return append(b, sample...)
+}
+
+func TestCollectorSFlow(t *testing.T) {
+	s := newSink()
+	c, stop := startCollector(t, Config{FlushInterval: 10 * time.Millisecond}, s)
+	send(t, c.Addrs()[0], sflowDatagram())
+	records := s.waitFor(t, 1)
+	r := records[0]
+	// The exporter is the datagram's source, not the agent address in it.
+	if r.ExporterAddr != netip.MustParseAddr("127.0.0.1") || r.SrcAddr != netip.MustParseAddr("192.0.2.10") ||
+		r.DstAddr != netip.MustParseAddr("203.0.113.5") || r.Protocol != 17 || r.DstPort != 53 ||
+		r.Bytes != 90 || r.Packets != 1 || r.SamplingRate != 256 || r.InIf != 3 || r.OutIf != 7 {
+		t.Errorf("record = %+v", r)
+	}
+	if err := stop(); err != nil {
+		t.Errorf("Run returned %v", err)
+	}
+	e := c.Snapshot().Exporters[0]
+	if e.Version != decode.SFlow || e.Records != 1 || e.DecodeErrors != 0 || e.Unsupported != 0 {
+		t.Errorf("exporter stats = %+v", e)
 	}
 }
 

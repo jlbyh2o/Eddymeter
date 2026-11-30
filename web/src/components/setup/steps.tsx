@@ -268,8 +268,8 @@ export function CollectionStep({ onBack, onNext, unsaved }: StepProps) {
   return (
     <div className="space-y-6">
       <p className="text-muted-foreground">
-        The defaults suit most networks: flows are received on UDP 2055 and 4739 and kept for 30
-        days.
+        The defaults suit most networks: NetFlow and IPFIX are received on UDP 2055 and 4739, sFlow
+        on UDP 6343, and flows are kept for 30 days.
       </p>
       {settings.data ? (
         <>
@@ -539,6 +539,12 @@ export function DoneStep({
           <dt className="text-muted-foreground">Flow ports</dt>
           <dd className="font-mono">
             UDP {formatListenAddrs(s.collection.listen_addrs).split("\n").join(", ")}
+          </dd>
+          <dt className="text-muted-foreground">sFlow ports</dt>
+          <dd className="font-mono">
+            {s.collection.sflow_listen_addrs.length > 0
+              ? `UDP ${formatListenAddrs(s.collection.sflow_listen_addrs).split("\n").join(", ")}`
+              : "None"}
           </dd>
           <dt className="text-muted-foreground">Flow records kept</dt>
           <dd>{s.retention.flow_days} days</dd>

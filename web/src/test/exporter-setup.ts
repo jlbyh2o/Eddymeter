@@ -6,7 +6,8 @@ export const serverSetup: ExporterSetup = {
     { address: "192.0.2.10", interface: "eth0" },
     { address: "2001:db8::10", interface: "eth0" },
   ],
-  ports: [2055, 4739],
+  ports: [2055, 4739, 6343],
+  sflow_ports: [6343],
   suggested_port: 2055,
 };
 

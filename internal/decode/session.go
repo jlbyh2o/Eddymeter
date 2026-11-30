@@ -1,8 +1,8 @@
-// Package decode turns NetFlow v5, NetFlow v9, and IPFIX export packets into
-// flow records. It uses GoFlow2's decoders and keeps the per-exporter state
-// those protocols need: templates, sampling rates and system init times
-// announced in options data, and data sets that arrived before their
-// template.
+// Package decode turns NetFlow v5, NetFlow v9, IPFIX, and sFlow v5 export
+// packets into flow records. It uses GoFlow2's NetFlow and IPFIX decoders and
+// keeps the per-exporter state those protocols need: templates, sampling
+// rates and system init times announced in options data, and data sets that
+// arrived before their template. sFlow needs no state; see sflow.go.
 package decode
 
 import (
@@ -23,7 +23,7 @@ import (
 // wrap ErrMalformed.
 var (
 	// ErrUnsupported means the packet is from a protocol or version that
-	// isn't decoded (yet), such as sFlow.
+	// isn't decoded, such as sFlow v4.
 	ErrUnsupported = errors.New("unsupported export protocol")
 	// ErrMalformed means the packet couldn't be decoded.
 	ErrMalformed = errors.New("malformed export packet")
@@ -153,7 +153,7 @@ func (s *Session) Decode(dst []flow.Record, packet []byte, received time.Time) (
 	case NetFlowV9, IPFIX:
 		dst, err = s.decodeTemplated(dst, packet, received, &res)
 	case SFlow:
-		err = fmt.Errorf("%w: sFlow isn't supported yet", ErrUnsupported)
+		dst, err = s.decodeSFlow(dst, packet, received)
 	default:
 		err = fmt.Errorf("%w: unknown version", ErrUnsupported)
 		if len(packet) >= 2 {

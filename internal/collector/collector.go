@@ -1,5 +1,6 @@
-// Package collector receives NetFlow v5, NetFlow v9, and IPFIX packets over
-// UDP, decodes them, and passes the flow records to a flow.Sink in batches.
+// Package collector receives NetFlow v5, NetFlow v9, IPFIX, and sFlow v5
+// packets over UDP, decodes them, and passes the flow records to a flow.Sink
+// in batches.
 //
 // Each listening socket accepts every supported protocol; the version is
 // detected per packet. Packets are handed from the socket read loops to a
@@ -29,8 +30,9 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/flow"
 )
 
-// DefaultListen are the standard NetFlow (2055) and IPFIX (4739) ports.
-var DefaultListen = []string{":2055", ":4739"}
+// DefaultListen are the standard NetFlow (2055), IPFIX (4739), and sFlow
+// (6343) ports.
+var DefaultListen = []string{":2055", ":4739", ":6343"}
 
 // Config configures a Collector. Zero fields take the defaults described.
 type Config struct {

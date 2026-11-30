@@ -16,15 +16,15 @@ import (
 
 // setupExporterHelp returns a signed-in viewer for a handler with the
 // exporter setup API, on a host with the given interface addresses and a
-// collector listening on listeners.
-func setupExporterHelp(t *testing.T, addrs []setuphelp.ServerAddress, listeners []netip.AddrPort) *client {
+// collector listening on listeners, with sflowPorts meant for sFlow.
+func setupExporterHelp(t *testing.T, addrs []setuphelp.ServerAddress, listeners []netip.AddrPort, sflowPorts ...uint16) *client {
 	t.Helper()
 	orig := setuphelp.InterfaceAddrs
 	setuphelp.InterfaceAddrs = func() ([]setuphelp.ServerAddress, error) { return addrs, nil }
 	t.Cleanup(func() { setuphelp.InterfaceAddrs = orig })
 
 	h, _ := newTestHandlerWithAuth(nil, WithExporterSetup(slog.New(slog.DiscardHandler),
-		func() []netip.AddrPort { return listeners }))
+		func() []netip.AddrPort { return listeners }, func() []uint16 { return sflowPorts }))
 	admin := &client{t: t, h: h}
 	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
 		`{"username":"admin","display_name":"Admin","password":"`+adminPassword+`"}`), http.StatusCreated)
@@ -70,6 +70,40 @@ func TestExporterSetupListsAddressesAndPorts(t *testing.T) {
 	}
 	if !slices.Equal(got.Ports, []uint16{2055, 4739}) || got.SuggestedPort != 2055 {
 		t.Errorf("ports %v, suggested %d", got.Ports, got.SuggestedPort)
+	}
+}
+
+func TestExporterSetupSFlowPorts(t *testing.T) {
+	// 6400 is configured for sFlow but not open.
+	viewer := setupExporterHelp(t, testServerAddrs, []netip.AddrPort{
+		netip.MustParseAddrPort("[::]:6343"),
+		netip.MustParseAddrPort("[::]:9995"),
+	}, 6343, 6400)
+	rec := viewer.do(http.MethodGet, "/api/exporter-setup", "")
+	expectStatus(t, rec, http.StatusOK)
+	got := decode[exporterSetupResponse](t, rec)
+	// The suggested NetFlow port isn't the sFlow one, even though it is lower.
+	if !slices.Equal(got.Ports, []uint16{6343, 9995}) || !slices.Equal(got.SFlowPorts, []uint16{6343}) || got.SuggestedPort != 9995 {
+		t.Errorf("ports %v, sFlow ports %v, suggested %d", got.Ports, got.SFlowPorts, got.SuggestedPort)
+	}
+	rec = viewer.do(http.MethodGet, "/api/exporter-setup/mikrotik?address=192.0.2.10", "")
+	expectStatus(t, rec, http.StatusOK)
+	if m := decode[mikroTikSetupResponse](t, rec); m.Port != 9995 {
+		t.Errorf("MikroTik port %d, want 9995", m.Port)
+	}
+
+	// With only an sFlow port open, it is still suggested: every port
+	// accepts every protocol.
+	viewer = setupExporterHelp(t, testServerAddrs, []netip.AddrPort{netip.MustParseAddrPort("[::]:6343")}, 6343)
+	got = decode[exporterSetupResponse](t, viewer.do(http.MethodGet, "/api/exporter-setup", ""))
+	if got.SuggestedPort != 6343 {
+		t.Errorf("suggested %d, want 6343", got.SuggestedPort)
+	}
+
+	// The list is never null.
+	viewer = setupExporterHelp(t, testServerAddrs, testListeners)
+	if body := viewer.do(http.MethodGet, "/api/exporter-setup", "").Body.String(); !strings.Contains(body, `"sflow_ports":[]`) {
+		t.Errorf("body %s, want an empty sflow_ports list", body)
 	}
 }
 

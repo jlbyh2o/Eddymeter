@@ -131,7 +131,7 @@ func serve() error {
 		return ok
 	}
 	ingestPipeline, err := startPipeline(ctx, logger, cfg, pg, refs, knownPort,
-		appSettings.Get().Collection.ListenAddrs)
+		appSettings.Get().Collection)
 	if err != nil {
 		return err
 	}
@@ -214,7 +214,7 @@ func serve() error {
 	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn,
 		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels),
 		api.WithDevices(logger, ingestPipeline.devices),
-		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs),
+		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs, ingestPipeline.SFlowPorts),
 		api.WithInterfaces(logger, ingestPipeline.interfaces, ingestPipeline.devices),
 		api.WithSettings(logger, appSettings, api.ServerInfo{
 			HTTPSAddr:          cfg.HTTPSAddr,

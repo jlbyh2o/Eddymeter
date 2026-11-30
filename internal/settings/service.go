@@ -114,6 +114,10 @@ func (s *Service) Load(ctx context.Context) error {
 		}
 		loaded = candidate
 	}
+	// The default sFlow port may be saved as a NetFlow and IPFIX port.
+	if loaded.Collection.dropSFlowConflicts() {
+		s.log.Warn("the sFlow listen addresses repeat a NetFlow and IPFIX port; leaving it out of the sFlow list")
+	}
 
 	s.mu.Lock()
 	s.cur = loaded

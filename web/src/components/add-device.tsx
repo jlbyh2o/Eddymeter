@@ -17,12 +17,17 @@ export function GenericExporterGuidance() {
   if (!server.data) {
     return <p className="text-sm text-muted-foreground">Loading this server's addresses…</p>;
   }
-  const { addresses, ports } = server.data;
+  const { addresses, ports, sflow_ports: sflowPorts } = server.data;
+  // Every port accepts every protocol; name each protocol's own ports when
+  // there are any.
+  const netflowPorts = ports.filter((p) => !sflowPorts.includes(p));
+  const shownNetflowPorts = netflowPorts.length > 0 ? netflowPorts : ports;
+  const shownSFlowPorts = sflowPorts.length > 0 ? sflowPorts : ports;
   return (
     <div className="space-y-3 text-sm">
       <p>
-        Configure the device to export <strong>IPFIX</strong> (or NetFlow v9 or v5) over UDP to the
-        address it reaches this server on:
+        Configure the device to export <strong>IPFIX</strong> (or NetFlow v9 or v5), or{" "}
+        <strong>sFlow</strong> for switches, over UDP to the address it reaches this server on:
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         <dt className="text-muted-foreground">Address</dt>
@@ -44,7 +49,13 @@ export function GenericExporterGuidance() {
           )}
         </dd>
         <dt className="text-muted-foreground">UDP port</dt>
-        <dd className="font-mono">{ports.length > 0 ? ports.join(" or ") : "—"}</dd>
+        <dd className="font-mono">
+          {shownNetflowPorts.length > 0 ? shownNetflowPorts.join(" or ") : "—"}
+        </dd>
+        <dt className="text-muted-foreground">sFlow port</dt>
+        <dd className="font-mono">
+          {shownSFlowPorts.length > 0 ? shownSFlowPorts.join(" or ") : "—"}
+        </dd>
       </dl>
       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
         <li>
@@ -54,6 +65,11 @@ export function GenericExporterGuidance() {
         <li>
           Export from the device's routed interfaces. If the device reports each interface
           separately, enable export in one direction only (ingress), so traffic isn't counted twice.
+        </li>
+        <li>
+          For sFlow, sample ingress traffic on the ports you want to see, about 1 in 1,000 packets on
+          1 Gb/s ports and 1 in 10,000 on 10 Gb/s ports (fewer on quiet networks, such as 1 in 256).
+          Flowalyzer scales the samples by the sampling rate.
         </li>
         <li>
           Point the device at one address and port only; sending the same flows twice doubles the

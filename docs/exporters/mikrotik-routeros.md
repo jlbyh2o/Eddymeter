@@ -16,13 +16,14 @@ Flowalyzer: on the **Devices** page, choose **Add a device**, or open a
 device that is marked as MikroTik. It fills in this server's address and a
 port the collector listens on, and shows commands to paste into the router's
 terminal (WinBox, WebFig, or SSH). They are the same as the ones below, with
-`192.0.2.2` replaced by Flowalyzer's address and `2055` and `4739` (the
-default ports) by the ports it listens on:
+`192.0.2.2` replaced by Flowalyzer's address and `2055`, `4739`, and `6343`
+(the default ports) by the ports it listens on:
 
 ```routeros
 /ip traffic-flow set enabled=yes interfaces=all active-flow-timeout=1m inactive-flow-timeout=15s
 /ip traffic-flow target remove [find dst-address=192.0.2.2 port=2055]
 /ip traffic-flow target remove [find dst-address=192.0.2.2 port=4739]
+/ip traffic-flow target remove [find dst-address=192.0.2.2 port=6343]
 /ip traffic-flow target add dst-address=192.0.2.2 port=2055 version=ipfix
 ```
 
@@ -53,6 +54,7 @@ are:
 ```routeros
 /ip traffic-flow target remove [find dst-address=192.0.2.2 port=2055]
 /ip traffic-flow target remove [find dst-address=192.0.2.2 port=4739]
+/ip traffic-flow target remove [find dst-address=192.0.2.2 port=6343]
 :if ([:len [/ip traffic-flow target find]] = 0) do={/ip traffic-flow set enabled=no}
 ```
 
