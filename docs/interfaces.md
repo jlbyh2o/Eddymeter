@@ -73,6 +73,8 @@ Suggestions come from two places, in this order:
      carrier-grade NAT (`100.64.0.0/10`), link-local, and loopback.
    - An interface needs at least 50 such flows before its traffic suggests
      anything.
+   - Once suggested, a role stays while the share stays at 60% or more, so
+     an interface near the 80% mark doesn't switch back and forth.
    - IPv6 is not used: hosts on a LAN usually have public IPv6 addresses
      too, so the address type doesn't tell the two sides apart.
 

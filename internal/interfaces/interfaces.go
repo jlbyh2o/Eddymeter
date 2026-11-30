@@ -146,7 +146,8 @@ type Interface struct {
 	FirstSeen time.Time
 	LastSeen  time.Time
 	CreatedAt time.Time
-	// UpdatedAt is when an admin last changed the name or role.
+	// UpdatedAt is when an admin last changed the name or role, or when the
+	// interface was discovered if no admin has changed it.
 	UpdatedAt time.Time
 }
 

@@ -15,6 +15,11 @@ const (
 	// SuggestShare is the share of classified bytes, public or private, that
 	// suggests a role: WAN for public, LAN for private.
 	SuggestShare = 0.8
+	// KeepShare is the share an interface needs to keep a role it is
+	// already suggested. The gap keeps a share near SuggestShare from
+	// switching the role on and off, which would change past reports each
+	// time.
+	KeepShare = 0.6
 )
 
 // Name keywords. A name suggests WAN or LAN when it contains a keyword of
@@ -46,8 +51,9 @@ var (
 //  2. From its traffic, which works without names: if at least
 //     SuggestShare of the IPv4 bytes on the interface are to or from public
 //     addresses on its far side, it is likely a WAN; if that much is to or
-//     from private addresses, a LAN. IPv6 is not used, because LAN hosts
-//     usually have public IPv6 addresses too.
+//     from private addresses, a LAN. An interface already suggested that
+//     role keeps it while the share stays at KeepShare or more. IPv6 is not
+//     used, because LAN hosts usually have public IPv6 addresses too.
 //
 // Names win over traffic, because they are an admin's own words.
 func Suggest(in Interface) Suggestion {
@@ -56,19 +62,27 @@ func Suggest(in Interface) Suggestion {
 			return Suggestion{Role: role, Reason: fmt.Sprintf("the name %q contains %q", name, word)}
 		}
 	}
-	return suggestFromTraffic(in.Stats)
+	return suggestFromTraffic(in.Stats, in.Suggestion.Role)
 }
 
-func suggestFromTraffic(s Stats) Suggestion {
+// suggestFromTraffic suggests a role from an interface's traffic. prev is
+// the role suggested before, which needs only KeepShare to stay.
+func suggestFromTraffic(s Stats, prev Role) Suggestion {
 	share, ok := s.PublicShare()
 	if !ok || s.ClassifiedFlows < MinClassifiedFlows {
 		return Suggestion{}
 	}
+	threshold := func(role Role) float64 {
+		if role == prev {
+			return KeepShare
+		}
+		return SuggestShare
+	}
 	switch {
-	case share >= SuggestShare:
+	case share >= threshold(RoleWAN):
 		return Suggestion{Role: RoleWAN, Reason: fmt.Sprintf(
 			"%d%% of IPv4 traffic on this interface is to or from public addresses", percent(share))}
-	case 1-share >= SuggestShare:
+	case 1-share >= threshold(RoleLAN):
 		return Suggestion{Role: RoleLAN, Reason: fmt.Sprintf(
 			"%d%% of IPv4 traffic on this interface is to or from private addresses", percent(1-share))}
 	}

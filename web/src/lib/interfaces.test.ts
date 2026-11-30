@@ -4,6 +4,7 @@ import {
   formatShare,
   interfaceLabel,
   MAX_INTERFACE_NAME_LENGTH,
+  roleAttention,
   roleState,
   summarizeRoles,
   summarizeRolesByDevice,
@@ -71,6 +72,20 @@ describe("summarizeRoles", () => {
     expect(
       unconfirmedMessage(summarizeRoles([deviceInterface({ role: "lan", role_source: "manual" })])),
     ).toBeNull();
+  });
+});
+
+describe("roleAttention", () => {
+  it("puts interfaces without a role first", () => {
+    expect(roleAttention({ total: 4, confirmed: 0, suggested: 2, unassigned: 2 })).toEqual({
+      severity: "missing",
+      text: "2 without a role",
+    });
+    expect(roleAttention({ total: 4, confirmed: 3, suggested: 1, unassigned: 0 })).toEqual({
+      severity: "unconfirmed",
+      text: "1 to confirm",
+    });
+    expect(roleAttention({ total: 4, confirmed: 4, suggested: 0, unassigned: 0 })).toBeNull();
   });
 });
 

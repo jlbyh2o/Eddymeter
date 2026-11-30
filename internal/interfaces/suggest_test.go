@@ -118,6 +118,30 @@ func TestSuggestFromTraffic(t *testing.T) {
 	}
 }
 
+func TestTrafficSuggestionIsSticky(t *testing.T) {
+	stats := Stats{PublicBytes: 70, PrivateBytes: 30, ClassifiedFlows: 100}
+	// 70% is not enough for a new suggestion…
+	if got := Suggest(Interface{Stats: stats}); got.Role != RoleUnassigned {
+		t.Errorf("new suggestion at 70%%: %+v", got)
+	}
+	// …but keeps one already made, with an updated reason.
+	in := Interface{Stats: stats, Suggestion: Suggestion{Role: RoleWAN, Reason: "old"}}
+	got := Suggest(in)
+	if got.Role != RoleWAN || got.Reason != "70% of IPv4 traffic on this interface is to or from public addresses" {
+		t.Errorf("kept suggestion at 70%%: %+v", got)
+	}
+	// Below KeepShare it goes.
+	in.Stats = Stats{PublicBytes: 59, PrivateBytes: 41, ClassifiedFlows: 100}
+	if got := Suggest(in); got.Role != RoleUnassigned {
+		t.Errorf("kept suggestion at 59%%: %+v", got)
+	}
+	// A LAN suggestion doesn't lower the bar for WAN.
+	in = Interface{Stats: stats, Suggestion: Suggestion{Role: RoleLAN}}
+	if got := Suggest(in); got.Role != RoleUnassigned {
+		t.Errorf("LAN suggestion at 70%% public: %+v", got)
+	}
+}
+
 func TestNameBeatsTraffic(t *testing.T) {
 	in := Interface{Name: "guest", Stats: Stats{PublicBytes: 100, ClassifiedFlows: 100}}
 	if got := Suggest(in); got.Role != RoleLAN {

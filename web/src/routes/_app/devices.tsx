@@ -46,6 +46,7 @@ import {
 import {
   allInterfacesQueryOptions,
   type RoleSummary,
+  roleAttention,
   summarizeRolesByDevice,
 } from "@/lib/interfaces";
 
@@ -275,17 +276,24 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
   );
 }
 
-/** The number of a device's interfaces, or how many of them need a role. */
+/** The number of a device's interfaces, or how many of them need attention. */
 function InterfaceSummary({ device, summary }: { device: Device; summary?: RoleSummary }) {
   if (!summary) {
     return <span className="text-muted-foreground">—</span>;
   }
-  const unconfirmed = summary.suggested + summary.unassigned;
-  if (device.status === "approved" && unconfirmed > 0) {
+  const attention = device.status === "approved" ? roleAttention(summary) : null;
+  if (attention) {
     return (
       <Link to="/devices/$deviceId" params={{ deviceId: String(device.id) }}>
-        <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-400">
-          {unconfirmed === 1 ? "1 needs a role" : `${unconfirmed} need a role`}
+        <Badge
+          variant={attention.severity === "missing" ? "destructive" : "outline"}
+          className={
+            attention.severity === "unconfirmed"
+              ? "border-amber-500/60 text-amber-700 dark:text-amber-400"
+              : undefined
+          }
+        >
+          {attention.text}
         </Badge>
       </Link>
     );

@@ -34,7 +34,7 @@ CREATE TABLE interfaces (
     first_seen       timestamptz NOT NULL,
     last_seen        timestamptz NOT NULL,
     created_at       timestamptz NOT NULL,
-    -- When an admin last changed the name or role.
+    -- When an admin last changed the name or role; created_at until then.
     updated_at       timestamptz NOT NULL,
     PRIMARY KEY (device_id, ifindex),
     CHECK ((role IS NULL) = (role_source IS NULL)),

@@ -183,6 +183,23 @@ export function unconfirmedMessage(summary: RoleSummary): string | null {
   return parts.length === 0 ? null : `${parts.join(", and ")}.`;
 }
 
+/**
+ * A short note for a device's interfaces that need an admin: those without
+ * a role first, then those whose suggested role is not confirmed. Null when
+ * every role is confirmed.
+ */
+export function roleAttention(
+  summary: RoleSummary,
+): { severity: "missing" | "unconfirmed"; text: string } | null {
+  if (summary.unassigned > 0) {
+    return { severity: "missing", text: `${summary.unassigned} without a role` };
+  }
+  if (summary.suggested > 0) {
+    return { severity: "unconfirmed", text: `${summary.suggested} to confirm` };
+  }
+  return null;
+}
+
 /** A name to show for an interface: its name, or its number. */
 export function interfaceLabel(iface: DeviceInterface): string {
   return iface.display_name || `Interface ${iface.ifindex}`;
