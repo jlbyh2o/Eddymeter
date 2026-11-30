@@ -21,7 +21,8 @@ type Record struct {
 
 	// ExporterAddr is the source IP of the export packet; it identifies the device.
 	ExporterAddr netip.Addr
-	// ObservationDomain is the IPFIX observation domain or NetFlow v9 source ID.
+	// ObservationDomain is the IPFIX observation domain, NetFlow v9 source ID,
+	// or sFlow sub-agent ID.
 	ObservationDomain uint32
 	// DeviceID is set by the device gate (0 until the device is approved).
 	DeviceID uint32

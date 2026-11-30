@@ -38,6 +38,6 @@ COPY --from=go --chown=nonroot:nonroot /out/data /var/lib/flowalyzer
 USER nonroot:nonroot
 # HTTPS for the web UI and API, plain HTTP that redirects to it, and
 # NetFlow/IPFIX. Compose uses host networking, so these are informational.
-EXPOSE 8443 8080 2055/udp 4739/udp
+EXPOSE 8443 8080 2055/udp 4739/udp 6343/udp
 ENTRYPOINT ["/flowalyzer"]
 CMD ["serve"]

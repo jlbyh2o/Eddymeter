@@ -43,8 +43,7 @@ Flowalyzer is a single Go binary with the web UI embedded. It contains these
 components:
 
 - **Collector:** UDP listeners. The protocol version is detected per packet,
-  so a single port accepts NetFlow v5, v9, and IPFIX. (sFlow packets are
-  recognized and counted, but not decoded yet.)
+  so a single port accepts NetFlow v5, v9, IPFIX, and sFlow v5.
   - Packets go from the sockets to a few decode workers through bounded
     queues. All packets from one exporter go to the same worker, in order.
     If decoding falls behind, packets are dropped and counted rather than
@@ -52,7 +51,8 @@ components:
   - Per exporter, it counts packets, bytes, records, decode errors,
     unsupported packets, template misses, and drops, and keeps a smoothed
     packet rate.
-- **Decoder:** decodes flow packets, using the GoFlow2 library.
+- **Decoder:** decodes flow packets, using the GoFlow2 library for NetFlow
+  and IPFIX.
   - It caches v9 and IPFIX templates per exporter and observation domain,
     and honors IPFIX template withdrawals.
   - Data that arrives before its template, for example after a restart, is
@@ -62,7 +62,15 @@ components:
     sends absolute times or times relative to its uptime.
   - Byte and packet counts are stored as reported, along with the sampling
     rate (from the record, options data, or the NetFlow v5 header).
-- **Device gate:** exporters are identified by source IP.
+  - sFlow v5 has its own small decoder, which reads flow samples in place
+    and skips counter samples and unknown structures, as the sFlow
+    specification requires. Each flow sample becomes one record: the
+    sampled packet's header gives the addresses, ports, protocol, TCP
+    flags, VLAN, and MAC addresses, and its frame length is the byte count,
+    scaled by the sampling rate like any sampled record. See
+    [sFlow switches](exporters/sflow.md).
+- **Device gate:** exporters are identified by source IP, for every
+  protocol (for sFlow, not by the agent address in the datagram).
   - A new exporter appears on the Devices page as *pending*, with its
     address, export protocol, and packet rate, within a few seconds of its
     first flows. Its flows are discarded until an admin approves it and gives
@@ -286,7 +294,9 @@ Flow totals go wrong in a few common ways:
 Not every exporter has every problem. MikroTik RouterOS v7, for example,
 reports each direction of a connection exactly once, with its input and
 output interfaces and post-NAT addresses (see
-[exporters/mikrotik-routeros.md](exporters/mikrotik-routeros.md)).
+[exporters/mikrotik-routeros.md](exporters/mikrotik-routeros.md)). sFlow
+switches sample each packet once where it enters the switch (see
+[exporters/sflow.md](exporters/sflow.md)).
 
 Flowalyzer handles these with **interface roles**:
 
@@ -357,9 +367,10 @@ without extra capabilities. They are set with the `FLOWALYZER_HTTPS_ADDR` and
 `FLOWALYZER_HTTP_ADDR` to `off` disables the redirect. They can't be changed
 in the UI, so a mistake there can't lock anyone out. The flow listener ports
 are changed in the UI ([Settings](settings.md#flow-collection)) and take
-effect without a restart; every listener accepts NetFlow v5, v9, and IPFIX.
-For development, `FLOWALYZER_FLOW_ADDRS`, a comma-separated list of UDP
-`host:port` addresses, overrides the setting.
+effect without a restart; every listener accepts NetFlow v5, v9, IPFIX, and
+sFlow v5. For development, `FLOWALYZER_FLOW_ADDRS`, a comma-separated list
+of UDP `host:port` addresses, overrides both the NetFlow/IPFIX and the sFlow
+ports.
 
 On first run:
 

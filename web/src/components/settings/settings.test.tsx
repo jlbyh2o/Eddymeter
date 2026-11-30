@@ -24,7 +24,7 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
     settings: {
       organization: { name: "", time_zone: "" },
       retention: { flow_days: 30, hourly_days: 365 },
-      collection: { listen_addrs: [":2055", ":4739"] },
+      collection: { listen_addrs: [":2055", ":4739"], sflow_listen_addrs: [":6343"] },
       reference_data: { geo_source: "dbip-lite" },
       export: { raw_row_cap: 1_000_000 },
     },
@@ -43,7 +43,7 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
       http_addr: ":8080",
       flow_addrs_env: "FLOWALYZER_FLOW_ADDRS",
       flow_addrs_override: null,
-      flow_listening: ["[::]:2055", "[::]:4739"],
+      flow_listening: ["[::]:2055", "[::]:4739", "[::]:6343"],
       flow_listen_problems: [],
       ...overrides,
     },
@@ -191,9 +191,13 @@ describe("CollectionSettings", () => {
   it("shows the ports and where exporters should send flows", async () => {
     vi.stubGlobal("fetch", exporterSetupFetch());
     renderInRouter(<CollectionSettings data={response()} canEdit />);
-    expect(await screen.findByLabelText("Listen on")).toHaveValue("2055\n4739");
+    expect(await screen.findByLabelText("NetFlow and IPFIX ports")).toHaveValue("2055\n4739");
+    expect(screen.getByLabelText("sFlow ports")).toHaveValue("6343");
     expect(screen.getByText("UDP [::]:2055")).toBeInTheDocument();
     expect(await screen.findByText("192.0.2.10")).toBeInTheDocument();
+    // The guidance names the sFlow port apart from the others.
+    expect(screen.getByText("2055 or 4739")).toBeInTheDocument();
+    expect(screen.getByText("sFlow port").nextElementSibling).toHaveTextContent("6343");
     expect(screen.getByRole("link", { name: "Devices" })).toHaveAttribute("href", "/devices");
   });
 
@@ -205,7 +209,7 @@ describe("CollectionSettings", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderInRouter(<CollectionSettings data={response()} canEdit />);
 
-    fireEvent.change(await screen.findByLabelText("Listen on"), {
+    fireEvent.change(await screen.findByLabelText("NetFlow and IPFIX ports"), {
       target: { value: "9995\n4739" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -215,9 +219,31 @@ describe("CollectionSettings", () => {
     expect(requestOf(fetchMock, put)).toEqual({
       path: "/api/settings/collection",
       method: "PUT",
-      body: { listen_addrs: ["9995", "4739"] },
+      body: { listen_addrs: ["9995", "4739"], sflow_listen_addrs: ["6343"] },
     });
-    expect(screen.getByLabelText("Listen on")).toHaveValue("9995\n4739");
+    expect(screen.getByLabelText("NetFlow and IPFIX ports")).toHaveValue("9995\n4739");
+  });
+
+  it("saves the sFlow ports and shows errors on them", async () => {
+    const reason = "Port 2055 is already a NetFlow and IPFIX port.";
+    const fetchMock = exporterSetupFetch(async () =>
+      Response.json({ error: reason, fields: { sflow_listen_addrs: reason } }, { status: 400 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderInRouter(<CollectionSettings data={response()} canEdit />);
+
+    fireEvent.change(await screen.findByLabelText("sFlow ports"), {
+      target: { value: "2055" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.getByLabelText("sFlow ports")).toHaveAttribute("aria-invalid", "true");
+    const put = fetchMock.mock.calls.findIndex(([, init]) => init?.method === "PUT");
+    expect(requestOf(fetchMock, put).body).toEqual({
+      listen_addrs: ["2055", "4739"],
+      sflow_listen_addrs: ["2055"],
+    });
   });
 
   it("warns about ports that could not be opened", async () => {

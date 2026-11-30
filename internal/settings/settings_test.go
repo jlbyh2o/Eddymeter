@@ -33,7 +33,7 @@ func TestDefaults(t *testing.T) {
 	got := newService(t, settingstest.NewStore()).Get()
 	want := settings.Settings{
 		Retention:     settings.Retention{FlowDays: 30, HourlyDays: 365},
-		Collection:    settings.Collection{ListenAddrs: []string{":2055", ":4739"}},
+		Collection:    settings.Collection{ListenAddrs: []string{":2055", ":4739"}, SFlowListenAddrs: []string{":6343"}},
 		ReferenceData: settings.ReferenceData{GeoSource: settings.GeoSourceDBIPLite},
 		Export:        settings.Export{RawRowCap: 1_000_000},
 	}
@@ -181,6 +181,70 @@ func TestNormalizeListenAddrs(t *testing.T) {
 		if got, msg := settings.NormalizeListenAddrs(in); msg == "" {
 			t.Errorf("NormalizeListenAddrs(%q) = %q, want an error", in, got)
 		}
+	}
+}
+
+func TestSFlowListenAddrs(t *testing.T) {
+	svc := newService(t, settingstest.NewStore())
+	ctx := context.Background()
+
+	got, err := svc.SetCollection(ctx, settings.Collection{ListenAddrs: []string{"2055"}, SFlowListenAddrs: []string{"6343", "192.0.2.1:6400"}})
+	if err != nil || !slices.Equal(got.Collection.SFlowListenAddrs, []string{":6343", "192.0.2.1:6400"}) {
+		t.Fatalf("SetCollection = %+v, %v", got.Collection, err)
+	}
+	if all := got.Collection.AllListenAddrs(); !slices.Equal(all, []string{":2055", ":6343", "192.0.2.1:6400"}) {
+		t.Errorf("AllListenAddrs() = %v", all)
+	}
+
+	// Without the sFlow list, as from a client that predates it, the
+	// current one is kept.
+	got, err = svc.SetCollection(ctx, settings.Collection{ListenAddrs: []string{"2056"}})
+	if err != nil || !slices.Equal(got.Collection.SFlowListenAddrs, []string{":6343", "192.0.2.1:6400"}) {
+		t.Errorf("sFlow ports left out = %#v, %v", got.Collection.SFlowListenAddrs, err)
+	}
+
+	// The sFlow list may be empty; the NetFlow and IPFIX list may not.
+	got, err = svc.SetCollection(ctx, settings.Collection{ListenAddrs: []string{"2055"}, SFlowListenAddrs: []string{}})
+	if err != nil || got.Collection.SFlowListenAddrs == nil || len(got.Collection.SFlowListenAddrs) != 0 {
+		t.Errorf("no sFlow ports = %#v, %v", got.Collection.SFlowListenAddrs, err)
+	}
+
+	bad := []settings.Collection{
+		{ListenAddrs: []string{"2055"}, SFlowListenAddrs: []string{"2055"}},
+		{ListenAddrs: []string{"2055"}, SFlowListenAddrs: []string{"192.0.2.1:2055"}},
+		{ListenAddrs: []string{"192.0.2.1:2055"}, SFlowListenAddrs: []string{"0.0.0.0:2055"}},
+		{ListenAddrs: []string{"2055"}, SFlowListenAddrs: []string{"6343", "6343"}},
+		{ListenAddrs: []string{"2055"}, SFlowListenAddrs: []string{"host:6343"}},
+	}
+	for _, c := range bad {
+		_, err := svc.SetCollection(ctx, c)
+		if fields := fieldErrors(t, err); fields["sflow_listen_addrs"] == "" {
+			t.Errorf("SetCollection(%+v) errors = %v, want one on sflow_listen_addrs", c, fields)
+		}
+	}
+	// Different addresses can share a port.
+	if _, err := svc.SetCollection(ctx, settings.Collection{
+		ListenAddrs: []string{"192.0.2.1:2055"}, SFlowListenAddrs: []string{"192.0.2.2:2055"},
+	}); err != nil {
+		t.Errorf("the same port on different addresses: %v", err)
+	}
+}
+
+func TestLoadDropsConflictingSFlowPorts(t *testing.T) {
+	// An install from before the sFlow setting listed 6343 with the other
+	// ports. The default sFlow port then conflicts, and is left out.
+	store := settingstest.NewStore()
+	store.Set(settings.KeyFlowListenAddrs, `[":2055", ":6343"]`)
+	got := newService(t, store).Get().Collection
+	if !slices.Equal(got.ListenAddrs, []string{":2055", ":6343"}) || len(got.SFlowListenAddrs) != 0 {
+		t.Errorf("collection = %+v", got)
+	}
+
+	// A saved sFlow list keeps the ports that don't conflict.
+	store.Set(settings.KeySFlowListenAddrs, `[":6343", ":6400"]`)
+	got = newService(t, store).Get().Collection
+	if !slices.Equal(got.SFlowListenAddrs, []string{":6400"}) {
+		t.Errorf("sFlow addrs = %v, want [:6400]", got.SFlowListenAddrs)
 	}
 }
 

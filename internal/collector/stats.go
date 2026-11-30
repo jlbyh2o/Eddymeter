@@ -35,7 +35,7 @@ type ExporterStats struct {
 	// DecodeErrors counts malformed packets.
 	DecodeErrors uint64
 	// Unsupported counts packets from protocols or versions that aren't
-	// decoded, such as sFlow.
+	// decoded, such as sFlow v4.
 	Unsupported uint64
 	// TemplateMisses counts NetFlow v9 and IPFIX data sets that arrived
 	// before their template. They are kept briefly and decoded when the

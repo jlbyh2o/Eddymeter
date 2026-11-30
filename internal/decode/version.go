@@ -15,7 +15,8 @@ const (
 	NetFlowV5      Version = 5
 	NetFlowV9      Version = 9
 	IPFIX          Version = 10
-	// SFlow is recognized but not decoded yet.
+	// SFlow is sFlow, which has no 16-bit version number. Only sFlow v5 is
+	// decoded; earlier versions are recognized and reported as unsupported.
 	SFlow Version = 0xff05
 )
 

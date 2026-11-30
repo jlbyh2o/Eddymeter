@@ -42,13 +42,18 @@ retention period.
 
 | Setting | Default |
 |---|---|
-| Listen on | UDP `2055` and `4739` |
+| NetFlow and IPFIX ports | UDP `2055` and `4739` |
+| sFlow ports | UDP `6343` |
 
 Each entry is a UDP port, which listens on every address of the server, or
 an `address:port` pair, such as `192.0.2.1:2055` or `[2001:db8::1]:4739`,
-which listens on one address only. Up to 16 entries. Every port accepts
-NetFlow v5, NetFlow v9, and IPFIX; 2055 is the usual NetFlow port and 4739
-the standard IPFIX port.
+which listens on one address only. Up to 16 entries in each list. Every port
+accepts NetFlow v5, NetFlow v9, IPFIX, and sFlow v5, whichever list it is
+in; 2055 is the usual NetFlow port, 4739 the standard IPFIX port, and 6343
+the standard sFlow port. The two lists exist so each protocol gets its
+usual port and the setup instructions can name the right one. The sFlow
+list may be empty, which closes the sFlow port; a port can't be in both
+lists.
 
 A change takes effect immediately. Ports that stay in the list keep
 receiving without interruption. If a new port can't be opened, for example
@@ -64,10 +69,12 @@ The section also shows the ports Flowalyzer is listening on now and how to
 point your routers and switches at it: this server's addresses and ports,
 and the settings that work well. For MikroTik routers, **Add device** on the
 Devices page writes the RouterOS commands; see also
-[MikroTik RouterOS](exporters/mikrotik-routeros.md).
+[MikroTik RouterOS](exporters/mikrotik-routeros.md). For switches that
+export sFlow, see [sFlow switches](exporters/sflow.md).
 
 The `FLOWALYZER_FLOW_ADDRS` environment variable, a comma-separated list of
-`host:port` addresses, overrides this setting. It is meant for development
+`host:port` addresses, overrides both lists; include an sFlow port in it if
+you need one. It is meant for development
 and testing. While it is set, the page says so; changes are still saved and
 take effect once the variable is removed and Flowalyzer restarts. A port
 from the variable that can't be opened stops Flowalyzer from starting.
@@ -119,7 +126,7 @@ The settings page uses these endpoints:
 | `GET /api/settings` | anyone signed in | Every setting, its limits, and server details such as the ports in use |
 | `PUT /api/settings/organization` | admins | `{"name": "Example Co", "time_zone": "America/Denver"}` |
 | `PUT /api/settings/retention` | admins | `{"flow_days": 30, "hourly_days": 365}`; without `hourly_days`, the hourly retention is kept |
-| `PUT /api/settings/collection` | admins | `{"listen_addrs": ["2055", "192.0.2.1:4739"]}` |
+| `PUT /api/settings/collection` | admins | `{"listen_addrs": ["2055", "192.0.2.1:4739"], "sflow_listen_addrs": ["6343"]}`; without `sflow_listen_addrs`, the sFlow ports are kept |
 | `PUT /api/settings/reference-data` | admins | `{"geo_source": "dbip-lite"}` |
 | `PUT /api/settings/export` | admins | `{"raw_row_cap": 1000000}` |
 | `POST /api/reference-data/check` | admins | Check for reference data updates now |

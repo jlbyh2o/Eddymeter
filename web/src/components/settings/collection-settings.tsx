@@ -27,21 +27,26 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
   const saved = data.settings.collection;
   const { server } = data;
   const [text, setText] = useState(formatListenAddrs(saved.listen_addrs));
+  const [sflowText, setSFlowText] = useState(formatListenAddrs(saved.sflow_listen_addrs));
   const [problem, setProblem] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const mutation = useSaveSection("collection", (next) => {
     setText(formatListenAddrs(next.settings.collection.listen_addrs));
+    setSFlowText(formatListenAddrs(next.settings.collection.sflow_listen_addrs));
     // The exporter setup instructions name the ports.
     void queryClient.invalidateQueries({ queryKey: exporterSetupQueryOptions.queryKey });
     onSaved?.(next);
   });
-  const dirty = text.trim() !== formatListenAddrs(saved.listen_addrs);
+  const dirty =
+    text.trim() !== formatListenAddrs(saved.listen_addrs) ||
+    sflowText.trim() !== formatListenAddrs(saved.sflow_listen_addrs);
+  const sflowError = fieldError(mutation.error, "sflow_listen_addrs");
   const override = server.flow_addrs_override;
 
   return (
     <SectionCard
       title="Flow collection"
-      description="The UDP ports Flowalyzer receives NetFlow and IPFIX on. Every port accepts NetFlow v5, v9, and IPFIX. Changes take effect immediately."
+      description="The UDP ports Flowalyzer receives flows on. Every port accepts NetFlow v5, v9, IPFIX, and sFlow v5. Changes take effect immediately."
       canEdit={canEdit}
       dirty={dirty}
       pending={mutation.isPending}
@@ -55,7 +60,7 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
           return;
         }
         setProblem(null);
-        mutation.mutate({ listen_addrs: addrs });
+        mutation.mutate({ listen_addrs: addrs, sflow_listen_addrs: parseListenAddrs(sflowText) });
       }}
     >
       {server.flow_listen_problems.length > 0 && (
@@ -85,7 +90,7 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
         </Alert>
       )}
       <div className="grid gap-2">
-        <Label htmlFor="collection-listen-addrs">Listen on</Label>
+        <Label htmlFor="collection-listen-addrs">NetFlow and IPFIX ports</Label>
         <Textarea
           id="collection-listen-addrs"
           name="collection-listen-addrs"
@@ -105,6 +110,30 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
               One per line, up to {data.limits.max_listen_addrs}. A port number listens on every
               address of this server; use <span className="font-mono">address:port</span> to listen
               on one address only. 2055 is the usual NetFlow port and 4739 the IPFIX port.
+            </>
+          }
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="collection-sflow-listen-addrs">sFlow ports</Label>
+        <Textarea
+          id="collection-sflow-listen-addrs"
+          name="collection-sflow-listen-addrs"
+          className="min-h-12 max-w-sm font-mono"
+          spellCheck={false}
+          autoCapitalize="none"
+          placeholder="6343"
+          value={sflowText}
+          onChange={(event) => setSFlowText(event.target.value)}
+          aria-invalid={sflowError ? true : undefined}
+        />
+        <FieldMessages
+          id="collection-sflow-listen-addrs"
+          error={sflowError}
+          hint={
+            <>
+              Written the same way. 6343 is the standard sFlow port. Leave it empty to close the
+              sFlow port; switches can still send sFlow to the ports above.
             </>
           }
         />

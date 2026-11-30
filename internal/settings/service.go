@@ -114,6 +114,10 @@ func (s *Service) Load(ctx context.Context) error {
 		}
 		loaded = candidate
 	}
+	// The default sFlow port may be saved as a NetFlow and IPFIX port.
+	if loaded.Collection.dropSFlowConflicts() {
+		s.log.Info("an sFlow port is also a NetFlow and IPFIX port, which accepts sFlow too; listening on it once")
+	}
 
 	s.mu.Lock()
 	s.cur = loaded
@@ -170,9 +174,17 @@ func (s *Service) SetRetention(ctx context.Context, r Retention) (Settings, erro
 	})
 }
 
-// SetCollection changes the flow collection section.
+// SetCollection changes the flow collection section. A nil
+// SFlowListenAddrs keeps the current sFlow addresses, so API clients that
+// predate that setting don't close the sFlow port; an empty, non-nil list
+// closes it.
 func (s *Service) SetCollection(ctx context.Context, c Collection) (Settings, error) {
-	return s.update(ctx, collectionFields, func(st *Settings) { st.Collection = c })
+	return s.update(ctx, collectionFields, func(st *Settings) {
+		if c.SFlowListenAddrs == nil {
+			c.SFlowListenAddrs = st.Collection.SFlowListenAddrs
+		}
+		st.Collection = c
+	})
 }
 
 // SetReferenceData changes the reference data section.

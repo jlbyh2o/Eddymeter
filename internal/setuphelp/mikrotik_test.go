@@ -85,7 +85,7 @@ func TestMikroTikDocsMatchScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	script, err := MikroTikScript(MikroTikOptions{
-		Addr: netip.MustParseAddr("192.0.2.2"), Port: 2055, ListenPorts: []uint16{2055, 4739},
+		Addr: netip.MustParseAddr("192.0.2.2"), Port: 2055, ListenPorts: []uint16{2055, 4739, 6343},
 	})
 	if err != nil {
 		t.Fatal(err)

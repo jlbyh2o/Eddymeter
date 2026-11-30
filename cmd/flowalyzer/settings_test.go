@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/jlbyh2o/Flowalyzer/internal/collector"
@@ -107,7 +108,7 @@ func TestPipelineAppliesListenAddrs(t *testing.T) {
 	}
 	freeAddr := free.LocalAddr().(*net.UDPAddr).AddrPort()
 	_ = free.Close()
-	if _, err := svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{freeAddr.String()}}); err != nil {
+	if _, err := svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{freeAddr.String()}, SFlowListenAddrs: []string{}}); err != nil {
 		t.Fatalf("SetCollection: %v", err)
 	}
 	if got := c.Addrs(); len(got) != 1 || got[0] != freeAddr {
@@ -122,7 +123,7 @@ func TestPipelineAppliesListenAddrs(t *testing.T) {
 	}
 	defer func() { _ = busy.Close() }()
 	before := c.Addrs()
-	_, err = svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{busy.LocalAddr().String()}})
+	_, err = svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{busy.LocalAddr().String()}, SFlowListenAddrs: []string{}})
 	v, ok := errors.AsType[*settings.ValidationError](err)
 	if !ok || v.Fields["listen_addrs"] == "" {
 		t.Fatalf("SetCollection with a port in use = %v, want a listen_addrs error", err)
@@ -140,7 +141,7 @@ func TestPipelineAppliesListenAddrs(t *testing.T) {
 	// With FLOWALYZER_FLOW_ADDRS set, saved changes don't move the
 	// collector.
 	p.listenOverridden = true
-	if _, err := svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{busy.LocalAddr().String()}}); err != nil {
+	if _, err := svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{busy.LocalAddr().String()}, SFlowListenAddrs: []string{}}); err != nil {
 		t.Fatalf("SetCollection with an override: %v", err)
 	}
 	if got := c.Addrs(); !slices.Equal(got, before) {
@@ -149,4 +150,98 @@ func TestPipelineAppliesListenAddrs(t *testing.T) {
 	if got := p.ListenOverride(); !slices.Equal(got, []string{freeAddr.String()}) {
 		t.Errorf("ListenOverride = %v", got)
 	}
+}
+
+func TestPipelineAppliesSFlowListenAddrs(t *testing.T) {
+	c, err := collector.New(collector.Config{Listen: []string{"127.0.0.1:0"}},
+		flow.SinkFunc(func([]flow.Record) {}), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Listen(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- c.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	p := &pipeline{collector: c}
+	svc := newSettings(t)
+	svc.AddApplier(p.applySettings)
+
+	freePort := func() string {
+		t.Helper()
+		conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+		return conn.LocalAddr().String()
+	}
+	netflowAddr, sflowAddr := freePort(), freePort()
+	if _, err := svc.SetCollection(context.Background(), settings.Collection{
+		ListenAddrs: []string{netflowAddr}, SFlowListenAddrs: []string{sflowAddr},
+	}); err != nil {
+		t.Fatalf("SetCollection: %v", err)
+	}
+	if got := c.Addrs(); len(got) != 2 || got[0].String() != netflowAddr || got[1].String() != sflowAddr {
+		t.Fatalf("Addrs = %v, want [%s %s]", got, netflowAddr, sflowAddr)
+	}
+	_, portText, _ := net.SplitHostPort(sflowAddr)
+	if got := p.SFlowPorts(); len(got) != 1 || strconv.Itoa(int(got[0])) != portText {
+		t.Errorf("SFlowPorts = %v, want [%s]", got, portText)
+	}
+
+	// A busy sFlow port is reported on the sFlow field.
+	busy, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = busy.Close() }()
+	_, err = svc.SetCollection(context.Background(), settings.Collection{
+		ListenAddrs: []string{netflowAddr}, SFlowListenAddrs: []string{busy.LocalAddr().String()},
+	})
+	v, ok := errors.AsType[*settings.ValidationError](err)
+	if !ok || v.Fields["sflow_listen_addrs"] == "" {
+		t.Fatalf("SetCollection with a busy sFlow port = %v, want an sflow_listen_addrs error", err)
+	}
+	if got := p.SFlowPorts(); len(got) != 1 || strconv.Itoa(int(got[0])) != portText {
+		t.Errorf("SFlowPorts after a failed change = %v, want [%s]", got, portText)
+	}
+
+	// A port in both lists, on different addresses, counts as a NetFlow
+	// port.
+	if _, err := svc.SetCollection(context.Background(), settings.Collection{
+		ListenAddrs: []string{netflowAddr}, SFlowListenAddrs: []string{"127.0.0.2:" + mustPort(t, netflowAddr)},
+	}); err != nil {
+		t.Skipf("127.0.0.2 is not usable here: %v", err)
+	}
+	if got := p.SFlowPorts(); len(got) != 0 {
+		t.Errorf("SFlowPorts = %v, want none: the port is also a NetFlow port", got)
+	}
+
+	// Without sFlow ports, sFlow is still accepted on the others.
+	if _, err := svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{netflowAddr}, SFlowListenAddrs: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.SFlowPorts(); len(got) != 0 {
+		t.Errorf("SFlowPorts = %v, want none", got)
+	}
+	if got := c.Addrs(); len(got) != 1 {
+		t.Errorf("Addrs = %v, want only the NetFlow port", got)
+	}
+}
+
+func mustPort(t *testing.T, addr string) string {
+	t.Helper()
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return port
 }

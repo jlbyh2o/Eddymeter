@@ -73,11 +73,33 @@ type Retention struct {
 }
 
 // Collection configures flow collection.
+//
+// Every listener accepts every supported protocol (NetFlow v5, v9, IPFIX,
+// and sFlow v5), detected per packet. The two lists exist so each protocol
+// gets its standard port by default and the UI can say which port is for
+// what.
 type Collection struct {
 	// ListenAddrs are the UDP addresses that receive NetFlow and IPFIX, in
 	// host:port form, where an empty host means every address, such as
-	// ":2055" or "192.0.2.1:4739".
+	// ":2055" or "192.0.2.1:4739". There is at least one.
 	ListenAddrs []string `json:"listen_addrs"`
+	// SFlowListenAddrs are the UDP addresses that receive sFlow, in the
+	// same form, such as ":6343". It may be empty, which closes the sFlow
+	// port. No port is in both lists.
+	SFlowListenAddrs []string `json:"sflow_listen_addrs"`
+}
+
+// Clone returns a deep copy.
+func (c Collection) Clone() Collection {
+	c.ListenAddrs = slices.Clone(c.ListenAddrs)
+	c.SFlowListenAddrs = slices.Clone(c.SFlowListenAddrs)
+	return c
+}
+
+// AllListenAddrs returns every flow listen address: ListenAddrs, then
+// SFlowListenAddrs.
+func (c Collection) AllListenAddrs() []string {
+	return slices.Concat(c.ListenAddrs, c.SFlowListenAddrs)
 }
 
 // ReferenceData configures where AS and country data comes from.
@@ -132,7 +154,10 @@ func Defaults() Settings {
 			FlowDays:   clickhouse.DefaultFlowRetentionDays,
 			HourlyDays: clickhouse.DefaultHourlyRetentionDays,
 		},
-		Collection:    Collection{ListenAddrs: slices.Clone(config.DefaultFlowAddrs)},
+		Collection: Collection{
+			ListenAddrs:      slices.Clone(config.DefaultFlowAddrs),
+			SFlowListenAddrs: slices.Clone(config.DefaultSFlowAddrs),
+		},
 		ReferenceData: ReferenceData{GeoSource: GeoSourceDBIPLite},
 		Export:        Export{RawRowCap: DefaultRawRowCap},
 	}
@@ -140,7 +165,7 @@ func Defaults() Settings {
 
 // Clone returns a deep copy.
 func (s Settings) Clone() Settings {
-	s.Collection.ListenAddrs = slices.Clone(s.Collection.ListenAddrs)
+	s.Collection = s.Collection.Clone()
 	return s
 }
 
@@ -149,6 +174,7 @@ func (s Settings) Equal(o Settings) bool {
 	return s.Organization == o.Organization &&
 		s.Retention == o.Retention &&
 		slices.Equal(s.Collection.ListenAddrs, o.Collection.ListenAddrs) &&
+		slices.Equal(s.Collection.SFlowListenAddrs, o.Collection.SFlowListenAddrs) &&
 		s.ReferenceData == o.ReferenceData &&
 		s.Export == o.Export
 }
@@ -203,6 +229,7 @@ const (
 	KeyFlowRetentionDays   = postgres.SettingFlowRetentionDays
 	KeyHourlyRetentionDays = "hourly_retention_days"
 	KeyFlowListenAddrs     = "flow_listen_addrs"
+	KeySFlowListenAddrs    = "sflow_listen_addrs"
 	KeyGeoSource           = "geo_source"
 	KeyRawExportRowCap     = "raw_export_row_cap"
 )
@@ -268,6 +295,17 @@ var (
 				s.Collection.ListenAddrs, msg = NormalizeListenAddrs(s.Collection.ListenAddrs)
 				return msg
 			}},
+		// After listen_addrs, so it is checked against the normalized
+		// NetFlow and IPFIX addresses.
+		{key: KeySFlowListenAddrs, name: "sflow_listen_addrs",
+			ptr: func(s *Settings) any { return &s.Collection.SFlowListenAddrs },
+			normalize: func(s *Settings) string {
+				var msg string
+				s.Collection.SFlowListenAddrs, msg = normalizeSFlowListenAddrs(s.Collection.SFlowListenAddrs, s.Collection.ListenAddrs)
+				return msg
+			},
+			// A port saved in both lists stays a NetFlow and IPFIX port.
+			repair: func(s *Settings) bool { return s.Collection.dropSFlowConflicts() }},
 	}
 	referenceDataFields = []field{
 		{key: KeyGeoSource, name: "geo_source",
@@ -389,6 +427,55 @@ func NormalizeListenAddrs(addrs []string) ([]string, string) {
 		out = append(out, addr)
 	}
 	return out, ""
+}
+
+// normalizeSFlowListenAddrs checks the sFlow listen addresses like
+// NormalizeListenAddrs, except that the list may be empty, and checks that
+// none of them uses a port of the NetFlow and IPFIX addresses in other.
+func normalizeSFlowListenAddrs(addrs, other []string) ([]string, string) {
+	if len(addrs) == 0 {
+		return []string{}, ""
+	}
+	out, msg := NormalizeListenAddrs(addrs)
+	if msg != "" {
+		return addrs, msg
+	}
+	for _, a := range out {
+		if port, ok := conflictingPort(a, other); ok {
+			return addrs, fmt.Sprintf("Port %d is already a NetFlow and IPFIX port. Every port accepts sFlow too, so list it once.", port)
+		}
+	}
+	return out, ""
+}
+
+// conflictingPort reports whether the listen address addr uses the same
+// port as one of others, on every address or on the same address, and
+// returns the port. Addresses that don't parse are ignored.
+func conflictingPort(addr string, others []string) (uint16, bool) {
+	_, host, port, msg := normalizeListenAddr(addr)
+	if msg != "" {
+		return 0, false
+	}
+	for _, o := range others {
+		_, oHost, oPort, msg := normalizeListenAddr(o)
+		if msg == "" && oPort == port && (!host.IsValid() || !oHost.IsValid() || host == oHost) {
+			return port, true
+		}
+	}
+	return 0, false
+}
+
+// dropSFlowConflicts removes the sFlow listen addresses whose port is also
+// a NetFlow and IPFIX port, and reports whether it removed any. It repairs
+// saved settings: an earlier version had only one list, and a port moved
+// into it while the other list kept the default would otherwise conflict.
+func (c *Collection) dropSFlowConflicts() bool {
+	n := len(c.SFlowListenAddrs)
+	c.SFlowListenAddrs = slices.DeleteFunc(slices.Clone(c.SFlowListenAddrs), func(a string) bool {
+		_, conflict := conflictingPort(a, c.ListenAddrs)
+		return conflict
+	})
+	return len(c.SFlowListenAddrs) != n
 }
 
 func normalizeListenAddr(raw string) (addr string, host netip.Addr, port uint16, msg string) {

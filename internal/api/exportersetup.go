@@ -14,16 +14,20 @@ import (
 )
 
 // WithExporterSetup adds the API that helps admins point exporters at this
-// server. listeners returns the UDP addresses the flow collector listens on.
+// server. listeners returns the UDP addresses the flow collector listens on;
+// sflowPorts, which may be nil, returns those of its ports meant for sFlow.
 // Any signed-in user can read it.
 //
 //	GET /api/exporter-setup                      this server's addresses and flow ports
 //	GET /api/exporter-setup/mikrotik?address=&port=
 //	                                             RouterOS commands for a MikroTik router
-func WithExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort) Option {
+func WithExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16) Option {
+	if sflowPorts == nil {
+		sflowPorts = func() []uint16 { return nil }
+	}
 	return func(rt *router) {
-		rt.user(http.MethodGet, "/api/exporter-setup", handleExporterSetup(logger, listeners))
-		rt.user(http.MethodGet, "/api/exporter-setup/mikrotik", handleMikroTikSetup(logger, listeners))
+		rt.user(http.MethodGet, "/api/exporter-setup", handleExporterSetup(logger, listeners, sflowPorts))
+		rt.user(http.MethodGet, "/api/exporter-setup/mikrotik", handleMikroTikSetup(logger, listeners, sflowPorts))
 	}
 }
 
@@ -36,11 +40,24 @@ type exporterSetupResponse struct {
 	// Addresses are the server's addresses, best guess first.
 	Addresses []serverAddressJSON `json:"addresses"`
 	// Ports are the UDP ports the collector listens on. Each accepts
-	// NetFlow v5, v9, and IPFIX.
+	// NetFlow v5, v9, IPFIX, and sFlow v5.
 	Ports []uint16 `json:"ports"`
-	// SuggestedPort is the port to suggest, or 0 if the collector isn't
-	// listening.
+	// SFlowPorts are the ports among Ports that are meant for sFlow, such
+	// as 6343. It is empty when none is set aside for sFlow.
+	SFlowPorts []uint16 `json:"sflow_ports"`
+	// SuggestedPort is the NetFlow and IPFIX port to suggest, or 0 if the
+	// collector isn't listening.
 	SuggestedPort uint16 `json:"suggested_port"`
+}
+
+// suggestedPort returns the NetFlow and IPFIX port to suggest: one of
+// ports that isn't meant for sFlow, if there is one.
+func suggestedPort(ports, sflowPorts []uint16) uint16 {
+	netflow := slices.DeleteFunc(slices.Clone(ports), func(p uint16) bool { return slices.Contains(sflowPorts, p) })
+	if len(netflow) == 0 {
+		netflow = ports
+	}
+	return setuphelp.SuggestedPort(netflow)
 }
 
 // listeningAddresses returns the server's addresses, best guess first, that
@@ -58,7 +75,7 @@ func listeningAddresses(r *http.Request, listeners []netip.AddrPort) ([]setuphel
 	}), nil
 }
 
-func handleExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort) http.HandlerFunc {
+func handleExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		active := listeners()
 		addrs, err := listeningAddresses(r, active)
@@ -67,10 +84,15 @@ func handleExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort)
 			return
 		}
 		ports := setuphelp.ListenPorts(active)
+		sflow := slices.DeleteFunc(slices.Clone(sflowPorts()), func(p uint16) bool { return !slices.Contains(ports, p) })
+		if sflow == nil {
+			sflow = []uint16{}
+		}
 		resp := exporterSetupResponse{
 			Addresses:     make([]serverAddressJSON, len(addrs)),
 			Ports:         ports,
-			SuggestedPort: setuphelp.SuggestedPort(ports),
+			SFlowPorts:    sflow,
+			SuggestedPort: suggestedPort(ports, sflow),
 		}
 		for i, a := range addrs {
 			resp.Addresses[i] = serverAddressJSON{Address: a.Addr.String(), Interface: a.Interface}
@@ -95,7 +117,7 @@ type mikroTikSetupResponse struct {
 // handleMikroTikSetup returns RouterOS commands for the address and port in
 // the query. Without an address, it uses the server's best-guess address;
 // without a port, the suggested one.
-func handleMikroTikSetup(logger *slog.Logger, listeners func() []netip.AddrPort) http.HandlerFunc {
+func handleMikroTikSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		active := listeners()
 		ports := setuphelp.ListenPorts(active)
@@ -121,7 +143,7 @@ func handleMikroTikSetup(logger *slog.Logger, listeners func() []netip.AddrPort)
 			addr = addrs[0].Addr
 		}
 
-		port := setuphelp.SuggestedPort(ports)
+		port := suggestedPort(ports, sflowPorts())
 		if s := strings.TrimSpace(query.Get("port")); s != "" {
 			p, err := strconv.ParseUint(s, 10, 16)
 			if err != nil || p == 0 {
