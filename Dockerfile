@@ -26,6 +26,10 @@ RUN CGO_ENABLED=0 go build -trimpath -tags webui \
 
 # Minimal runtime image: no shell or package manager, runs as a non-root user.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+LABEL org.opencontainers.image.title="Flowalyzer" \
+      org.opencontainers.image.description="Easy-to-use NetFlow, IPFIX, and sFlow analyzer for business networks" \
+      org.opencontainers.image.source="https://github.com/jlbyh2o/Flowalyzer" \
+      org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=go /out/flowalyzer /flowalyzer
 USER nonroot:nonroot
 EXPOSE 8080

@@ -117,3 +117,18 @@ FLOWALYZER_VERSION=dev docker compose -f deploy/compose.yaml up -d
 Please run `mise run lint` and `mise run test` before opening a pull request.
 Frontend code is formatted and linted with [Biome](https://biomejs.dev/), and
 Go code with golangci-lint.
+
+## Releases
+
+Maintainers publish a release by pushing a version tag to `master`:
+
+```sh
+git tag -a v0.1.0 -m "Flowalyzer v0.1.0"
+git push origin v0.1.0
+```
+
+The [release workflow](.github/workflows/release.yml) then builds and pushes
+`ghcr.io/jlbyh2o/flowalyzer` with a signed build provenance attestation and an
+SBOM, and creates the GitHub release with generated notes. Stable versions
+also update the `X.Y` and `latest` image tags; prereleases such as
+`v0.1.0-rc.1` don't.
