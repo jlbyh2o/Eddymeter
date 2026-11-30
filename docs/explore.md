@@ -7,7 +7,8 @@ diagram) and a table of the top talkers for a time range, a filter, and the
 dimensions you group by.
 
 Everything on the page is in the URL, so you can bookmark a view or paste a
-link into a ticket or chat.
+link into a ticket or chat. To keep a view in Flowalyzer itself, save it
+(see [Saved views](#saved-views)).
 
 ## Time range
 
@@ -179,6 +180,51 @@ interfaces, labels, and reference data, so a name that starts with `=`, `+`,
 `-`, `@`, a tab, or a carriage return gets a leading apostrophe, which keeps
 a spreadsheet from running it as a formula.
 
+## Saved views
+
+The **Views** menu next to the time range saves the page under a name: the
+filter, time range, group-by dimensions, metric, top N, chart type, and the
+ignored-interfaces toggle, as they are in the URL. Settings left at their
+defaults are saved too, so a view stays the same if a later release changes
+a default. A relative range
+such as **Last 7 days** stays relative, so the view always shows the last
+seven days; a custom or zoomed-in range stays fixed.
+
+The menu lists **My views**, the views you saved, and **Shared**, the views
+other users shared with everyone. Pick one to open it. While a view is open,
+the button shows its name, and a dot (•) when the page no longer matches
+what was saved. The URL then carries the view's ID (`view=`) along with the
+settings, so a copied link opens the same settings and the same view.
+
+- **Save “name”** saves the page over the open view.
+- **Save view…** (or **Save as new view…** while a view is open) saves the
+  page as a new view, shared with everyone if you tick **Share with
+  everyone**.
+- **Rename…**, **Share with everyone** or **Stop sharing**, and **Delete…**
+  change the open view. Deleting asks first. Only a view's owner can share
+  it or stop sharing it.
+
+A view is **personal**, seen only by the user who saved it, or **shared**,
+seen by every user. View names must be unique among one user's views,
+ignoring letter case; different users can use the same name.
+
+Who can change a view:
+
+| | Own views | Others' shared views | Others' personal views |
+|---|---|---|---|
+| Viewer | Everything | Open, or save a copy | Not visible |
+| Admin | Everything | Rename, save over, or delete; not stop sharing | Not visible |
+
+When a user account is deleted, that user's personal views are deleted with
+it. Their shared views stay shared, listed as by a deleted user, and admins
+can still rename, update, or delete them.
+
+A link with the ID of a view you can't open (deleted, no longer shared, or
+someone else's personal view) opens its settings without the view.
+
+Each user can have up to 1,000 saved views, and a view's settings can take up
+to 16 KB.
+
 ## Limits
 
 Each report has limits on run time, memory, and the number of groups, so one
@@ -199,6 +245,11 @@ The page uses these endpoints, which any signed-in user can call:
 | `POST /api/explore/query` | Run a report |
 | `GET /api/export/summary` | The report's table as CSV |
 | `GET /api/export/flows` | The matching flow records as CSV |
+| `GET /api/saved-views` | Your own views and every shared view |
+| `POST /api/saved-views` `{name, shared, state}` | Save a view |
+| `GET /api/saved-views/{id}` | One view |
+| `PATCH /api/saved-views/{id}` `{name, shared, state}` | Rename, save over, share, or stop sharing; omitted fields are unchanged |
+| `DELETE /api/saved-views/{id}` | Delete a view |
 
 A report request names a time range (`range`, such as `"1h"`, or `from` and
 `to` in RFC 3339), a filter (`ast`, its JSON form, or `filter`, its text),
@@ -224,3 +275,16 @@ the connection is closed so the download fails instead of looking complete.
 A `HEAD` request checks an export request, and the session, without running
 it; the page does this before each download, so an error is shown on the
 page rather than saved as the file.
+
+A saved view's `state` is a JSON object with a `version` (currently `1`)
+and `search`, the page's URL parameters by name, such as
+`{"version": 1, "search": {"f": "service = https", "r": "7d", "n": 20}}`.
+Each parameter value is a string, a number, a boolean, or a list of those.
+The server checks only this shape and the 16 KB limit and stores the state
+as JSON without interpreting it (it may come back with its keys in another
+order); it never runs the filter in it. The version lets a later release
+convert views saved in an older layout. Each view in a response also has
+`owner_id` (`null` once the owner's account is deleted), `owner_name`,
+`mine` (your own view), and `can_edit` (you may change or delete it).
+Changing or deleting a view you can see but not change returns 403; a view
+you can't see returns 404.

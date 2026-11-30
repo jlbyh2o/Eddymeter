@@ -85,7 +85,7 @@ Settings.
 - [Setup wizard](docs/setup-wizard.md): the first-run setup, step by step
 - [Architecture](docs/architecture.md): how Flowalyzer works
 - [Dashboard](docs/dashboard.md): internet traffic, top hosts, services, ASes, and countries at a glance
-- [Explore](docs/explore.md): traffic over time, top talkers, and filters
+- [Explore](docs/explore.md): traffic over time, top talkers, filters, and saved views
 - [Filter language](docs/filter-language.md): fields, operators, and examples
 - [Interfaces and roles](docs/interfaces.md): naming interfaces and marking them WAN or LAN
 - [Settings](docs/settings.md): retention, flow ports, time zone, and more
