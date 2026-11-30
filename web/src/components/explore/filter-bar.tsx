@@ -497,7 +497,8 @@ function TextFilter({
 }) {
   const [draft, setDraft] = useState(applied);
   const [cursor, setCursor] = useState(applied.length);
-  const [completion, setCompletion] = useState<Completion | null>(null);
+  // A completion's offsets are for the text it was computed for.
+  const [completion, setCompletion] = useState<(Completion & { text: string }) | null>(null);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => setDraft(applied), [applied]);
@@ -514,7 +515,7 @@ function TextFilter({
     const ctrl = new AbortController();
     completeFilter(text, Number(c), ctrl.signal)
       .then((res) => {
-        setCompletion(res.items.length > 0 ? res : null);
+        setCompletion(res.items.length > 0 ? { ...res, text } : null);
         setActive(0);
       })
       .catch(() => {});
@@ -522,7 +523,7 @@ function TextFilter({
   }, [debouncedCursor]);
 
   const accept = (i: number) => {
-    if (!completion) return;
+    if (!completion || completion.text !== draft) return;
     const item = completion.items[i];
     if (!item) return;
     const suffix = item.kind === "keyword" && item.insert === "(" ? "" : " ";
@@ -535,7 +536,9 @@ function TextFilter({
     requestAnimationFrame(() => input.current?.setSelectionRange(pos, pos));
   };
 
-  const problems = draft === applied ? null : check.data?.problems;
+  // Problem offsets are for the checked text, so show them only while the
+  // draft still matches it.
+  const problems = draft === applied || debounced !== draft ? null : check.data?.problems;
   return (
     <div className="space-y-2">
       <div className="relative">
@@ -556,7 +559,7 @@ function TextFilter({
             onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
             onBlur={() => setTimeout(() => setCompletion(null), 150)}
             onKeyDown={(e) => {
-              if (completion) {
+              if (completion && completion.text === draft) {
                 if (e.key === "ArrowDown") {
                   e.preventDefault();
                   setActive((a) => (a + 1) % completion.items.length);
@@ -594,7 +597,7 @@ function TextFilter({
             </Button>
           )}
         </div>
-        {completion && (
+        {completion && completion.text === draft && (
           <ul className="absolute top-full z-20 mt-1 max-h-64 w-full max-w-xl overflow-auto rounded-lg border bg-popover p-1 text-sm shadow-md">
             {completion.items.map((it, i) => (
               <li key={`${it.kind}:${it.insert}`}>

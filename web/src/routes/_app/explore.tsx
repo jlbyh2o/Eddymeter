@@ -107,7 +107,8 @@ function ExplorePage() {
   const builder = current?.builder ?? null;
   const directions = selectedDirections(builder).join(",");
   const addFilter = (cond: string) => setView({ filter: addCondition(view.filter, builder, cond) });
-  const result = report.data;
+  // Don't show an earlier filter's report under a filter with errors.
+  const result = current?.valid === false ? undefined : report.data;
 
   return (
     <div className="space-y-4">

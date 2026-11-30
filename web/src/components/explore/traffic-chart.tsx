@@ -98,7 +98,8 @@ export function tooltipHTML(
   return head + lines.join("<br/>");
 }
 
-function isDark(): boolean {
+/** Reports whether the page uses the dark theme. */
+export function isDark(): boolean {
   return document.documentElement.classList.contains("dark");
 }
 

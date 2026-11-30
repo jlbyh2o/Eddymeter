@@ -309,22 +309,31 @@ func (n *namer) ifaceValue(f query.Field, raw string, gv *GroupValue) {
 	if !ok {
 		return
 	}
+	// An interface of a device that isn't approved (or was deleted) can't
+	// be narrowed to that device in a filter, so it gets no filter.
 	devName := ""
 	if d, ok := n.device(dev); ok {
 		devName = d.Name
 	}
+	known := devName != ""
 	devFilter := ""
 	if devName != "" {
 		devFilter, _ = filterFor("device", query.Value{Kind: query.KindDevice, ID: dev, Str: devName})
 	}
 	qualify := func(s string) string {
-		if devName == "" || len(n.devices) <= 1 {
+		if !known {
+			return fmt.Sprintf("Device #%d/%s", dev, s)
+		}
+		if len(n.devices) <= 1 {
 			return s
 		}
 		return devName + "/" + s
 	}
 	combine := func(ifFilter, ifExclude string) {
-		if devFilter == "" || len(n.devices) <= 1 {
+		if !known {
+			return
+		}
+		if len(n.devices) <= 1 {
 			gv.Filter, gv.Exclude = ifFilter, ifExclude
 		} else {
 			gv.Filter = devFilter + " and " + ifFilter
@@ -347,8 +356,10 @@ func (n *namer) ifaceValue(f query.Field, raw string, gv *GroupValue) {
 		if itf.Description != "" {
 			gv.Label += " – " + itf.Description
 		}
-		gv.Filter, gv.Exclude = filterFor(f.Name, query.Value{Kind: query.KindIface,
-			Iface: query.IfaceRef{Device: dev, IfIndex: idx}, Str: disp})
+		if known || n.ifNames[strings.ToLower(itf.Name)] == 1 {
+			gv.Filter, gv.Exclude = filterFor(f.Name, query.Value{Kind: query.KindIface,
+				Iface: query.IfaceRef{Device: dev, IfIndex: idx}, Str: disp})
+		}
 		return
 	}
 	gv.Label = qualify(fmt.Sprintf("ifIndex %d", idx))

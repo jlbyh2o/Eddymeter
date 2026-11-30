@@ -476,19 +476,34 @@ func TestRequestValidation(t *testing.T) {
 	})
 }
 
-// Before the name dictionaries exist, reports still run, counting every
-// record, and fields that need them fail with a clear error.
+// Before the name dictionaries exist, reports run as if they were empty:
+// every interface is unassigned, so traffic is router or unknown and every
+// record is counted, and nothing has a subnet label or a name.
 func TestReportsWithoutDictionaries(t *testing.T) {
 	conn, base := setup(t, "_nodict", false)
 	svc := newService(conn, base)
-	req := explore.Request{From: base, To: base.Add(time.Hour), Metric: explore.MetricBytes, GroupBy: []string{"protocol"}}
+	req := explore.Request{From: base, To: base.Add(time.Hour), Metric: explore.MetricBytes, GroupBy: []string{"direction"}}
 	res := run(t, svc, req)
-	if res.Total.Bytes != totalAll || res.Notices[0].Code != explore.NoticeRolesUnavailable {
-		t.Fatalf("total %d, notices %v", res.Total.Bytes, res.Notices)
+	if got, want := strings.Join(labels(res), " "), "Unknown=11750 Router=100"; got != want || res.Total.Bytes != totalAll {
+		t.Fatalf("got %s (total %d), want %s", got, res.Total.Bytes, want)
 	}
-	req.GroupBy = []string{"internal.host"}
-	if _, err := svc.Run(context.Background(), req); !errors.Is(err, explore.ErrNamesUnavailable) {
-		t.Fatalf("err = %v, want ErrNamesUnavailable", err)
+	if len(res.Notices) != 1 || res.Notices[0].Code != explore.NoticeRolesUnavailable || len(res.UnknownDevices) != 0 {
+		t.Fatalf("notices %v, unknown devices %v", res.Notices, res.UnknownDevices)
+	}
+
+	req.GroupBy = []string{"internal.host", "src.subnet"}
+	res = run(t, svc, req)
+	if got, want := strings.Join(labels(res), " "), "(none)|(no label)=11850"; got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+	if len(res.Notices) != 2 || res.Notices[1].Code != explore.NoticeNamesUnavailable {
+		t.Fatalf("notices %v", res.Notices)
+	}
+
+	req.GroupBy = nil
+	req.Filter = filter(t, `remote.as contains "cloud" or src.subnet = Accounting`)
+	if res := run(t, svc, req); res.Total.Bytes != 0 {
+		t.Fatalf("total %d", res.Total.Bytes)
 	}
 }
 

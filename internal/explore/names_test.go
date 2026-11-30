@@ -94,6 +94,7 @@ func TestGroupValues(t *testing.T) {
 			GroupValue{Value: "9", Label: "Branch/ifIndex 9", Filter: "device = Branch and out.if = 9", Exclude: "not (device = Branch and out.if = 9)"}},
 		{"out.if", "(1,0)", one,
 			GroupValue{Value: "0", Name: "router", Label: "router (the device itself)", Filter: "out.if = router", Exclude: "out.if != router"}},
+		{"out.if", "(7,3)", two, GroupValue{Value: "3", Label: "Device #7/ifIndex 3"}},
 		{"out.if", "bad", one, GroupValue{Value: "bad", Label: "bad"}},
 		{"service", "x", one, GroupValue{Value: "x", Label: "x"}},
 	} {

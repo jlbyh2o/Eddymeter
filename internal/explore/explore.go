@@ -204,6 +204,7 @@ type Notice struct {
 const (
 	NoticeRangeClamped     = "range_clamped"
 	NoticeRolesUnavailable = "roles_unavailable"
+	NoticeNamesUnavailable = "names_unavailable"
 	NoticeUnknownRoles     = "unknown_roles"
 	NoticeFilter           = "filter"
 )
@@ -262,31 +263,31 @@ func badRequest(format string, args ...any) error {
 // dictionary-existence results are cached this long.
 const dictCacheTTL = 10 * time.Second
 
-// hasDict reports whether a dictionary exists in the connection's database.
-func (s *Service) hasDict(ctx context.Context, name string) (bool, error) {
+// dictionaries returns the dictionaries in the connection's database.
+func (s *Service) dictionaries(ctx context.Context) (map[string]bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.opts.Now()
 	if s.dicts == nil || now.Sub(s.dictsLoaded) > dictCacheTTL {
 		rows, err := s.opts.Conn.Query(ctx, "SELECT name FROM system.dictionaries WHERE database = currentDatabase()")
 		if err != nil {
-			return false, fmt.Errorf("list dictionaries: %w", err)
+			return nil, fmt.Errorf("list dictionaries: %w", err)
 		}
 		defer rows.Close()
 		dicts := map[string]bool{}
 		for rows.Next() {
 			var n string
 			if err := rows.Scan(&n); err != nil {
-				return false, err
+				return nil, err
 			}
 			dicts[n] = true
 		}
 		if err := rows.Err(); err != nil {
-			return false, err
+			return nil, err
 		}
 		s.dicts, s.dictsLoaded = dicts, now
 	}
-	return s.dicts[name], nil
+	return s.dicts, nil
 }
 
 // plan is a validated request, ready to run.
@@ -457,7 +458,7 @@ func (s *Service) plan(ctx context.Context, req Request) (*plan, error) {
 		}
 		from = oldest
 		p.notices = append(p.notices, Notice{Code: NoticeRangeClamped,
-			Message: fmt.Sprintf("Flow records are kept for %d days, so the report starts %s.", days, oldest.Format(time.RFC3339))})
+			Message: fmt.Sprintf("Flow records are kept for %d days, so the report starts with the oldest records kept.", days)})
 	}
 	p.from, p.to = from, to
 	p.step = StepFor(to.Sub(from))
@@ -498,15 +499,29 @@ func (s *Service) plan(ctx context.Context, req Request) (*plan, error) {
 		"time_received >= {t_from:DateTime('UTC')}",
 		"time_received < {t_to:DateTime('UTC')}",
 	}
-	if compiled.Where != "1" {
-		conds = append(conds, "("+compiled.Where+")")
-	}
-
-	// Counting once: leave out records on ignored interfaces.
-	p.roles, err = s.hasDict(ctx, query.DictInterfaces)
+	// Name dictionaries that don't exist yet read as empty.
+	dicts, err := s.dictionaries(ctx)
 	if err != nil {
 		return nil, err
 	}
+	missing := func(name string) bool { return !dicts[name] }
+	stubbed := map[string]bool{}
+	stub := func(sql string) string {
+		out, names := query.WithoutDictionaries(sql, missing)
+		for _, n := range names {
+			stubbed[n] = true
+		}
+		return out
+	}
+	if compiled.Where != "1" {
+		conds = append(conds, "("+stub(compiled.Where)+")")
+	}
+	for i, e := range p.exprs {
+		p.exprs[i] = stub(e)
+	}
+
+	// Counting once: leave out records on ignored interfaces.
+	p.roles = dicts[query.DictInterfaces]
 	p.direct, _ = query.GroupExpr("direction")
 	if p.roles {
 		if !req.IncludeIgnored {
@@ -515,6 +530,11 @@ func (s *Service) plan(ctx context.Context, req Request) (*plan, error) {
 	} else {
 		p.notices = append(p.notices, Notice{Code: NoticeRolesUnavailable,
 			Message: "Interface roles aren't available to reports yet, so traffic direction is unknown and every record is counted."})
+	}
+	delete(stubbed, query.DictInterfaces)
+	if len(stubbed) > 0 {
+		p.notices = append(p.notices, Notice{Code: NoticeNamesUnavailable,
+			Message: "Subnet labels and names aren't available to reports yet, so conditions and groups that use them find no label or name."})
 	}
 	p.where = strings.Join(conds, " AND ")
 

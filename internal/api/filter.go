@@ -185,7 +185,7 @@ func handleFilterComplete(logger *slog.Logger, eng *query.Engine) http.HandlerFu
 			return
 		}
 		if req.Limit < 0 || req.Limit > query.MaxSuggestions {
-			writeJSON(w, http.StatusBadRequest, errorResponse{Error: "limit must be between 1 and " + strconv.Itoa(query.MaxSuggestions)})
+			writeJSON(w, http.StatusBadRequest, errorResponse{Error: "limit must be at most " + strconv.Itoa(query.MaxSuggestions)})
 			return
 		}
 		c, err := eng.Complete(r.Context(), req.Text, req.Cursor, req.Limit)

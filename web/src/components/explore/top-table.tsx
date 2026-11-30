@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/table";
 import type { ExploreResult, GroupValue, ResultRow } from "@/lib/explore";
 import { formatBytes, formatMetric, formatPercent, formatSI } from "@/lib/format";
-import { chartSeries, MAX_SERIES } from "./traffic-chart";
+import { chartSeries, isDark, MAX_SERIES } from "./traffic-chart";
 
 type SortKey = "value" | "bytes" | "packets" | "flows" | `dim${number}`;
 
@@ -49,12 +49,15 @@ export function TopTable({ result, onFilter }: TopTableProps) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "value", desc: true });
   const colors = useMemo(() => {
     const m = new Map<ResultRow, string>();
-    const series = chartSeries(result);
+    const series = chartSeries(result, isDark());
     result.rows.slice(0, MAX_SERIES).forEach((r, i) => {
       m.set(r, series[i]?.color ?? "transparent");
     });
     return m;
   }, [result]);
+  // Rows are keyed by their position in the report, which identifies them
+  // even when two rows show the same values (one ifIndex on two devices).
+  const keys = useMemo(() => new Map(result.rows.map((r, i) => [r, i])), [result]);
   const rows = useMemo(() => sortRows(result.rows, sort.key, sort.desc), [result, sort]);
 
   const header = (key: SortKey, label: string, numeric = false) => {
@@ -120,7 +123,7 @@ export function TopTable({ result, onFilter }: TopTableProps) {
           </TableRow>
         )}
         {rows.map((r) => (
-          <TableRow key={r.values.map((v) => v.value).join("\u001f") || "total"}>
+          <TableRow key={keys.get(r)}>
             {dims === 0 && <TableCell>Total</TableCell>}
             {r.values.map((v, i) => (
               <TableCell key={result.group_by[i]?.field ?? i} className="max-w-72">
