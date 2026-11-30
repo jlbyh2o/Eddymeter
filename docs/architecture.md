@@ -43,9 +43,25 @@ Flowalyzer is a single Go binary with the web UI embedded. It contains these
 components:
 
 - **Collector:** UDP listeners. The protocol version is detected per packet,
-  so a single port accepts NetFlow v5, v9, and IPFIX.
-- **Decoder:** decodes flow packets, using the GoFlow2 library, and caches v9
-  and IPFIX templates per exporter.
+  so a single port accepts NetFlow v5, v9, and IPFIX. (sFlow packets are
+  recognized and counted, but not decoded yet.)
+  - Packets go from the sockets to a few decode workers through bounded
+    queues. All packets from one exporter go to the same worker, in order.
+    If decoding falls behind, packets are dropped and counted rather than
+    using unbounded memory.
+  - Per exporter, it counts packets, bytes, records, decode errors,
+    unsupported packets, template misses, and drops, and keeps a smoothed
+    packet rate.
+- **Decoder:** decodes flow packets, using the GoFlow2 library.
+  - It caches v9 and IPFIX templates per exporter and observation domain,
+    and honors IPFIX template withdrawals.
+  - Data that arrives before its template, for example after a restart, is
+    kept for up to two minutes, within a size limit, and decoded when the
+    template arrives.
+  - Flow times are converted to absolute UTC times, whether the exporter
+    sends absolute times or times relative to its uptime.
+  - Byte and packet counts are stored as reported, along with the sampling
+    rate (from the record, options data, or the NetFlow v5 header).
 - **Device gate:** exporters are identified by source IP.
   - A new exporter appears in the UI as *pending*, and its flows are discarded
     until an admin approves it.
