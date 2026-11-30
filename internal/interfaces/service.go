@@ -287,8 +287,10 @@ func (s *Service) ClearRole(ctx context.Context, key Key) (Interface, error) {
 	})
 }
 
-// AcceptSuggestions confirms every suggested role of a device and returns
-// how many it confirmed.
+// AcceptSuggestions confirms every suggested role of a device's interfaces
+// that have carried traffic and returns how many it confirmed. Interfaces
+// without traffic, such as unused ports found by SNMP, can't affect totals
+// and keep following their suggestions.
 func (s *Service) AcceptSuggestions(ctx context.Context, deviceID uint32) (int, error) {
 	var n int
 	_, err := s.write(ctx, Key{}, func(now time.Time) (Interface, error) {
@@ -297,6 +299,17 @@ func (s *Service) AcceptSuggestions(ctx context.Context, deviceID uint32) (int, 
 		return Interface{}, err
 	})
 	return n, err
+}
+
+// ApplySNMP stores what a successful SNMP poll found on a device (see
+// Store.ApplySNMP). Interfaces found by SNMP are listed even if they haven't
+// carried flows. SNMP names never replace names an admin gave, and the
+// suggestions they lead to never replace roles an admin set.
+func (s *Service) ApplySNMP(ctx context.Context, deviceID uint32, found []SNMPData) error {
+	_, err := s.write(ctx, Key{}, func(now time.Time) (Interface, error) {
+		return Interface{}, s.store.ApplySNMP(ctx, deviceID, found, now)
+	})
+	return err
 }
 
 // write runs a change with s.mu held and then reloads, so suggestions

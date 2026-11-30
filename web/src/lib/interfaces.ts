@@ -15,6 +15,10 @@ export interface DeviceInterface {
   name: string;
   /** The name to show: the admin's name, else the SNMP name, else "". */
   display_name: string;
+  /** Read over SNMP: ifName, ifAlias, and the speed in bits per second (0 if unknown). */
+  snmp_name: string;
+  snmp_description: string;
+  snmp_speed: number;
   role: InterfaceRole | null;
   role_source: RoleSource | null;
   suggestion: { role: InterfaceRole; reason: string } | null;
@@ -24,8 +28,9 @@ export interface DeviceInterface {
   public_share: number | null;
   /** Share of the bytes on all of the device's interfaces. */
   traffic_share: number;
-  first_seen: string;
-  last_seen: string;
+  /** Null for an interface found by SNMP that hasn't carried flows. */
+  first_seen: string | null;
+  last_seen: string | null;
   updated_at: string;
 }
 
@@ -142,12 +147,18 @@ export interface RoleSummary {
   unassigned: number;
 }
 
-/** Counts interfaces by role state. */
+/**
+ * Counts interfaces by role state. Interfaces that haven't carried flows,
+ * such as unused ports found by SNMP, can't affect totals, so they count
+ * toward the total only.
+ */
 export function summarizeRoles(interfaces: DeviceInterface[]): RoleSummary {
   const summary: RoleSummary = { total: 0, confirmed: 0, suggested: 0, unassigned: 0 };
   for (const iface of interfaces) {
     summary.total++;
-    summary[roleState(iface)]++;
+    if (iface.flows > 0) {
+      summary[roleState(iface)]++;
+    }
   }
   return summary;
 }

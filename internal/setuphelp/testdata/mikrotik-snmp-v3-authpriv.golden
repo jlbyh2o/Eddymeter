@@ -1,0 +1,11 @@
+# setup
+/snmp community remove [find name="monitor"]
+/snmp community add name="monitor" addresses=192.0.2.2/32 security=private authentication-protocol=SHA256 authentication-password="auth-key-1" encryption-protocol=AES encryption-password="priv-key-1" read-access=yes write-access=no
+/snmp set enabled=yes
+# restrict
+/snmp community set [find name=public] addresses=127.0.0.1/32
+# undo
+/snmp community remove [find name="monitor"]
+# verify
+/snmp print
+/snmp community print

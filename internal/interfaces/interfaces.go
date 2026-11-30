@@ -128,8 +128,9 @@ type Interface struct {
 	IfIndex uint32
 	// Name is the name an admin gave the interface, or "".
 	Name string
-	// SNMPName, SNMPDescription, and SNMPSpeed (bits per second) are read
-	// from the device over SNMP; they are empty until SNMP polling exists.
+	// SNMPName (ifName, or ifDescr without one), SNMPDescription
+	// (ifAlias), and SNMPSpeed (bits per second) are read from the device
+	// over SNMP; they are empty without SNMP polling.
 	SNMPName        string
 	SNMPDescription string
 	SNMPSpeed       uint64
@@ -142,7 +143,8 @@ type Interface struct {
 	Suggestion Suggestion
 	Stats      Stats
 	// FirstSeen and LastSeen are when flows on the interface were first and
-	// last received, as of the last sync.
+	// last received, as of the last sync. Both are zero for an interface
+	// found by SNMP that hasn't carried flows.
 	FirstSeen time.Time
 	LastSeen  time.Time
 	CreatedAt time.Time
@@ -152,12 +154,16 @@ type Interface struct {
 }
 
 // DisplayName returns the name to show for the interface: the name an
-// admin gave it, else its SNMP name, else "".
+// admin gave it, else its SNMP name, else "". An SNMP name that can't be an
+// interface name in filters (a number, or "router") is not used.
 func (i Interface) DisplayName() string {
 	if i.Name != "" {
 		return i.Name
 	}
-	return i.SNMPName
+	if name, err := NormalizeName(i.SNMPName); err == nil {
+		return name
+	}
+	return ""
 }
 
 // Confirmed reports whether an admin set or confirmed the interface's role.
@@ -180,6 +186,19 @@ type Activity struct {
 	Stats     Stats
 	FirstSeen time.Time
 	LastSeen  time.Time
+}
+
+// SNMPData is what SNMP reports about one interface of a device, for
+// Service.ApplySNMP.
+type SNMPData struct {
+	IfIndex uint32
+	// Name is the ifName, or the ifDescr if the device has no ifName.
+	Name string
+	// Description is the ifAlias, the description an admin set on the
+	// device.
+	Description string
+	// Speed is in bits per second; 0 means unknown.
+	Speed uint64
 }
 
 // SuggestionUpdate sets an interface's suggestion, for Store.SaveSuggestions.

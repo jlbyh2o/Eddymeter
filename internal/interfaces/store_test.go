@@ -323,6 +323,88 @@ func testStore(t *testing.T, newHarness func(t *testing.T) storeHarness) {
 		}
 	})
 
+	t.Run("apply SNMP", func(t *testing.T) {
+		h := newHarness(t)
+		dev, other := h.addDevice(t), h.addDevice(t)
+		// Interface 1 carried flows; 2 and 3 are found only by SNMP.
+		if err := h.store.RecordActivity(ctx, []interfaces.Activity{
+			activity(dev, 1, start), activity(other, 1, start),
+		}, start); err != nil {
+			t.Fatalf("RecordActivity: %v", err)
+		}
+		if _, err := h.store.SetName(ctx, key(dev, 1), "Uplink", start); err != nil {
+			t.Fatalf("SetName: %v", err)
+		}
+		found := []interfaces.SNMPData{
+			{IfIndex: 1, Name: "ether1", Description: "to ISP", Speed: 1_000_000_000},
+			{IfIndex: 2, Name: "ether2"},
+			{IfIndex: 3, Name: "bridge", Description: "LAN"},
+			{IfIndex: 0, Name: "ignored"},
+		}
+		later := start.Add(time.Hour)
+		if err := h.store.ApplySNMP(ctx, dev, found, later); err != nil {
+			t.Fatalf("ApplySNMP: %v", err)
+		}
+		list, err := h.store.List(ctx)
+		if err != nil || len(list) != 4 {
+			t.Fatalf("List = %+v, %v; want 4 interfaces", list, err)
+		}
+		if in := list[0]; in.Name != "Uplink" || in.SNMPName != "ether1" || in.SNMPDescription != "to ISP" ||
+			in.SNMPSpeed != 1_000_000_000 || !in.FirstSeen.Equal(start) || in.Stats.Flows != 10 {
+			t.Errorf("interface with flows = %+v", in)
+		}
+		in := list[1]
+		if in.Key() != key(dev, 2) || in.SNMPName != "ether2" || in.SNMPDescription != "" || in.SNMPSpeed != 0 {
+			t.Errorf("SNMP-only interface = %+v", in)
+		}
+		if !in.FirstSeen.IsZero() || !in.LastSeen.IsZero() || !in.CreatedAt.Equal(later) {
+			t.Errorf("SNMP-only interface times = %+v", in)
+		}
+		if in := list[3]; in.DeviceID != other || in.SNMPName != "" {
+			t.Errorf("other device's interface = %+v", in)
+		}
+
+		// Flows on an SNMP-only interface give it seen times.
+		if err := h.store.RecordActivity(ctx, []interfaces.Activity{activity(dev, 2, later)}, later); err != nil {
+			t.Fatalf("RecordActivity: %v", err)
+		}
+		// Interface 3 got a manual role; then a poll finds only interface 4.
+		if _, err := h.store.SetRole(ctx, key(dev, 3), interfaces.RoleLAN, later); err != nil {
+			t.Fatalf("SetRole: %v", err)
+		}
+		if err := h.store.ApplySNMP(ctx, dev, []interfaces.SNMPData{{IfIndex: 4, Name: "ether4"}}, later); err != nil {
+			t.Fatalf("ApplySNMP: %v", err)
+		}
+		list, _ = h.store.List(ctx)
+		var got []string
+		for _, in := range list {
+			if in.DeviceID == dev {
+				got = append(got, fmt.Sprintf("%d:%s:%t", in.IfIndex, in.SNMPName, in.FirstSeen.IsZero()))
+			}
+		}
+		// 1 and 2 carried flows and 3 has a manual role, so they stay, without
+		// SNMP data.
+		want := "1::false 2::false 3::true 4:ether4:true"
+		if strings.Join(got, " ") != want {
+			t.Errorf("after the second poll: %v, want %s", got, want)
+		}
+		if in := list[1]; !in.FirstSeen.Equal(later) || !in.LastSeen.Equal(later) {
+			t.Errorf("seen times of interface 2 after flows: %+v", in)
+		}
+
+		// A device that no longer exists is skipped.
+		h.deleteDevice(t, other)
+		if err := h.store.ApplySNMP(ctx, other, found, later); err != nil {
+			t.Errorf("ApplySNMP for a deleted device: %v", err)
+		}
+		list, _ = h.store.List(ctx)
+		for _, in := range list {
+			if in.DeviceID == other {
+				t.Errorf("interface added to a deleted device: %+v", in)
+			}
+		}
+	})
+
 	t.Run("deleting a device deletes its interfaces", func(t *testing.T) {
 		h := newHarness(t)
 		dev, other := h.addDevice(t), h.addDevice(t)

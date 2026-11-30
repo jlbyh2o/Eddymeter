@@ -1,0 +1,11 @@
+# setup
+/snmp community remove [find name="CHANGE-ME-COMMUNITY"]
+/snmp community add name="CHANGE-ME-COMMUNITY" addresses=2001:db8::10/128 security=none read-access=yes write-access=no
+/snmp set enabled=yes
+# restrict
+/snmp community set [find name=public] addresses=127.0.0.1/32
+# undo
+/snmp community remove [find name="CHANGE-ME-COMMUNITY"]
+# verify
+/snmp print
+/snmp community print

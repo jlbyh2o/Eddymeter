@@ -41,6 +41,11 @@ type interfaceJSON struct {
 	// to its SNMP name.
 	Name        string `json:"name"`
 	DisplayName string `json:"display_name"`
+	// SNMPName (ifName), SNMPDescription (ifAlias), and SNMPSpeed (bits
+	// per second) are read over SNMP; empty or 0 without SNMP.
+	SNMPName        string `json:"snmp_name"`
+	SNMPDescription string `json:"snmp_description"`
+	SNMPSpeed       uint64 `json:"snmp_speed"`
 	// Role and RoleSource are null when the interface is unassigned.
 	Role       *interfaces.Role       `json:"role"`
 	RoleSource *interfaces.RoleSource `json:"role_source"`
@@ -50,11 +55,13 @@ type interfaceJSON struct {
 	// PublicShare is the share of IPv4 bytes to or from public addresses,
 	// or null without IPv4 traffic. TrafficShare is the interface's share
 	// of the bytes on all of the device's interfaces.
-	PublicShare  *float64  `json:"public_share"`
-	TrafficShare float64   `json:"traffic_share"`
-	FirstSeen    time.Time `json:"first_seen"`
-	LastSeen     time.Time `json:"last_seen"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	PublicShare  *float64 `json:"public_share"`
+	TrafficShare float64  `json:"traffic_share"`
+	// FirstSeen and LastSeen are null for an interface found by SNMP that
+	// hasn't carried flows.
+	FirstSeen *time.Time `json:"first_seen"`
+	LastSeen  *time.Time `json:"last_seen"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }
 
 type suggestionJSON struct {
@@ -64,15 +71,18 @@ type suggestionJSON struct {
 
 func interfaceResponse(in interfaces.Interface, deviceBytes uint64) interfaceJSON {
 	out := interfaceJSON{
-		DeviceID:    in.DeviceID,
-		IfIndex:     in.IfIndex,
-		Name:        in.Name,
-		DisplayName: in.DisplayName(),
-		Flows:       in.Stats.Flows,
-		Bytes:       in.Stats.Bytes,
-		FirstSeen:   in.FirstSeen,
-		LastSeen:    in.LastSeen,
-		UpdatedAt:   in.UpdatedAt,
+		DeviceID:        in.DeviceID,
+		IfIndex:         in.IfIndex,
+		Name:            in.Name,
+		DisplayName:     in.DisplayName(),
+		SNMPName:        in.SNMPName,
+		SNMPDescription: in.SNMPDescription,
+		SNMPSpeed:       in.SNMPSpeed,
+		Flows:           in.Stats.Flows,
+		Bytes:           in.Stats.Bytes,
+		FirstSeen:       optionalTime(in.FirstSeen),
+		LastSeen:        optionalTime(in.LastSeen),
+		UpdatedAt:       in.UpdatedAt,
 	}
 	if in.Role != interfaces.RoleUnassigned {
 		role, source := in.Role, in.RoleSource

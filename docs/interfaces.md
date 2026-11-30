@@ -43,8 +43,12 @@ name). Clear the field to remove a name.
 - A name can't be only digits, or `router`: filters read numbers as
   interface numbers and `router` as the device itself.
 
-Reading names from the device over SNMP is planned. A name you type always
-takes precedence over one read from the device.
+Flowalyzer can also read names from the device over
+[SNMP](snmp.md): the interface name (`ifName`), its description (`ifAlias`),
+and its speed. A name you type always takes precedence over one read from
+the device; without one, the interface shows its SNMP name, and reports add
+the description, as in "ether1 – ISP uplink". Interfaces found by SNMP are
+listed even before they carry flows.
 
 ## Suggested roles
 
@@ -54,9 +58,10 @@ directions work before anyone confirms them. A suggested role is marked
 
 Suggestions come from two places, in this order:
 
-1. **The interface's name.** A name containing a WAN word, such as `wan`,
-   `isp`, `uplink`, `upstream`, `internet`, `pppoe`, `lte`, or `dsl`,
-   suggests WAN. One containing a LAN word, such as `lan`, `bridge`, `vlan`,
+1. **The interface's names**: the name you gave it, then its SNMP
+   description (`ifAlias`), then its SNMP name (`ifName`). A name
+   containing a WAN word, such as `wan`, `isp`, `uplink`, `upstream`,
+   `internet`, `pppoe`, `lte`, or `dsl`, suggests WAN. One containing a LAN word, such as `lan`, `bridge`, `vlan`,
    `guest`, `office`, `wifi`, or `iot`, suggests LAN. Whole words count, so
    `vlan20` and `pppoe-out1` match but `swan` doesn't. The words `wan` and
    `lan` beat the others, so `vlan-wan` is WAN. A name with words of both
@@ -87,14 +92,16 @@ accept them.
 On a device's page:
 
 - **Accept** confirms one suggestion.
-- **Accept all suggestions** confirms every suggestion of the device.
+- **Accept all suggestions** confirms every suggestion of the device's
+  interfaces that have carried traffic.
 - The **Role** selector sets a role yourself. A role you set is never
   changed by a suggestion. To hand an interface back to the suggestions,
   choose **Use suggestion** (or **Clear role** when there is no suggestion).
 
 While an approved device has an interface without a confirmed role, its page
 says *Totals may be wrong until every interface has a role*, and the Devices
-page shows how many of its interfaces need one.
+page shows how many of its interfaces need one. Interfaces that haven't
+carried traffic, such as unused ports found by SNMP, don't count.
 
 Everyone who can sign in can see interfaces and roles; only admins can
 change them.

@@ -48,6 +48,39 @@ function writes(fetchMock: ReturnType<typeof stubAPI>) {
 }
 
 describe("InterfaceRoles", () => {
+  it("shows what SNMP reports and doesn't warn about interfaces without traffic", async () => {
+    stubAPI([
+      deviceInterface({
+        ifindex: 1,
+        name: "Uplink",
+        display_name: "Uplink",
+        snmp_name: "ether1",
+        snmp_description: "Fiber to the ISP",
+        snmp_speed: 1_000_000_000,
+        role: "wan",
+        role_source: "manual",
+      }),
+      deviceInterface({
+        ifindex: 5,
+        display_name: "ether5",
+        snmp_name: "ether5",
+        flows: 0,
+        bytes: 0,
+        traffic_share: 0,
+        first_seen: null,
+        last_seen: null,
+      }),
+    ]);
+    renderWithQuery(<InterfaceRoles deviceId={1} canManage={false} />);
+    expect(await screen.findByText("ether1 · Fiber to the ISP · 1 Gb/s")).toBeInTheDocument();
+    expect(screen.getByText("ether5")).toBeInTheDocument();
+    expect(screen.getByText("No traffic yet")).toBeInTheDocument();
+    expect(screen.getByText("No role needed until it has traffic")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Totals may be wrong until every interface has a role."),
+    ).not.toBeInTheDocument();
+  });
+
   it("warns until every interface has a confirmed role", async () => {
     stubAPI([suggestedWAN, unassigned, confirmedLAN]);
     renderWithQuery(<InterfaceRoles deviceId={1} canManage />);
