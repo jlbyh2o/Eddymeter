@@ -70,8 +70,17 @@ helper. Support for more vendors will be tested and documented over time.
 
 Installation instructions will be published with the first release.
 
+After installing, open `https://<server>:8443/` in a browser. A
+[first-run setup wizard](docs/setup-wizard.md) checks the server, creates
+the admin account, sets the organization's name and time zone, the flow
+ports and retention, downloads reference data, and waits for your first
+router's flows so you can approve it and confirm its WAN and LAN
+interfaces. It takes a few minutes, and everything can be changed later in
+Settings.
+
 ## Documentation
 
+- [Setup wizard](docs/setup-wizard.md): the first-run setup, step by step
 - [Architecture](docs/architecture.md): how Flowalyzer works
 - [Interfaces and roles](docs/interfaces.md): naming interfaces and marking them WAN or LAN
 - [Settings](docs/settings.md): retention, flow ports, time zone, and more

@@ -1,14 +1,23 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
+import { SetupBanner } from "@/components/setup/setup-banner";
 import { meQueryOptions, setupStatusQueryOptions } from "@/lib/auth";
 import { settingsQueryOptions } from "@/lib/settings";
+import { setupProgressQueryOptions } from "@/lib/setup-wizard";
 
 // The layout for every page that needs a signed-in user. Visitors without a
-// session are sent to the login page, or to setup on a new install.
+// session are sent to the login page, or to setup on a new install. Admins
+// are sent to the setup wizard until they finish it.
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
     const user = await context.queryClient.ensureQueryData(meQueryOptions);
     if (user) {
+      if (user.role === "admin") {
+        const progress = await context.queryClient.ensureQueryData(setupProgressQueryOptions);
+        if (!progress.completed) {
+          throw redirect({ to: "/setup" });
+        }
+      }
       // Pages show times in the organization's time zone (see useTimeZone).
       // Load it in the background; until then, the browser's zone is used.
       void context.queryClient.prefetchQuery(settingsQueryOptions);
@@ -27,6 +36,7 @@ function AppLayout() {
   const { user } = Route.useRouteContext();
   return (
     <AppShell user={user}>
+      {user.role === "admin" && <SetupBanner />}
       <Outlet />
     </AppShell>
   );

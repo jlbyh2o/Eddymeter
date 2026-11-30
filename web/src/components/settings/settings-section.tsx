@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type * as React from "react";
+import { createContext, useContext, useEffect } from "react";
 import { errorText, FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,6 +54,15 @@ export function useSaveSection<S extends SettingsSection>(
   });
 }
 
+/**
+ * Receives each settings form's unsaved state, keyed by the form's title.
+ * The setup wizard provides it, so it can stop the admin from moving on
+ * with unsaved changes; elsewhere it is not provided.
+ */
+export const UnsavedChangesContext = createContext<
+  ((form: string, unsaved: boolean) => void) | null
+>(null);
+
 /** Returns the message to show above a form: errors not tied to a field. */
 export function generalError(error: unknown): string | null {
   if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
@@ -89,6 +99,16 @@ export function SectionCard({
   onSubmit,
   children,
 }: SectionCardProps) {
+  const reportUnsaved = useContext(UnsavedChangesContext);
+  const unsaved = canEdit && dirty;
+  useEffect(() => {
+    if (!reportUnsaved) {
+      return;
+    }
+    reportUnsaved(title, unsaved);
+    return () => reportUnsaved(title, false);
+  }, [reportUnsaved, title, unsaved]);
+
   return (
     <Card>
       <form

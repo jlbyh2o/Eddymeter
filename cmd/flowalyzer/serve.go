@@ -30,6 +30,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
 	"github.com/jlbyh2o/Flowalyzer/internal/version"
 	"github.com/jlbyh2o/Flowalyzer/internal/webui"
+	"github.com/jlbyh2o/Flowalyzer/internal/wizard"
 )
 
 const (
@@ -74,6 +75,11 @@ func serve() error {
 	appSettings.AddApplier(retentionApplier(func(ctx context.Context, days int) error {
 		return applyFlowRetention(ctx, logger, ch, days)
 	}))
+
+	setupWizard := wizard.New(wizard.Options{Store: settings.NewPostgresStore(pg)})
+	if err := setupWizard.Load(ctx); err != nil {
+		return err
+	}
 
 	// Reference data (AS, country, and service names) is downloaded in the
 	// background; without internet access, lookups return "unknown".
@@ -182,6 +188,19 @@ func serve() error {
 			FlowAddrsOverride:  ingestPipeline.ListenOverride(),
 			FlowListening:      ingestPipeline.Listening,
 			FlowListenProblems: ingestPipeline.ListenProblems,
+		}),
+		api.WithSetupWizard(logger, setupWizard, &wizard.SystemChecker{
+			PostgresVersion: func(ctx context.Context) (string, error) {
+				var v string
+				err := pg.QueryRow(ctx, "SHOW server_version").Scan(&v)
+				return v, err
+			},
+			ClickHouseVersion: func(ctx context.Context) (string, error) {
+				var v string
+				err := ch.QueryRowContext(ctx, "SELECT version()").Scan(&v)
+				return v, err
+			},
+			DataDir: cfg.DataDir,
 		})))
 	httpsServer.TLSConfig = certs.TLSConfig()
 	servers := []*http.Server{httpsServer}
