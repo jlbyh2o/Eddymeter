@@ -9,6 +9,8 @@ type RoleEntry struct {
 	// Name is the interface's display name (see Interface.DisplayName), or
 	// "" if it has none.
 	Name string
+	// Description is the interface's SNMP description (ifAlias), or "".
+	Description string
 	// Role is RoleUnassigned when the interface has no role.
 	Role   Role
 	Source RoleSource
@@ -42,11 +44,12 @@ func roleEntries(list []Interface) []RoleEntry {
 	out := make([]RoleEntry, len(list))
 	for i, in := range list {
 		out[i] = RoleEntry{
-			DeviceID: in.DeviceID,
-			IfIndex:  in.IfIndex,
-			Name:     in.DisplayName(),
-			Role:     in.Role,
-			Source:   in.RoleSource,
+			DeviceID:    in.DeviceID,
+			IfIndex:     in.IfIndex,
+			Name:        in.DisplayName(),
+			Description: in.SNMPDescription,
+			Role:        in.Role,
+			Source:      in.RoleSource,
 		}
 	}
 	return out
