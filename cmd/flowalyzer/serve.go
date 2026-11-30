@@ -20,8 +20,10 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/api"
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
+	"github.com/jlbyh2o/Flowalyzer/internal/explore"
 	"github.com/jlbyh2o/Flowalyzer/internal/labels"
 	"github.com/jlbyh2o/Flowalyzer/internal/namesync"
+	"github.com/jlbyh2o/Flowalyzer/internal/query"
 	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
@@ -152,6 +154,23 @@ func serve() error {
 		stop()
 		<-nameSyncDone
 	}()
+	// Reports: the filter engine resolves names through these sources, and
+	// the Explore service runs queries on its own ClickHouse connection.
+	sources := explore.NewSources(explore.SourcesConfig{
+		Devices: ingestPipeline.devices, Labels: subnetLabels, ASNames: refs, IANA: refs.IANA,
+	})
+	engine := query.NewEngine(sources)
+	reportConn, err := clickhouse.OpenConn(ctx, cfg.ClickHouseURL)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = reportConn.Close() }()
+	reports := explore.New(explore.Options{
+		Conn: reportConn, Engine: engine, Sources: sources, IANA: refs.IANA,
+		RetentionDays: func(context.Context) (int, error) {
+			return appSettings.Get().Retention.FlowDays, nil
+		},
+	})
 
 	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg), logger)
 	if err := certs.Init(ctx); err != nil {
@@ -204,7 +223,8 @@ func serve() error {
 				return v, err
 			},
 			DataDir: cfg.DataDir,
-		})))
+		}),
+		api.WithFilter(logger, engine), api.WithExplore(logger, engine, reports)))
 	httpsServer.TLSConfig = certs.TLSConfig()
 	servers := []*http.Server{httpsServer}
 
