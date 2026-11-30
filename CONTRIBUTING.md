@@ -55,4 +55,35 @@ libraries that are unmaintained or deprecated.
 
 ## Development setup
 
-Instructions will be added as the project scaffold lands.
+Flowalyzer uses [mise](https://mise.jdx.dev/) to pin its toolchain (Go,
+Node.js, pnpm, and golangci-lint) and to run project tasks.
+
+1. [Install mise](https://mise.jdx.dev/getting-started.html), then run
+   `mise install` in the repository to install the pinned tools.
+2. Start the Go service: `mise run dev`. It listens on `:8080` by default.
+3. In a second terminal, start the web UI: `mise run web:dev`. Open
+   <http://localhost:5173>. The Vite dev server forwards `/api` requests to
+   the Go service.
+
+Other tasks (run `mise tasks` for the full list):
+
+| Task | What it does |
+|---|---|
+| `mise run test` | Run the Go and web tests |
+| `mise run lint` | Run golangci-lint, Biome, and the TypeScript type check |
+| `mise run fmt` | Format Go and web code |
+| `mise run build` | Build `bin/flowalyzer` with the web UI embedded |
+| `mise run licenses` | Check that dependency licenses are compatible with Apache-2.0 |
+
+To use different ports, create a git-ignored `mise.local.toml`:
+
+```toml
+[env]
+PORT = "5173"                                 # Vite dev server
+FLOWALYZER_HTTP_ADDR = "127.0.0.1:8080"       # Go service
+FLOWALYZER_API_URL = "http://127.0.0.1:8080"  # where Vite forwards /api
+```
+
+Please run `mise run lint` and `mise run test` before opening a pull request.
+Frontend code is formatted and linted with [Biome](https://biomejs.dev/), and
+Go code with golangci-lint.
