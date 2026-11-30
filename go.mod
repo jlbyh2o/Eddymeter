@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.51.0
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/netsampler/goflow2/v2 v2.2.7
 	github.com/pressly/goose/v3 v3.30.2
 )
 

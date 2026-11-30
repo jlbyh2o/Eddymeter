@@ -39,7 +39,8 @@ Both templates include:
   are the boot time plus the switched values.
 
 Templates are refreshed every 20 packets by default, so after a collector
-restart, records may arrive briefly before their template.
+restart, records may arrive briefly before their template. Flowalyzer keeps
+such records and decodes them once the template arrives.
 
 ## Interfaces
 
