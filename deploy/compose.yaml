@@ -95,7 +95,9 @@ services:
       FLOWALYZER_DATA_DIR: /var/lib/flowalyzer
     volumes:
       - secrets:/secrets:ro
-      # Downloaded reference data, such as the AS and country databases.
+      # Downloaded reference data (the AS and country databases) and
+      # secret.key, which encrypts secrets stored in PostgreSQL. Back up this
+      # volume along with the database.
       - flowalyzer-data:/var/lib/flowalyzer
     depends_on:
       postgres:
