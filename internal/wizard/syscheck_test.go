@@ -76,7 +76,11 @@ func TestSystemCheck(t *testing.T) {
 	}{
 		{"healthy", "16314484", 200 * gib, nil, CheckOK, CheckOK, CheckOK},
 		{"below recommended memory", "6000000", 200 * gib, nil, CheckWarning, CheckOK, CheckWarning},
-		{"below minimum memory", "3900000", 200 * gib, nil, CheckFailed, CheckOK, CheckFailed},
+		{"below minimum memory", "3500000", 200 * gib, nil, CheckFailed, CheckOK, CheckFailed},
+		// MemTotal excludes memory the kernel reserves, so hosts with 4 GB
+		// and 8 GB installed report a little less.
+		{"4 GB installed", "3900000", 200 * gib, nil, CheckWarning, CheckOK, CheckWarning},
+		{"8 GB installed", "8069112", 200 * gib, nil, CheckOK, CheckOK, CheckOK},
 		{"exactly the minimum", "4194304", 200 * gib, nil, CheckWarning, CheckOK, CheckWarning},
 		{"low disk", "16314484", 5 * gib, nil, CheckOK, CheckWarning, CheckWarning},
 		{"disk almost full", "16314484", gib / 2, nil, CheckOK, CheckFailed, CheckFailed},

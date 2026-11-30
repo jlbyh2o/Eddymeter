@@ -29,6 +29,17 @@ const (
 	RecommendedFreeDisk = 10 << 30
 )
 
+// memoryAllowance is the share of a memory requirement that counts as
+// meeting it. The kernel reserves some RAM before /proc/meminfo reports
+// MemTotal, so a host with 8 GB installed shows about 7.7 GiB.
+const memoryAllowance = 0.9
+
+// meetsMemory reports whether total, as reported by MemTotal, meets a
+// requirement of want bytes of installed RAM.
+func meetsMemory(total, want uint64) bool {
+	return float64(total) >= float64(want)*memoryAllowance
+}
+
 // Check states.
 const (
 	CheckOK      = "ok"
@@ -184,10 +195,10 @@ func (c *SystemChecker) checkMemory() MemoryCheck {
 
 func memoryStatus(total uint64) (string, string) {
 	switch {
-	case total < MinMemory:
+	case !meetsMemory(total, MinMemory):
 		return CheckFailed, fmt.Sprintf("This server has %s of memory, less than the %s minimum. The databases may run out of memory.",
 			FormatBytes(total), FormatBytes(MinMemory))
-	case total < RecommendedMemory:
+	case !meetsMemory(total, RecommendedMemory):
 		return CheckWarning, fmt.Sprintf("This server has %s of memory. It meets the %s minimum, but %s is recommended.",
 			FormatBytes(total), FormatBytes(MinMemory), FormatBytes(RecommendedMemory))
 	}
