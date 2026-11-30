@@ -340,8 +340,8 @@ func TestWriterShutdownRetriesInFlightBatch(t *testing.T) {
 	stop()
 
 	st := w.Stats()
-	if st.Written != 5 || st.Dropped != 0 {
-		t.Errorf("stats = %+v, want the batch written at shutdown", st)
+	if st.Written != 5 || st.Dropped != 0 || st.FailedInserts != 0 || st.LastError != "" {
+		t.Errorf("stats = %+v, want the batch written at shutdown and no failure recorded", st)
 	}
 	if a := ins.attemptList(); len(a) != 2 || a[0].token != a[1].token {
 		t.Errorf("attempts = %+v, want a retry with the same token", a)

@@ -40,6 +40,25 @@ func TestToIPv6(t *testing.T) {
 	}
 }
 
+func TestOrTime(t *testing.T) {
+	fallback := time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC)
+	valid := time.Date(2026, time.November, 30, 11, 59, 0, 0, time.UTC)
+	tests := []struct {
+		in, want time.Time
+	}{
+		{valid, valid},
+		{time.Time{}, fallback},
+		{time.Date(1800, time.January, 1, 0, 0, 0, 0, time.UTC), fallback},
+		{time.Date(2500, time.January, 1, 0, 0, 0, 0, time.UTC), fallback},
+		{time.Unix(0, 0), time.Unix(0, 0)},
+	}
+	for _, tt := range tests {
+		if got := orTime(tt.in, fallback); !got.Equal(tt.want) {
+			t.Errorf("orTime(%v) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}
+
 func TestFlowTTLPattern(t *testing.T) {
 	engine := "MergeTree PARTITION BY toYYYYMMDD(time_received) ORDER BY (device_id) " +
 		"TTL time_received + toIntervalDay(45) SETTINGS ttl_only_drop_parts = 1"
@@ -231,12 +250,26 @@ func TestInsertFlowsDeduplicatesRetries(t *testing.T) {
 		t.Fatalf("InsertFlows: %v", err)
 	}
 
-	var n uint64
-	if err := conn.QueryRow(ctx, "SELECT count() FROM flows").Scan(&n); err != nil {
-		t.Fatalf("count: %v", err)
+	count := func() uint64 {
+		t.Helper()
+		var n uint64
+		if err := conn.QueryRow(ctx, "SELECT count() FROM flows").Scan(&n); err != nil {
+			t.Fatalf("count: %v", err)
+		}
+		return n
 	}
-	if n != 4 {
+	if n := count(); n != 4 {
 		t.Errorf("rows = %d, want 4 (a retried token is stored once, a new token again)", n)
+	}
+
+	// Without a token, identical batches are all stored.
+	for range 2 {
+		if err := ins.InsertFlows(ctx, "", recs); err != nil {
+			t.Fatalf("InsertFlows: %v", err)
+		}
+	}
+	if n := count(); n != 8 {
+		t.Errorf("rows = %d, want 8 (inserts without a token are never deduplicated)", n)
 	}
 }
 

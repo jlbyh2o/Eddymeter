@@ -2,6 +2,8 @@ package clickhouse
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"net/netip"
 	"strings"
@@ -46,20 +48,25 @@ func NewFlowInserter(conn driver.Conn) *FlowInserter {
 //
 // If token is not empty, it is sent as the insert deduplication token:
 // retrying a failed insert with the same token never stores the records
-// twice, even if the failed attempt reached the table.
+// twice, even if the failed attempt reached the table. With an empty token,
+// every insert is stored.
 //
 // Records are stored as given; in particular, bytes and packets are not
-// scaled by the sampling rate. A zero TimeReceived is replaced with the
-// current time, and a zero FlowStart or FlowEnd with TimeReceived.
+// scaled by the sampling rate. A missing or out-of-range TimeReceived is
+// replaced with the current time, and a missing or out-of-range FlowStart or
+// FlowEnd with TimeReceived.
 func (i *FlowInserter) InsertFlows(ctx context.Context, token string, records []flow.Record) error {
 	if len(records) == 0 {
 		return nil
 	}
-	if token != "" {
-		ctx = clickhouse.Context(ctx, clickhouse.WithSettings(clickhouse.Settings{
-			"insert_deduplication_token": token,
-		}))
+	if token == "" {
+		// Without a token, the table deduplicates by content and would
+		// silently skip a batch identical to a recent one.
+		token = uniqueToken()
 	}
+	ctx = clickhouse.Context(ctx, clickhouse.WithSettings(clickhouse.Settings{
+		"insert_deduplication_token": token,
+	}))
 
 	batch, err := i.conn.PrepareBatch(ctx, insertFlowsQuery)
 	if err != nil {
@@ -77,6 +84,13 @@ func (i *FlowInserter) InsertFlows(ctx context.Context, token string, records []
 		return fmt.Errorf("insert flows: %w", err)
 	}
 	return nil
+}
+
+// uniqueToken returns a random deduplication token.
+func uniqueToken() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
 }
 
 // flowColumn maps a flows table column to the record field it stores.
@@ -166,8 +180,17 @@ func timeReceived(r *flow.Record, now time.Time) time.Time {
 	return orTime(r.TimeReceived, now)
 }
 
+// The range of ClickHouse's DateTime type, which also bounds plausible flow
+// times stored as DateTime64. The driver doesn't check it: values outside it
+// would be stored wrapped around.
+var (
+	minTime = time.Unix(0, 0)
+	maxTime = time.Date(2106, time.January, 1, 0, 0, 0, 0, time.UTC)
+)
+
+// orTime returns t, or fallback if t is missing or out of range.
 func orTime(t, fallback time.Time) time.Time {
-	if t.IsZero() {
+	if t.Before(minTime) || !t.Before(maxTime) {
 		return fallback
 	}
 	return t

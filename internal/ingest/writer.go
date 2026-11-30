@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -159,8 +160,8 @@ func NewWriter(ins Inserter, cfg WriterConfig, logger *slog.Logger) *Writer {
 	}
 }
 
-// Push queues records for insertion. It copies them into the current batch,
-// so the slice may be reused once Push returns.
+// Push queues records for insertion. It copies them into the current batch
+// and never keeps the slice itself.
 //
 // If MaxPending records are already pending, Push waits up to MaxBlock for
 // room and then drops what doesn't fit.
@@ -274,7 +275,7 @@ func (w *Writer) insertReady(ctx context.Context) {
 		b := w.ready[0]
 		w.mu.Unlock()
 
-		delay := w.cfg.RetryDelay
+		delay := min(w.cfg.RetryDelay, w.cfg.MaxRetryDelay)
 		for attempt := 1; ; attempt++ {
 			err := w.insert(ctx, b, w.cfg.InsertTimeout)
 			if err == nil {
@@ -308,12 +309,14 @@ func (w *Writer) insertReady(ctx context.Context) {
 	}
 }
 
-// insert makes one attempt to insert b, recording any failure.
+// insert makes one attempt to insert b, recording any failure. An attempt
+// interrupted because ctx was canceled (the writer is stopping) isn't a
+// failure: the batch is tried again by the final flush.
 func (w *Writer) insert(ctx context.Context, b batch, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	attemptCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	err := w.ins.InsertFlows(ctx, b.token, b.records)
-	if err != nil {
+	err := w.ins.InsertFlows(attemptCtx, b.token, b.records)
+	if err != nil && (!errors.Is(err, context.Canceled) || ctx.Err() == nil) {
 		w.failedInserts.Add(1)
 		w.errMu.Lock()
 		w.lastErr = err.Error()
