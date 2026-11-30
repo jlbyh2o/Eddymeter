@@ -1,6 +1,7 @@
 package devices_test
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"testing"
@@ -42,7 +43,7 @@ func TestNamesListNamedDevices(t *testing.T) {
 	if !isClosed(first.Replaced()) || snap.Version() <= first.Version() {
 		t.Fatal("approval did not replace the name snapshot")
 	}
-	want := []devices.NameEntry{{ID: a.ID, Name: "Main Router"}, {ID: b.ID, Name: "Branch"}}
+	want := byID(devices.NameEntry{ID: a.ID, Name: "Main Router"}, devices.NameEntry{ID: b.ID, Name: "Branch"})
 	if got := snap.Entries(); !slices.Equal(got, want) {
 		t.Fatalf("entries %v, want %v", got, want)
 	}
@@ -62,7 +63,7 @@ func TestNamesListNamedDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	// An ignored device keeps its name, so its earlier flows stay named.
-	want = []devices.NameEntry{{ID: a.ID, Name: "Core"}, {ID: b.ID, Name: "Branch"}}
+	want = byID(devices.NameEntry{ID: a.ID, Name: "Core"}, devices.NameEntry{ID: b.ID, Name: "Branch"})
 	if got := s.Names().Entries(); !slices.Equal(got, want) {
 		t.Fatalf("after rename and ignore: %v, want %v", got, want)
 	}
@@ -72,4 +73,11 @@ func TestNamesListNamedDevices(t *testing.T) {
 	if got, want := s.Names().Entries(), []devices.NameEntry{{ID: b.ID, Name: "Branch"}}; !slices.Equal(got, want) {
 		t.Fatalf("after delete: %v, want %v", got, want)
 	}
+}
+
+// byID returns entries ordered by device ID, the order Entries uses. IDs are
+// assigned in discovery order, which the test doesn't control.
+func byID(entries ...devices.NameEntry) []devices.NameEntry {
+	slices.SortFunc(entries, func(x, y devices.NameEntry) int { return cmp.Compare(x.ID, y.ID) })
+	return entries
 }
