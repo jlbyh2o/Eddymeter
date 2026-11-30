@@ -178,7 +178,7 @@ export function InterfaceRoles({
                     <span className="text-muted-foreground">Unassigned</span>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell className="min-w-56 whitespace-normal">
                   <RoleStatus
                     iface={iface}
                     canManage={canManage}
@@ -224,7 +224,18 @@ function RoleStatus({
     return <span className="text-sm text-muted-foreground">Confirmed</span>;
   }
   if (state === "unassigned" || !iface.suggestion) {
-    return <Badge variant="destructive">No role</Badge>;
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="destructive">No role</Badge>
+        {!iface.suggestion && (
+          <span className="text-sm text-muted-foreground">
+            {iface.public_share == null
+              ? "No suggestion yet: too little IPv4 traffic to tell."
+              : "No suggestion: traffic is a mix of public and private addresses."}
+          </span>
+        )}
+      </div>
+    );
   }
   const { role, reason } = iface.suggestion;
   return (
@@ -341,7 +352,7 @@ function InterfaceNameInput({
         placeholder={iface.display_name || "Add a name"}
         aria-label={`Name of interface ${iface.ifindex}`}
         aria-invalid={problem ? true : undefined}
-        className="h-7 max-w-56"
+        className="h-7 w-40"
         onChange={(e) => {
           setValue(e.target.value);
           setProblem(null);

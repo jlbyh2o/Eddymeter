@@ -61,6 +61,16 @@ describe("InterfaceRoles", () => {
     expect(screen.getByText("Confirmed")).toBeInTheDocument();
   });
 
+  it("explains why an interface has no suggestion", async () => {
+    stubAPI([
+      deviceInterface({ ifindex: 20, public_share: null }),
+      deviceInterface({ ifindex: 21, public_share: 0.5 }),
+    ]);
+    renderWithQuery(<InterfaceRoles deviceId={1} canManage />);
+    expect(await screen.findByText(/too little IPv4 traffic to tell/)).toBeInTheDocument();
+    expect(screen.getByText(/a mix of public and private addresses/)).toBeInTheDocument();
+  });
+
   it("does not warn when every role is confirmed, or when asked not to", async () => {
     stubAPI([confirmedLAN]);
     const { unmount } = renderWithQuery(<InterfaceRoles deviceId={1} canManage />);
