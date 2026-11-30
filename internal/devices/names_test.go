@@ -18,7 +18,7 @@ func isClosed(ch <-chan struct{}) bool {
 	}
 }
 
-func TestNamesListApprovedDevices(t *testing.T) {
+func TestNamesListNamedDevices(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newService(t, devicestest.NewStore())
 	first := s.Names()
@@ -61,13 +61,15 @@ func TestNamesListApprovedDevices(t *testing.T) {
 	if _, err := s.Ignore(ctx, b.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := s.Names().Entries(), []devices.NameEntry{{ID: a.ID, Name: "Core"}}; !slices.Equal(got, want) {
+	// An ignored device keeps its name, so its earlier flows stay named.
+	want = []devices.NameEntry{{ID: a.ID, Name: "Core"}, {ID: b.ID, Name: "Branch"}}
+	if got := s.Names().Entries(); !slices.Equal(got, want) {
 		t.Fatalf("after rename and ignore: %v, want %v", got, want)
 	}
 	if err := s.Delete(ctx, a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Names().Entries(); len(got) != 0 {
-		t.Fatalf("after delete: %v, want none", got)
+	if got, want := s.Names().Entries(), []devices.NameEntry{{ID: b.ID, Name: "Branch"}}; !slices.Equal(got, want) {
+		t.Fatalf("after delete: %v, want %v", got, want)
 	}
 }

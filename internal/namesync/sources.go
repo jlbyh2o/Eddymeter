@@ -9,7 +9,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/labels"
 )
 
-// DeviceNames is the device service's view of approved devices' names.
+// DeviceNames is the device service's view of named devices.
 type DeviceNames interface {
 	Names() *devices.NameSnapshot
 }
@@ -50,7 +50,7 @@ func ServiceSources(d DeviceNames, i InterfaceRoles, l LabelSnapshots, as ASName
 	return src
 }
 
-// DevicesFrom watches the approved devices' names.
+// DevicesFrom watches the named devices' names.
 func DevicesFrom(d DeviceNames) Watch[Device] {
 	return func() ([]Device, <-chan struct{}) {
 		snap := d.Names()

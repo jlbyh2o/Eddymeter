@@ -181,7 +181,7 @@ internal hosts, and subnet labels are computed per query rather than stored:
 
 | Dictionary | Holds |
 |---|---|
-| `dict_devices` | Names of approved devices |
+| `dict_devices` | Names of approved devices, kept if a device is later ignored |
 | `dict_interfaces` | Interface names, descriptions, and roles (including suggested roles) |
 | `dict_subnets` | Subnet label networks, IPv4 and IPv6, for longest-prefix match |
 | `dict_labels` | Subnet label names |

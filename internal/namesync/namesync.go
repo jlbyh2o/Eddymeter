@@ -7,7 +7,7 @@
 // table. The dictionaries follow the contract in package query (DictDevices
 // and the other Dict constants):
 //
-//	dict_devices     approved devices' names
+//	dict_devices     device names (approved, or ignored after approval)
 //	dict_interfaces  interface names, descriptions, and roles
 //	dict_subnets     subnet label networks, for longest-prefix match
 //	dict_labels      subnet label names
