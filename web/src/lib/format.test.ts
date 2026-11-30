@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatBits, formatBytes, formatMetric, formatPercent, formatSI } from "./format";
+import {
+  formatBits,
+  formatBytes,
+  formatMetric,
+  formatPercent,
+  formatSI,
+  formatTime,
+  fromZonedInput,
+  toZonedInput,
+} from "./format";
 
 describe("formatSI", () => {
   it("uses SI prefixes with three significant digits", () => {
@@ -35,5 +44,24 @@ describe("formatSI", () => {
     expect(formatPercent(42.123)).toBe("42.1%");
     expect(formatPercent(0.04)).toBe("<0.1%");
     expect(formatPercent(0)).toBe("0.0%");
+  });
+});
+
+describe("time zones", () => {
+  const t = Date.UTC(2026, 6, 1, 18, 30); // 2026-07-01 18:30 UTC
+
+  it("formats times in a time zone", () => {
+    expect(formatTime(t, "UTC", false)).toMatch(/18:30|6:30/);
+    expect(formatTime(t, "America/Denver", false)).toMatch(/12:30/);
+  });
+
+  it("converts datetime-local values in a time zone", () => {
+    expect(toZonedInput(t, "America/Denver")).toBe("2026-07-01T12:30");
+    expect(fromZonedInput("2026-07-01T12:30", "America/Denver")).toBe(t);
+    expect(fromZonedInput("2026-12-01T12:30", "America/Denver")).toBe(
+      Date.UTC(2026, 11, 1, 19, 30),
+    );
+    expect(fromZonedInput("2026-07-01T18:30", "UTC")).toBe(t);
+    expect(fromZonedInput("nope", "UTC")).toBeNaN();
   });
 });

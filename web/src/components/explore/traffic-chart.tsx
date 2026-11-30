@@ -64,6 +64,40 @@ export function chartSeries(res: ExploreResult, dark = false): ChartSeries[] {
   return out;
 }
 
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+function escapeHTML(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
+}
+
+interface TooltipParam {
+  marker?: string;
+  seriesName?: string;
+  value?: [number, number];
+}
+
+/** The axis tooltip: the bucket's time, then each series' value. */
+export function tooltipHTML(
+  params: unknown,
+  metric: ExploreResult["metric"],
+  timeZone: string,
+): string {
+  const list = (Array.isArray(params) ? params : [params]) as TooltipParam[];
+  const t = list[0]?.value?.[0];
+  const lines = list.map(
+    (p) =>
+      `${p.marker ?? ""}${escapeHTML(p.seriesName ?? "")}: <b>${escapeHTML(formatMetric(metric, p.value?.[1] ?? 0))}</b>`,
+  );
+  const head = t === undefined ? "" : `${escapeHTML(formatTime(t, timeZone))}<br/>`;
+  return head + lines.join("<br/>");
+}
+
 function isDark(): boolean {
   return document.documentElement.classList.contains("dark");
 }
@@ -71,6 +105,8 @@ function isDark(): boolean {
 interface TrafficChartProps {
   result: ExploreResult;
   chart: ChartType;
+  /** The time zone to show times in. */
+  timeZone: string;
   /** Called with a time range (Unix ms) when the user brushes the chart. */
   onZoom: (from: number, to: number) => void;
 }
@@ -79,7 +115,7 @@ interface TrafficChartProps {
  * Traffic over time: a stacked area or line chart of the top groups and
  * Other. Dragging across the chart zooms the time range.
  */
-export function TrafficChart({ result, chart, onZoom }: TrafficChartProps) {
+export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartProps) {
   const el = useRef<HTMLDivElement>(null);
   const inst = useRef<echarts.ECharts | null>(null);
   const zoom = useRef(onZoom);
@@ -119,10 +155,19 @@ export function TrafficChart({ result, chart, onZoom }: TrafficChartProps) {
     const surface = dark ? "#191919" : "#ffffff";
     const series = chartSeries(result, dark);
     const metric = result.metric;
+    const from = Date.parse(result.from);
+    const to = Date.parse(result.to);
+    const withDate = to - from > 24 * 3_600_000;
     c.setOption(
       {
         animation: false,
-        grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+        grid: {
+          left: 8,
+          right: 16,
+          top: 16,
+          bottom: series.length > 1 ? 36 : 8,
+          containLabel: true,
+        },
         legend: {
           show: series.length > 1,
           bottom: 0,
@@ -133,14 +178,18 @@ export function TrafficChart({ result, chart, onZoom }: TrafficChartProps) {
         tooltip: {
           trigger: "axis",
           axisPointer: { type: "line" },
-          valueFormatter: (v: unknown) => formatMetric(metric, Number(v)),
+          formatter: (params: unknown) => tooltipHTML(params, metric, timeZone),
         },
         xAxis: {
           type: "time",
-          min: Date.parse(result.from),
-          max: Date.parse(result.to),
+          min: from,
+          max: to,
           axisLine: { lineStyle: { color: grid } },
-          axisLabel: { color: text, hideOverlap: true },
+          axisLabel: {
+            color: text,
+            hideOverlap: true,
+            formatter: (v: number) => formatTime(v, timeZone, withDate),
+          },
           splitLine: { show: false },
         },
         yAxis: {
@@ -175,14 +224,14 @@ export function TrafficChart({ result, chart, onZoom }: TrafficChartProps) {
       key: "brush",
       brushOption: { brushType: "lineX", brushMode: "single" },
     });
-  }, [result, chart]);
+  }, [result, chart, timeZone]);
 
   return (
     <div
       ref={el}
       className="h-80 w-full"
       role="img"
-      aria-label={`Traffic over time from ${formatTime(Date.parse(result.from))} to ${formatTime(Date.parse(result.to))}. Drag across the chart to zoom in.`}
+      aria-label={`Traffic over time from ${formatTime(Date.parse(result.from), timeZone)} to ${formatTime(Date.parse(result.to), timeZone)}. Drag across the chart to zoom in.`}
     />
   );
 }

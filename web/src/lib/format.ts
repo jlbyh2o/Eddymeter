@@ -68,16 +68,62 @@ export function formatPercent(p: number): string {
   return `${p.toFixed(1)}%`;
 }
 
-/** Formats a time in the browser's time zone, with seconds only if needed. */
-export function formatTime(ms: number, withDate = true): string {
-  const d = new Date(ms);
-  const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
-  if (d.getSeconds() !== 0) {
+/** Formats a time (Unix ms) in a time zone, with seconds only if needed. */
+export function formatTime(ms: number, timeZone?: string, withDate = true): string {
+  const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", timeZone };
+  if (new Date(ms).getUTCSeconds() !== 0) {
     opts.second = "2-digit";
   }
   if (withDate) {
     opts.month = "short";
     opts.day = "numeric";
   }
-  return d.toLocaleString(undefined, opts);
+  return new Intl.DateTimeFormat(undefined, opts).format(new Date(ms));
+}
+
+/** Returns the wall-clock fields of a time in a time zone, as if it were UTC. */
+function wallClockMs(ms: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(ms));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  return Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    get("hour"),
+    get("minute"),
+    get("second"),
+  );
+}
+
+/** Formats a time for a datetime-local input, as wall-clock time in timeZone. */
+export function toZonedInput(ms: number, timeZone: string): string {
+  return new Date(wallClockMs(ms, timeZone)).toISOString().slice(0, 16);
+}
+
+/**
+ * Reads a datetime-local input's value as wall-clock time in timeZone and
+ * returns the time it means (Unix ms), or NaN if it is invalid.
+ */
+export function fromZonedInput(value: string, timeZone: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+    return Number.NaN;
+  }
+  const guess = Date.parse(`${value}:00Z`);
+  if (Number.isNaN(guess)) {
+    return Number.NaN;
+  }
+  // The zone's offset at the guess, then again at the result, which
+  // differs only around a daylight saving change.
+  let ms = guess - (wallClockMs(guess, timeZone) - guess);
+  ms = guess - (wallClockMs(ms, timeZone) - ms);
+  return ms;
 }

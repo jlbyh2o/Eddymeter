@@ -17,39 +17,40 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { type ChartType, type ExploreView, type FieldCatalog, RANGE_PRESETS } from "@/lib/explore";
-import { METRICS, type Metric } from "@/lib/format";
+import { fromZonedInput, METRICS, type Metric, toZonedInput } from "@/lib/format";
 
 /** The most group-by dimensions a report takes (internal/explore). */
 const MAX_GROUP_BY = 4;
 
-/** Formats a Date for a datetime-local input, in the browser's time zone. */
-export function toLocalInput(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** The time range picker: presets, or a custom range in local time. */
+/**
+ * The time range picker: presets, or a custom range entered as wall-clock
+ * time in timeZone.
+ */
 export function TimeRangePicker({
   view,
+  timeZone,
   onChange,
 }: {
   view: ExploreView;
+  timeZone: string;
   onChange: (patch: Partial<ExploreView>) => void;
 }) {
   const fromId = useId();
   const toId = useId();
   const custom = Boolean(view.from && view.to);
   const [editing, setEditing] = useState(false);
-  const now = new Date();
+  const now = Date.now();
   const [from, setFrom] = useState(() =>
-    toLocalInput(view.from ? new Date(view.from) : new Date(now.getTime() - 3_600_000)),
+    toZonedInput(view.from ? Date.parse(view.from) : now - 3_600_000, timeZone),
   );
-  const [to, setTo] = useState(() => toLocalInput(view.to ? new Date(view.to) : now));
+  const [to, setTo] = useState(() => toZonedInput(view.to ? Date.parse(view.to) : now, timeZone));
+  const fromMs = fromZonedInput(from, timeZone);
+  const toMs = fromZonedInput(to, timeZone);
   const items = [
     ...RANGE_PRESETS.map((p) => ({ value: p.value, label: p.label })),
     { value: "custom", label: "Custom range…" },
   ];
-  const valid = from !== "" && to !== "" && new Date(from) < new Date(to);
+  const valid = fromMs < toMs;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -104,7 +105,10 @@ export function TimeRangePicker({
             disabled={!valid}
             onClick={() => {
               setEditing(false);
-              onChange({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
+              onChange({
+                from: new Date(fromMs).toISOString(),
+                to: new Date(toMs).toISOString(),
+              });
             }}
           >
             Apply

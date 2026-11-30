@@ -32,6 +32,7 @@ import {
   withDirections,
 } from "@/lib/explore";
 import { formatTime } from "@/lib/format";
+import { useTimeZone } from "@/lib/settings";
 
 export const Route = createFileRoute("/_app/explore")({
   validateSearch: validateExploreSearch,
@@ -60,6 +61,7 @@ function ExplorePage() {
     [navigate],
   );
 
+  const timeZone = useTimeZone();
   const catalog = useQuery(fieldsQueryOptions);
   const parsed = useQuery({
     ...parseFilterQueryOptions(view.filter),
@@ -113,12 +115,13 @@ function ExplorePage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Explore</h1>
           <p className="text-sm text-muted-foreground">
-            Who is using the network, and for what. Times are in your browser's time zone.
+            Who is using the network, and for what. Times are in {timeZone}.
           </p>
         </div>
         <TimeRangePicker
           key={`${view.from ?? ""}${view.to ?? ""}${view.range}`}
           view={view}
+          timeZone={timeZone}
           onChange={(p) => setView(p)}
         />
       </div>
@@ -210,7 +213,8 @@ function ExplorePage() {
               <CardTitle className="text-base">
                 Traffic over time
                 <span className="ml-2 text-sm font-normal text-muted-foreground">
-                  {formatTime(Date.parse(result.from))} – {formatTime(Date.parse(result.to))}
+                  {formatTime(Date.parse(result.from), timeZone)} –{" "}
+                  {formatTime(Date.parse(result.to), timeZone)}
                   {report.isFetching && " · updating…"}
                 </span>
               </CardTitle>
@@ -228,6 +232,7 @@ function ExplorePage() {
               <TrafficChart
                 result={result}
                 chart={view.chart}
+                timeZone={timeZone}
                 onZoom={(from, to) =>
                   setView({ from: new Date(from).toISOString(), to: new Date(to).toISOString() })
                 }

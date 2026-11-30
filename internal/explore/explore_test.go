@@ -3,6 +3,7 @@ package explore_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -219,6 +220,16 @@ func run(t *testing.T, svc *explore.Service, req explore.Request) *explore.Resul
 	res, err := svc.Run(context.Background(), req)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
+	}
+	// Lists are never null in JSON.
+	b, err := json.Marshal(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"times", "rows", "notices", "unknown_devices"} {
+		if strings.Contains(string(b), `"`+key+`":null`) {
+			t.Fatalf("%s is null: %s", key, b)
+		}
 	}
 	return res
 }

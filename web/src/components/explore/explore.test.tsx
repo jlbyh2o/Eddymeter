@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ExploreResult, ParsedFilter, ResultRow } from "@/lib/explore";
 import { FilterBar } from "./filter-bar";
 import { sortRows, TopTable } from "./top-table";
-import { chartSeries, MAX_SERIES } from "./traffic-chart";
+import { chartSeries, MAX_SERIES, tooltipHTML } from "./traffic-chart";
 
 function row(label: string, bytes: number, filter?: string): ResultRow {
   return {
@@ -50,6 +50,19 @@ describe("chartSeries", () => {
 
   it("has no Other when everything fits", () => {
     expect(chartSeries(result([row("a", 1)])).map((s) => s.name)).toEqual(["a"]);
+  });
+});
+
+describe("tooltipHTML", () => {
+  it("escapes names and formats values in the time zone", () => {
+    const html = tooltipHTML(
+      [{ marker: "*", seriesName: "AS1 <script>", value: [Date.UTC(2026, 6, 1, 18, 30), 1500] }],
+      "bytes",
+      "UTC",
+    );
+    expect(html).toContain("AS1 &lt;script&gt;");
+    expect(html).toContain("1.50 kB");
+    expect(html).toMatch(/18:30|6:30/);
   });
 });
 

@@ -260,7 +260,7 @@ func badRequest(format string, args ...any) error {
 }
 
 // dictionary-existence results are cached this long.
-const dictCacheTTL = 30 * time.Second
+const dictCacheTTL = 10 * time.Second
 
 // hasDict reports whether a dictionary exists in the connection's database.
 func (s *Service) hasDict(ctx context.Context, name string) (bool, error) {
@@ -314,7 +314,7 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 	res := &Result{
 		From: p.from, To: p.to, Step: int64(p.step / time.Second), Metric: p.metric,
 		GroupBy: make([]Dimension, len(p.dims)), Rows: []Row{}, UnknownDevices: []DeviceRef{},
-		IncludeIgnored: req.IncludeIgnored, Notices: p.notices,
+		IncludeIgnored: req.IncludeIgnored, Notices: append([]Notice{}, p.notices...), Times: []int64{},
 	}
 	for i, d := range p.dims {
 		res.GroupBy[i] = Dimension{Field: d.Name, Label: d.Label}
