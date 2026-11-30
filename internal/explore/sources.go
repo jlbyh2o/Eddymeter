@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jlbyh2o/Flowalyzer/internal/devices"
+	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
 	"github.com/jlbyh2o/Flowalyzer/internal/labels"
 	"github.com/jlbyh2o/Flowalyzer/internal/query"
 	"github.com/jlbyh2o/Flowalyzer/internal/refdata/iana"
@@ -22,10 +23,17 @@ type LabelLister interface {
 	List() []labels.Label
 }
 
+// RoleLister returns interface names and roles. *interfaces.Service
+// implements it.
+type RoleLister interface {
+	Roles() *interfaces.RoleSnapshot
+}
+
 // SourcesConfig holds what NewSources adapts. Any field may be nil.
 type SourcesConfig struct {
-	Devices DeviceLister
-	Labels  LabelLister
+	Devices    DeviceLister
+	Interfaces RoleLister
+	Labels     LabelLister
 	// ASNames is usually the *refdata.Manager.
 	ASNames query.ASNames
 	// IANA returns the current IANA registry, usually
@@ -34,14 +42,15 @@ type SourcesConfig struct {
 }
 
 // NewSources returns the filter engine's name sources: approved devices,
-// subnet labels, AS names, IANA services and protocols, and the built-in
-// country table.
-//
-// TODO(#23): add an Interfaces source once interfaces are stored.
+// named interfaces, subnet labels, AS names, IANA services and protocols,
+// and the built-in country table.
 func NewSources(cfg SourcesConfig) query.Sources {
 	var src query.Sources
 	if cfg.Devices != nil {
 		src.Devices = deviceSource{cfg.Devices}
+	}
+	if cfg.Interfaces != nil {
+		src.Interfaces = interfaceSource{cfg.Interfaces}
 	}
 	if cfg.Labels != nil {
 		src.Labels = labelSource{cfg.Labels}
@@ -71,6 +80,26 @@ func (s deviceSource) ListDevices(ctx context.Context) ([]query.Device, error) {
 			continue
 		}
 		out = append(out, query.Device{ID: v.ID, Name: v.Name, Addr: v.Addr})
+	}
+	return out, nil
+}
+
+// interfaceSource lists interfaces that have a name. Interfaces without one
+// can still be filtered by ifIndex.
+type interfaceSource struct{ l RoleLister }
+
+func (s interfaceSource) ListInterfaces(context.Context) ([]query.Interface, error) {
+	snap := s.l.Roles()
+	if snap == nil {
+		return nil, nil
+	}
+	entries := snap.Entries()
+	out := make([]query.Interface, 0, len(entries))
+	for _, e := range entries {
+		if e.Name == "" {
+			continue
+		}
+		out = append(out, query.Interface{Device: e.DeviceID, IfIndex: e.IfIndex, Name: e.Name, Description: e.Description})
 	}
 	return out, nil
 }

@@ -6,8 +6,11 @@ import (
 	"net/netip"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jlbyh2o/Flowalyzer/internal/devices"
+	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
+	"github.com/jlbyh2o/Flowalyzer/internal/interfaces/interfacestest"
 	"github.com/jlbyh2o/Flowalyzer/internal/labels"
 	"github.com/jlbyh2o/Flowalyzer/internal/query"
 	"github.com/jlbyh2o/Flowalyzer/internal/query/querytest"
@@ -188,5 +191,31 @@ func TestSources(t *testing.T) {
 	}
 	if _, err := query.NewEngine(NewSources(SourcesConfig{Devices: failingDevices{}})).Analyze(ctx, "device = x"); err == nil {
 		t.Error("no error from a failing source")
+	}
+}
+
+func TestInterfaceSource(t *testing.T) {
+	ctx := context.Background()
+	store := interfacestest.NewStore()
+	store.AddDevice(1)
+	now := time.Now()
+	err := store.RecordActivity(ctx, []interfaces.Activity{
+		{Key: interfaces.Key{DeviceID: 1, IfIndex: 1}, FirstSeen: now, LastSeen: now},
+		{Key: interfaces.Key{DeviceID: 1, IfIndex: 2}, FirstSeen: now, LastSeen: now},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetName(ctx, interfaces.Key{DeviceID: 1, IfIndex: 1}, "ether1", now); err != nil {
+		t.Fatal(err)
+	}
+	svc := interfaces.New(interfaces.Options{Store: store})
+	if err := svc.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	src := NewSources(SourcesConfig{Interfaces: svc})
+	got, err := src.Interfaces.ListInterfaces(ctx)
+	if err != nil || len(got) != 1 || got[0] != (query.Interface{Device: 1, IfIndex: 1, Name: "ether1"}) {
+		t.Fatalf("interfaces %+v %v", got, err)
 	}
 }

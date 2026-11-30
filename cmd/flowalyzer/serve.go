@@ -157,7 +157,8 @@ func serve() error {
 	// Reports: the filter engine resolves names through these sources, and
 	// the Explore service runs queries on its own ClickHouse connection.
 	sources := explore.NewSources(explore.SourcesConfig{
-		Devices: ingestPipeline.devices, Labels: subnetLabels, ASNames: refs, IANA: refs.IANA,
+		Devices: ingestPipeline.devices, Interfaces: ingestPipeline.interfaces, Labels: subnetLabels,
+		ASNames: refs, IANA: refs.IANA,
 	})
 	engine := query.NewEngine(sources)
 	reportConn, err := clickhouse.OpenConn(ctx, cfg.ClickHouseURL)

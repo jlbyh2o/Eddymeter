@@ -14,7 +14,7 @@ export interface NavItem {
  * under src/routes/_app/ and add an entry here.
  */
 export const navItems: NavItem[] = [
-  { to: "/", label: "Home" },
+  { to: "/explore", label: "Explore" },
   { to: "/devices", label: "Devices" },
   { to: "/subnet-labels", label: "Subnet labels" },
   { to: "/users", label: "Users", roles: ["admin"] },

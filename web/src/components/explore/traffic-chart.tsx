@@ -1,0 +1,188 @@
+import { LineChart } from "echarts/charts";
+import {
+  BrushComponent,
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+} from "echarts/components";
+import * as echarts from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
+import { useEffect, useRef } from "react";
+import type { ChartType, ExploreResult } from "@/lib/explore";
+import { formatMetric, formatTime } from "@/lib/format";
+
+echarts.use([
+  LineChart,
+  GridComponent,
+  TooltipComponent,
+  LegendComponent,
+  BrushComponent,
+  CanvasRenderer,
+]);
+
+/**
+ * Categorical colors in a fixed order, validated for color-vision
+ * deficiencies on light and dark surfaces. More series than colors fold
+ * into "Other", which is gray.
+ */
+const COLORS = {
+  light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
+  dark: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
+};
+const OTHER_COLOR = { light: "#a3a3a3", dark: "#6b6b6b" };
+export const MAX_SERIES = COLORS.light.length;
+
+export interface ChartSeries {
+  name: string;
+  color: string;
+  data: number[];
+}
+
+/**
+ * Builds the chart's series from a report: the top rows, each in its own
+ * color, then "Other" (the report's Other plus rows past the colors).
+ */
+export function chartSeries(res: ExploreResult, dark = false): ChartSeries[] {
+  const palette = dark ? COLORS.dark : COLORS.light;
+  const out: ChartSeries[] = [];
+  const shown = res.rows.slice(0, MAX_SERIES);
+  for (const [i, row] of shown.entries()) {
+    out.push({
+      name: row.values.length > 0 ? row.values.map((v) => v.label).join(" · ") : "Total",
+      color: palette[i] ?? palette[0] ?? "#257de0",
+      data: row.series,
+    });
+  }
+  const folded = res.rows.slice(MAX_SERIES);
+  if (res.other) {
+    folded.push(res.other);
+  }
+  if (folded.length > 0) {
+    const data = res.times.map((_, t) => folded.reduce((sum, r) => sum + (r.series[t] ?? 0), 0));
+    out.push({ name: "Other", color: dark ? OTHER_COLOR.dark : OTHER_COLOR.light, data });
+  }
+  return out;
+}
+
+function isDark(): boolean {
+  return document.documentElement.classList.contains("dark");
+}
+
+interface TrafficChartProps {
+  result: ExploreResult;
+  chart: ChartType;
+  /** Called with a time range (Unix ms) when the user brushes the chart. */
+  onZoom: (from: number, to: number) => void;
+}
+
+/**
+ * Traffic over time: a stacked area or line chart of the top groups and
+ * Other. Dragging across the chart zooms the time range.
+ */
+export function TrafficChart({ result, chart, onZoom }: TrafficChartProps) {
+  const el = useRef<HTMLDivElement>(null);
+  const inst = useRef<echarts.ECharts | null>(null);
+  const zoom = useRef(onZoom);
+  zoom.current = onZoom;
+
+  useEffect(() => {
+    if (!el.current) {
+      return;
+    }
+    const c = echarts.init(el.current, undefined, { renderer: "canvas" });
+    inst.current = c;
+    c.on("brushEnd", (params: unknown) => {
+      const areas = (params as { areas?: { coordRange?: [number, number] }[] }).areas;
+      const range = areas?.[0]?.coordRange;
+      c.dispatchAction({ type: "brush", areas: [] });
+      if (range && range[1] - range[0] >= 60_000) {
+        zoom.current(Math.round(range[0]), Math.round(range[1]));
+      }
+    });
+    const resize = new ResizeObserver(() => c.resize());
+    resize.observe(el.current);
+    return () => {
+      resize.disconnect();
+      c.dispose();
+      inst.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const c = inst.current;
+    if (!c) {
+      return;
+    }
+    const dark = isDark();
+    const text = dark ? "#9c9c9c" : "#666666";
+    const grid = dark ? "#2e2e2e" : "#ececec";
+    const surface = dark ? "#191919" : "#ffffff";
+    const series = chartSeries(result, dark);
+    const metric = result.metric;
+    c.setOption(
+      {
+        animation: false,
+        grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+        legend: {
+          show: series.length > 1,
+          bottom: 0,
+          type: "scroll",
+          textStyle: { color: text },
+          icon: "roundRect",
+        },
+        tooltip: {
+          trigger: "axis",
+          axisPointer: { type: "line" },
+          valueFormatter: (v: unknown) => formatMetric(metric, Number(v)),
+        },
+        xAxis: {
+          type: "time",
+          min: Date.parse(result.from),
+          max: Date.parse(result.to),
+          axisLine: { lineStyle: { color: grid } },
+          axisLabel: { color: text, hideOverlap: true },
+          splitLine: { show: false },
+        },
+        yAxis: {
+          type: "value",
+          axisLabel: { color: text, formatter: (v: number) => formatMetric(metric, v) },
+          splitLine: { lineStyle: { color: grid } },
+        },
+        brush: {
+          xAxisIndex: 0,
+          brushType: "lineX",
+          brushMode: "single",
+          brushStyle: { color: "rgba(37,125,224,0.12)", borderColor: "rgba(37,125,224,0.6)" },
+        },
+        toolbox: { show: false },
+        series: series.map((s) => ({
+          name: s.name,
+          type: "line",
+          stack: chart === "area" ? "total" : undefined,
+          showSymbol: false,
+          symbolSize: 8,
+          lineStyle: { width: 2, color: s.color },
+          itemStyle: { color: s.color, borderColor: surface },
+          areaStyle: chart === "area" ? { color: s.color, opacity: 0.85 } : undefined,
+          emphasis: { focus: "series" },
+          data: result.times.map((t, i) => [t, s.data[i] ?? 0]),
+        })),
+      },
+      { notMerge: true },
+    );
+    c.dispatchAction({
+      type: "takeGlobalCursor",
+      key: "brush",
+      brushOption: { brushType: "lineX", brushMode: "single" },
+    });
+  }, [result, chart]);
+
+  return (
+    <div
+      ref={el}
+      className="h-80 w-full"
+      role="img"
+      aria-label={`Traffic over time from ${formatTime(Date.parse(result.from))} to ${formatTime(Date.parse(result.to))}. Drag across the chart to zoom in.`}
+    />
+  );
+}
