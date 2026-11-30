@@ -168,3 +168,6 @@ was cut short is known only at the end, so it comes as HTTP trailers:
 stays valid CSV. A request that is invalid, or a query that fails before any
 data is sent, gets a JSON error as for reports; if the query fails partway,
 the connection is closed so the download fails instead of looking complete.
+A `HEAD` request checks an export request, and the session, without running
+it; the page does this before each download, so an error is shown on the
+page rather than saved as the file.

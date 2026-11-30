@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExploreResult } from "./explore";
 import {
+  exportErrorMessage,
   exportParams,
   flowsExportURL,
   formatRecords,
@@ -74,5 +75,13 @@ describe("formatRecords", () => {
   it("groups digits and pluralizes", () => {
     expect(formatRecords(1)).toBe("1 record");
     expect(formatRecords(1_000_000)).toBe("1,000,000 records");
+  });
+});
+
+describe("exportErrorMessage", () => {
+  it("explains common failures", () => {
+    expect(exportErrorMessage(401)).toContain("session has expired");
+    expect(exportErrorMessage(400)).toContain("Check the filter");
+    expect(exportErrorMessage(503)).toBe("The export couldn't start (HTTP 503).");
   });
 });

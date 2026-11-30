@@ -116,11 +116,15 @@ function ExplorePage() {
     result && current?.valid && !report.isPlaceholderData
       ? { result, filter: current.canonical, limit: view.limit }
       : undefined;
-  // The last raw export, shown while the view is the one exported.
-  const [rawExport, setRawExport] = useState<{ url: string; size: RawExportSize }>();
-  const rawExportShown =
-    rawExport && exportSource && flowsExportURL(exportSource) === rawExport.url
-      ? rawExport.size
+  // The last export's outcome, shown while the view is the one exported.
+  const [lastExport, setLastExport] = useState<{
+    url: string;
+    size?: RawExportSize;
+    error?: string;
+  }>();
+  const exportShown =
+    lastExport && exportSource && flowsExportURL(exportSource) === lastExport.url
+      ? lastExport
       : undefined;
 
   return (
@@ -187,15 +191,19 @@ function ExplorePage() {
         </label>
         <ExportMenu
           source={exportSource}
-          onRawExport={(size) =>
-            exportSource && setRawExport({ url: flowsExportURL(exportSource), size })
+          onExport={(size) =>
+            exportSource && setLastExport({ url: flowsExportURL(exportSource), size })
+          }
+          onError={(error) =>
+            exportSource && setLastExport({ url: flowsExportURL(exportSource), error })
           }
         />
       </div>
-      {rawExportShown && (
+      <FormError message={exportShown?.error} />
+      {exportShown?.size && (
         <Alert>
           <DownloadIcon />
-          <AlertDescription>{rawExportMessage(rawExportShown)}</AlertDescription>
+          <AlertDescription>{rawExportMessage(exportShown.size)}</AlertDescription>
         </Alert>
       )}
 

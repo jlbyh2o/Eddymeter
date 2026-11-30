@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -139,6 +140,13 @@ func handleExportSummary(logger *slog.Logger, opts ExportOptions) http.HandlerFu
 		if !ok {
 			return
 		}
+		if r.Method == http.MethodHead {
+			// A check that the request is valid, without running it.
+			w.Header().Set("Content-Type", export.ContentType)
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		res, err := opts.Reports.Run(r.Context(), req)
 		if err != nil {
 			writeExploreError(w, logger, err)
@@ -156,9 +164,7 @@ func handleExportSummary(logger *slog.Logger, opts ExportOptions) http.HandlerFu
 		h.Set("Cache-Control", "no-store")
 		h.Set("Content-Length", strconv.Itoa(buf.Len()))
 		w.WriteHeader(http.StatusOK)
-		if r.Method != http.MethodHead {
-			_, _ = w.Write(buf.Bytes())
-		}
+		_, _ = w.Write(buf.Bytes())
 	}
 }
 
@@ -186,7 +192,7 @@ func handleExportFlows(logger *slog.Logger, opts ExportOptions) http.HandlerFunc
 			From: req.From, To: req.To, Filter: req.Filter, IncludeIgnored: req.IncludeIgnored, Limit: limit,
 		})
 		if err != nil {
-			writeExploreError(w, logger, err)
+			writeExportError(w, logger, err)
 			return
 		}
 		from, to := stream.Range()
@@ -197,9 +203,13 @@ func handleExportFlows(logger *slog.Logger, opts ExportOptions) http.HandlerFunc
 		h.Set(headerRowCap, strconv.Itoa(limit))
 		h.Set("Trailer", trailerRows+", "+trailerCap)
 		if r.Method == http.MethodHead {
+			// A check that the request is valid, without running it.
 			w.WriteHeader(http.StatusOK)
 			return
 		}
+		// An export may take longer than the server's read timeout, which
+		// would otherwise still apply to the connection.
+		_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
 
 		var loc *time.Location
 		if opts.Location != nil {
@@ -215,22 +225,25 @@ func handleExportFlows(logger *slog.Logger, opts ExportOptions) http.HandlerFunc
 			err = cw.Flush()
 		}
 		if err != nil {
-			if r.Context().Err() != nil {
-				return // The client went away; the query was canceled.
-			}
+			canceled := r.Context().Err() != nil
 			if !out.sent {
+				if canceled {
+					return // The client went away; the query was canceled.
+				}
 				// Nothing was sent yet, so the error can still be a
 				// normal response.
 				h.Del("Content-Disposition")
 				h.Del("Trailer")
 				h.Del(headerRowCap)
-				writeExploreError(w, logger, err)
+				writeExportError(w, logger, err)
 				return
 			}
 			// The status is already sent. Breaking the connection makes
 			// the download fail instead of ending in a file that looks
-			// complete.
-			logger.Error("raw export failed", slog.Int("rows", n), slog.Any("error", err))
+			// complete, whatever stopped the export.
+			if !canceled {
+				logger.Error("raw export failed", slog.Int("rows", n), slog.Any("error", err))
+			}
 			panic(http.ErrAbortHandler)
 		}
 		h.Set(trailerRows, strconv.Itoa(n))
@@ -238,5 +251,18 @@ func handleExportFlows(logger *slog.Logger, opts ExportOptions) http.HandlerFunc
 		if capped {
 			logger.Info("raw export reached the row cap", slog.Int("rows", n))
 		}
+	}
+}
+
+// writeExportError writes an error of a raw export, in words that fit an
+// export, or as for a report.
+func writeExportError(w http.ResponseWriter, logger *slog.Logger, err error) {
+	switch {
+	case errors.Is(err, explore.ErrTimeout):
+		writeJSON(w, http.StatusUnprocessableEntity, errorResponse{Error: "the export took too long; narrow the time range or the filter"})
+	case errors.Is(err, explore.ErrTooMuchMemory):
+		writeJSON(w, http.StatusUnprocessableEntity, errorResponse{Error: "the export needs too much memory; narrow the time range or the filter, or lower the raw export row limit"})
+	default:
+		writeExploreError(w, logger, err)
 	}
 }

@@ -182,6 +182,15 @@ func TestExportSummary(t *testing.T) {
 		}
 	}
 
+	// HEAD checks the request without running the report.
+	rep.got = explore.Request{}
+	rec = viewer.do(http.MethodHead, "/api/export/summary?"+exportQuery(url.Values{"group_by": {"direction"}}), "")
+	expectStatus(t, rec, http.StatusOK)
+	if rep.got.GroupBy != nil || rec.Body.Len() != 0 {
+		t.Errorf("HEAD ran the report: %+v", rep.got)
+	}
+	expectStatus(t, viewer.do(http.MethodHead, "/api/export/summary?"+exportQuery(url.Values{"filter": {"src.port = 70000"}}), ""), http.StatusBadRequest)
+
 	// Repeated group_by parameters work too.
 	expectStatus(t, viewer.do(http.MethodGet, "/api/export/summary?"+exportQuery(url.Values{"group_by": {"remote.as", "direction"}}), ""), http.StatusOK)
 	if strings.Join(rep.got.GroupBy, ",") != "remote.as,direction" {
@@ -274,7 +283,7 @@ func TestExportFlows(t *testing.T) {
 	rec = viewer.do(http.MethodGet, "/api/export/flows?"+exportQuery(nil), "")
 	expectStatus(t, rec, http.StatusUnprocessableEntity)
 	if rec.Header().Get("Content-Disposition") != "" || rec.Header().Get("Trailer") != "" ||
-		!strings.Contains(rec.Body.String(), "took too long") {
+		!strings.Contains(rec.Body.String(), "the export took too long") {
 		t.Errorf("headers %v body %s", rec.Header(), rec.Body.String())
 	}
 }
