@@ -103,12 +103,25 @@ query time like everything else.
 
 ## Counting each conversation once
 
-A router that exports flows on several interfaces can report one conversation
-several times. A download, for example, is seen arriving on the WAN interface
-and leaving on a LAN interface. Summing those records double-counts traffic.
-With NAT, WAN-side records also hide which internal host was involved.
+Flow totals go wrong in a few common ways:
 
-Flowalyzer handles this with **interface roles**:
+- **Multiple exporters:** when several devices see the same traffic (for
+  example, a core switch exporting sFlow and an edge router exporting IPFIX),
+  adding their records together counts that traffic more than once.
+- **Per-interface exporters:** some exporters report a packet on each
+  interface it crosses, or on both ingress and egress.
+- **Mixing views:** totals that add internal traffic, traffic to the router
+  itself, and internet traffic together don't answer "how much internet are
+  we using?"
+- **NAT:** on the WAN side, the internal host is hidden behind the router's
+  public address unless the exporter reports post-NAT addresses.
+
+Not every exporter has every problem. MikroTik RouterOS v7, for example,
+reports each direction of a connection exactly once, with its input and
+output interfaces and post-NAT addresses (see
+[exporters/mikrotik-routeros.md](exporters/mikrotik-routeros.md)).
+
+Flowalyzer handles these with **interface roles**:
 
 1. **Assigning roles.** Each interface is marked `wan`, `lan`, or `ignore`.
    Flowalyzer suggests roles from interface names, and an admin confirms them.
@@ -116,9 +129,14 @@ Flowalyzer handles this with **interface roles**:
    roles, Flowalyzer derives a direction: **Outbound** (LAN → WAN),
    **Inbound** (WAN → LAN), **Internal** (LAN → LAN), or **Router** (traffic
    to or from the device itself).
-3. **Counting once.** By default, reports count each conversation once, using
-   the records that carry internal addresses. An "all records" mode shows
-   everything, for troubleshooting.
+3. **Identifying the internal host.** For traffic crossing the WAN, the
+   internal host is the source of outbound records and the post-NAT
+   destination of inbound records, so reports show real devices rather than
+   the router's public address.
+4. **Counting once.** By default, reports count each conversation once and
+   label its direction, so internet, internal, and router traffic can be
+   viewed separately or together. An "all records" mode shows every record
+   as exported, for troubleshooting.
 
 Roles are applied at query time, so correcting a role corrects historical
 reports.
