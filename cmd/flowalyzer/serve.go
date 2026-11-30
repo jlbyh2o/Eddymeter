@@ -154,6 +154,7 @@ func serve() error {
 		stop()
 		<-nameSyncDone
 	}()
+
 	// Reports: the filter engine resolves names through these sources, and
 	// the Explore service runs queries on its own ClickHouse connection.
 	sources := explore.NewSources(explore.SourcesConfig{
