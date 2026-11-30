@@ -21,6 +21,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
 	"github.com/jlbyh2o/Flowalyzer/internal/labels"
+	"github.com/jlbyh2o/Flowalyzer/internal/namesync"
 	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
@@ -118,6 +119,30 @@ func serve() error {
 	}
 	defer ingestPipeline.stop()
 	appSettings.AddApplier(ingestPipeline.applySettings)
+
+	// Copy friendly names into ClickHouse dictionaries for queries, now that
+	// every source is loaded. It stops before the pipeline, whose ClickHouse
+	// connection it uses.
+	chUser, chPassword, err := clickhouse.Credentials(cfg.ClickHouseURL)
+	if err != nil {
+		return err
+	}
+	nameSync := namesync.New(namesync.Options{
+		Conn:     ingestPipeline.conn,
+		Username: chUser,
+		Password: chPassword,
+		Sources:  namesync.ServiceSources(ingestPipeline.devices, ingestPipeline.interfaces, subnetLabels, refs),
+		Logger:   logger,
+	})
+	nameSyncDone := make(chan struct{})
+	go func() {
+		defer close(nameSyncDone)
+		nameSync.Run(ctx)
+	}()
+	defer func() {
+		stop()
+		<-nameSyncDone
+	}()
 
 	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg), logger)
 	if err := certs.Init(ctx); err != nil {

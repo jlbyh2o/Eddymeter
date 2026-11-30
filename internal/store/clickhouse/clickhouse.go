@@ -50,3 +50,12 @@ func Migrate(ctx context.Context, db *sql.DB) ([]int64, error) {
 	}
 	return applied, nil
 }
+
+// Credentials returns the user name and password in a ClickHouse URL.
+func Credentials(url string) (username, password string, err error) {
+	opts, err := clickhouse.ParseDSN(url)
+	if err != nil {
+		return "", "", fmt.Errorf("parse ClickHouse URL: %w", err)
+	}
+	return opts.Auth.Username, opts.Auth.Password, nil
+}

@@ -109,6 +109,9 @@ components:
 - **Reference data updater:** downloads AS and country databases and the IANA
   service-name and protocol registries when internet access is available
   (see [Reference data](#reference-data)).
+- **Name sync:** copies device, interface, subnet label, and AS names into
+  ClickHouse dictionaries that queries read (see
+  [Names are resolved at query time](#names-are-resolved-at-query-time)).
 - **Query engine:** turns filters into parameterized ClickHouse SQL and picks
   raw or rolled-up data depending on the time range.
 - **API and UI:** a JSON API with session authentication, and a React
@@ -170,13 +173,35 @@ filter is shown but not what it matches.
 IPv4 or IPv6 networks, and an address gets the label of the most specific
 network that contains it. The service keeps every label in memory, with a
 longest-prefix-match index for lookups, and replaces that copy after each
-change. A copy in ClickHouse, as an `IP_TRIE` dictionary, is planned so that
-reports can label addresses inside a query.
+change. A copy in ClickHouse, as an `IP_TRIE` dictionary, lets reports label
+addresses inside a query.
 
-Queries read these names from ClickHouse dictionaries kept in sync with
-PostgreSQL (device names, interface names and roles, subnet labels as an
-`IP_TRIE` longest-prefix-match table, and AS names), so directions, internal
-hosts, and subnet labels are computed per query rather than stored.
+Queries read these names from five ClickHouse dictionaries, so directions,
+internal hosts, and subnet labels are computed per query rather than stored:
+
+| Dictionary | Holds |
+|---|---|
+| `dict_devices` | Names of approved devices |
+| `dict_interfaces` | Interface names, descriptions, and roles (including suggested roles) |
+| `dict_subnets` | Subnet label networks, IPv4 and IPv6, for longest-prefix match |
+| `dict_labels` | Subnet label names |
+| `dict_as_names` | AS organization names from the reference data |
+
+The name sync keeps them current. ClickHouse never connects to PostgreSQL,
+which stays private, with its credentials in one place: Flowalyzer copies
+each set of names from its in-memory copy into a ClickHouse table
+(`names_devices`, `names_interfaces`, and so on) and reloads the dictionary
+that reads it. It copies everything at startup and again within about a
+second of a change, such as a rename, a new label, or the monthly AS
+database. Each copy fills a staging table and swaps it in with `EXCHANGE
+TABLES`, so a dictionary never reads a half-written table. If ClickHouse is
+unavailable, the sync retries with backoff, and queries keep the names of
+the last successful copy.
+
+Flowalyzer creates the dictionaries itself at startup rather than in a
+migration, because a dictionary that reads a ClickHouse table must name the
+user and password it connects with; ClickHouse hides the password from
+`SHOW CREATE`.
 
 ## Reference data
 

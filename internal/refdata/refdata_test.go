@@ -265,7 +265,16 @@ func TestNameLookups(t *testing.T) {
 		t.Error("LookupCountryName succeeded before any download")
 	}
 
+	changed := m.ASNamesChanged()
 	m.CheckNow(context.Background())
+	select {
+	case <-changed:
+	default:
+		t.Error("installing the AS database did not close ASNamesChanged")
+	}
+	if next := m.ASNamesChanged(); next == changed {
+		t.Error("ASNamesChanged returned the closed channel again")
+	}
 
 	if got := m.ASName(13335); got != "Cloudflare, Inc." {
 		t.Errorf("ASName = %q", got)
