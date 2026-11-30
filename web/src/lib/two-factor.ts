@@ -28,13 +28,13 @@ export function beginEnrollment(): Promise<Enrollment> {
 }
 
 /**
- * Turns two-factor on after checking a code from the app, and returns the
- * recovery codes. Other sessions of the user end.
+ * Turns two-factor on after checking the user's password and a code from the
+ * app, and returns the recovery codes. Other sessions of the user end.
  */
-export async function confirmEnrollment(code: string): Promise<string[]> {
+export async function confirmEnrollment(password: string, code: string): Promise<string[]> {
   const body = await apiFetch<{ recovery_codes: string[] }>("/api/auth/two-factor/enable", {
     method: "POST",
-    body: { code },
+    body: { password, code },
   });
   return body.recovery_codes;
 }
@@ -60,7 +60,7 @@ export function setTwoFactorRequired(required: boolean): Promise<{ required: boo
   });
 }
 
-/** Turns off two-factor for another user (admins only). */
+/** Turns off two-factor for another user and signs them out (admins only). */
 export function resetTwoFactor(userId: number): Promise<void> {
   return apiFetch<void>(`/api/users/${userId}/two-factor`, { method: "DELETE" });
 }

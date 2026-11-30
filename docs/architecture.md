@@ -415,9 +415,11 @@ own):
   code turns into a session. Each code is accepted once: the last used time
   step is stored, and older or equal steps are rejected. Code attempts are
   throttled per user, separately from passwords, so knowing the password
-  does not allow unlimited guesses. An admin can reset another user's
-  two-factor and can require it for everyone; users without it are then
-  limited to the two-factor setup endpoints until they enroll. See
+  does not allow unlimited guesses. Turning two-factor on, turning it off, and
+  replacing recovery codes all ask for the password again. An admin can reset
+  another user's two-factor, which signs that user out, and can require it
+  for everyone; users without it are then limited to the two-factor setup
+  endpoints until they enroll. See
   [Two-factor authentication](two-factor.md).
 - **Secrets at rest:** TOTP keys are encrypted with AES-256-GCM before they
   are stored in PostgreSQL, bound to their user, with a key that Flowalyzer

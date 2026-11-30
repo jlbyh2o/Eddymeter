@@ -163,6 +163,7 @@ describe("TwoFactorEnrollment", () => {
     expect(screen.getByText("JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP")).toBeInTheDocument();
 
     // An incomplete code is caught before calling the server.
+    type("Your password", "correct horse battery");
     type("Code from the app", "12345");
     fireEvent.click(screen.getByRole("button", { name: "Turn on two-factor" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter the 6-digit code");
@@ -174,7 +175,7 @@ describe("TwoFactorEnrollment", () => {
     expect(calls.filter((c) => c.route === "POST /api/auth/two-factor/setup")).toHaveLength(1);
     expect(calls.at(-1)).toEqual({
       route: "POST /api/auth/two-factor/enable",
-      body: { code: "123456" },
+      body: { password: "correct horse battery", code: "123456" },
     });
   });
 });
@@ -200,6 +201,7 @@ describe("TwoFactorCard", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Turn on two-factor" }));
     await screen.findByLabelText("Code from the app");
     type("Code from the app", "123456");
+    type("Your password", "correct horse battery");
     fireEvent.click(screen.getByRole("button", { name: "Turn on two-factor" }));
 
     expect(await screen.findByText(/won't be shown again/)).toBeInTheDocument();

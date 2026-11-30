@@ -27,7 +27,8 @@ func (f *fixture) enroll(t *testing.T, username string) (string, []string) {
 	if err != nil {
 		t.Fatalf("BeginEnrollment: %v", err)
 	}
-	codes, err := f.svc.ConfirmEnrollment(ctx, user.ID, auth.TOTPCodeAt(enrollment.Secret, f.clock.Now()), nil)
+	password := map[string]string{"admin": adminPassword, "viewer": viewerPassword}[username]
+	codes, err := f.svc.ConfirmEnrollment(ctx, user.ID, password, auth.TOTPCodeAt(enrollment.Secret, f.clock.Now()), nil)
 	if err != nil {
 		t.Fatalf("ConfirmEnrollment: %v", err)
 	}
@@ -63,7 +64,7 @@ func TestEnrollment(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := f.svc.ConfirmEnrollment(ctx, f.admin.ID, "123456", keep.TokenHash); !errors.Is(err, auth.ErrNoEnrollment) {
+	if _, err := f.svc.ConfirmEnrollment(ctx, f.admin.ID, adminPassword, "123456", keep.TokenHash); !errors.Is(err, auth.ErrNoEnrollment) {
 		t.Errorf("ConfirmEnrollment before BeginEnrollment: %v, want ErrNoEnrollment", err)
 	}
 
@@ -86,11 +87,16 @@ func TestEnrollment(t *testing.T) {
 		t.Errorf("pending key stored as %q", tf.PendingSecret)
 	}
 
-	if _, err := f.svc.ConfirmEnrollment(ctx, f.admin.ID, "000000", keep.TokenHash); !errors.Is(err, auth.ErrInvalidCode) {
+	code := auth.TOTPCodeAt(enrollment.Secret, f.clock.Now())
+	// The password is required, so a stolen session cannot add its own
+	// authenticator.
+	if _, err := f.svc.ConfirmEnrollment(ctx, f.admin.ID, "wrong password 1", code, keep.TokenHash); !errors.Is(err, auth.ErrWrongPassword) {
+		t.Errorf("ConfirmEnrollment(wrong password): %v, want ErrWrongPassword", err)
+	}
+	if _, err := f.svc.ConfirmEnrollment(ctx, f.admin.ID, adminPassword, "000000", keep.TokenHash); !errors.Is(err, auth.ErrInvalidCode) {
 		t.Errorf("ConfirmEnrollment(wrong code): %v, want ErrInvalidCode", err)
 	}
-	code := auth.TOTPCodeAt(enrollment.Secret, f.clock.Now())
-	codes, err := f.svc.ConfirmEnrollment(ctx, f.admin.ID, code, keep.TokenHash)
+	codes, err := f.svc.ConfirmEnrollment(ctx, f.admin.ID, adminPassword, code, keep.TokenHash)
 	if err != nil {
 		t.Fatalf("ConfirmEnrollment: %v", err)
 	}
@@ -124,7 +130,7 @@ func TestEnrollment(t *testing.T) {
 	if _, err := f.svc.BeginEnrollment(ctx, f.admin.ID); !errors.Is(err, auth.ErrTwoFactorEnabled) {
 		t.Errorf("BeginEnrollment when enabled: %v, want ErrTwoFactorEnabled", err)
 	}
-	if _, err := f.svc.ConfirmEnrollment(ctx, f.admin.ID, code, nil); !errors.Is(err, auth.ErrTwoFactorEnabled) {
+	if _, err := f.svc.ConfirmEnrollment(ctx, f.admin.ID, adminPassword, code, nil); !errors.Is(err, auth.ErrTwoFactorEnabled) {
 		t.Errorf("ConfirmEnrollment when enabled: %v, want ErrTwoFactorEnabled", err)
 	}
 }
@@ -308,11 +314,20 @@ func TestDisableAndReset(t *testing.T) {
 	}
 
 	// An admin resets two-factor for a user who lost their phone, even
-	// in the middle of their sign-in.
-	f.enroll(t, "viewer")
+	// in the middle of their sign-in. The user's sessions end.
+	secret, _ := f.enroll(t, "viewer")
 	challenge := f.passwordStep(t, "viewer", viewerPassword)
+	_, viewerToken, err := f.svc.LoginTwoFactor(ctx, challenge,
+		auth.SecondFactor{Code: auth.TOTPCodeAt(secret, f.clock.Now())}, clientAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	challenge = f.passwordStep(t, "viewer", viewerPassword)
 	if err := f.svc.ResetTwoFactor(ctx, f.admin, viewer.ID); err != nil {
 		t.Fatalf("ResetTwoFactor: %v", err)
+	}
+	if _, _, err := f.svc.Authenticate(ctx, viewerToken); !errors.Is(err, auth.ErrNoSession) {
+		t.Errorf("session after reset: %v, want ErrNoSession", err)
 	}
 	if _, _, err := f.svc.LoginTwoFactor(ctx, challenge, auth.SecondFactor{Code: "000000"}, clientAddr); !errors.Is(err, auth.ErrChallengeExpired) {
 		t.Errorf("challenge after reset: %v, want ErrChallengeExpired", err)
@@ -322,6 +337,13 @@ func TestDisableAndReset(t *testing.T) {
 	}
 	if err := f.svc.ResetTwoFactor(ctx, f.admin, 99999); !errors.Is(err, auth.ErrNotFound) {
 		t.Errorf("ResetTwoFactor(unknown): %v, want ErrNotFound", err)
+	}
+
+	// Admins can't skip the password and the policy by resetting their own
+	// two-factor.
+	f.enroll(t, "admin")
+	if err := f.svc.ResetTwoFactor(ctx, f.admin, f.admin.ID); !errors.Is(err, auth.ErrResetSelf) {
+		t.Errorf("ResetTwoFactor(self): %v, want ErrResetSelf", err)
 	}
 }
 

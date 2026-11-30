@@ -86,36 +86,40 @@ func readKey(path string) ([]byte, error) {
 	return key, nil
 }
 
-// createKey writes a new key to path. If another process created the file
-// first, its key is used instead.
+// createKey writes a new key to path. The key is written to a temporary
+// file first and then linked into place, so another process never sees a
+// partly written key. If another process created the file first, its key is
+// used instead.
 func createKey(path string) ([]byte, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("create directory for the encryption key: %w", err)
 	}
 	key := make([]byte, keyBytes)
 	if _, err := rand.Read(key); err != nil {
 		return nil, fmt.Errorf("generate encryption key: %w", err)
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // See readKey.
-	if errors.Is(err, fs.ErrExist) {
-		return readKey(path)
-	}
+	tmp, err := os.CreateTemp(dir, ".secret-key-*") // Mode 0600.
 	if err != nil {
 		return nil, fmt.Errorf("create encryption key: %w", err)
 	}
-	if _, err := f.WriteString(hex.EncodeToString(key) + "\n"); err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	_, err = tmp.WriteString(hex.EncodeToString(key) + "\n")
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
 		return nil, fmt.Errorf("write encryption key: %w", err)
 	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
-		return nil, fmt.Errorf("write encryption key: %w", err)
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
-		return nil, fmt.Errorf("write encryption key: %w", err)
+	// Link fails if path exists, unlike Rename, which would replace a key
+	// another process just created.
+	if err := os.Link(tmp.Name(), path); errors.Is(err, fs.ErrExist) {
+		return readKey(path)
+	} else if err != nil {
+		return nil, fmt.Errorf("create encryption key: %w", err)
 	}
 	return key, nil
 }

@@ -35,26 +35,27 @@ func handleBeginEnrollment(logger *slog.Logger, authn *auth.Service) http.Handle
 	}
 }
 
-type codeRequest struct {
-	Code string `json:"code"`
+type enableRequest struct {
+	Password string `json:"password"`
+	Code     string `json:"code"`
 }
 
 type recoveryCodesResponse struct {
 	RecoveryCodes []string `json:"recovery_codes"`
 }
 
-// handleConfirmEnrollment turns on two-factor once the user enters a code
-// from their app, and returns the recovery codes. The user's other sessions
-// end.
+// handleConfirmEnrollment turns on two-factor once the user enters their
+// password and a code from their app, and returns the recovery codes. The
+// user's other sessions end.
 func handleConfirmEnrollment(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req codeRequest
+		var req enableRequest
 		if !decodeJSON(w, r, &req) {
 			return
 		}
 		user, _ := auth.UserFromContext(r.Context())
 		sess, _ := auth.SessionFromContext(r.Context())
-		codes, err := authn.ConfirmEnrollment(r.Context(), user.ID, req.Code, sess.TokenHash)
+		codes, err := authn.ConfirmEnrollment(r.Context(), user.ID, req.Password, req.Code, sess.TokenHash)
 		if err != nil {
 			writeError(w, logger, err)
 			return
@@ -127,7 +128,8 @@ func handleSetTwoFactorPolicy(logger *slog.Logger, authn *auth.Service) http.Han
 	}
 }
 
-// handleResetTwoFactor turns off two-factor for another user, as an admin.
+// handleResetTwoFactor turns off two-factor for another user, as an admin,
+// and signs them out.
 func handleResetTwoFactor(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, err := pathID(r, "id")

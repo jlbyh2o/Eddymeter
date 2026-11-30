@@ -70,7 +70,7 @@ func newTwoFactorFixture(t *testing.T) *twoFactorFixture {
 
 // enroll turns on two-factor for c's user and returns the key and the
 // recovery codes.
-func (f *twoFactorFixture) enroll(t *testing.T, c *client) (string, []string) {
+func (f *twoFactorFixture) enroll(t *testing.T, c *client, password string) (string, []string) {
 	t.Helper()
 	rec := c.do(http.MethodPost, "/api/auth/two-factor/setup", "")
 	expectStatus(t, rec, http.StatusOK)
@@ -78,8 +78,12 @@ func (f *twoFactorFixture) enroll(t *testing.T, c *client) (string, []string) {
 	if enrollment.Secret == "" || !strings.HasPrefix(enrollment.URI, "otpauth://totp/") {
 		t.Fatalf("enrollment = %+v", enrollment)
 	}
-	expectStatus(t, c.do(http.MethodPost, "/api/auth/two-factor/enable", `{"code":"000000"}`), http.StatusBadRequest)
-	rec = c.do(http.MethodPost, "/api/auth/two-factor/enable", `{"code":"`+totp(t, enrollment.Secret, f.clock.now())+`"}`)
+	code := totp(t, enrollment.Secret, f.clock.now())
+	expectStatus(t, c.do(http.MethodPost, "/api/auth/two-factor/enable",
+		`{"password":"`+password+`","code":"000000"}`), http.StatusBadRequest)
+	expectStatus(t, c.do(http.MethodPost, "/api/auth/two-factor/enable",
+		`{"password":"wrong password 1","code":"`+code+`"}`), http.StatusBadRequest)
+	rec = c.do(http.MethodPost, "/api/auth/two-factor/enable", `{"password":"`+password+`","code":"`+code+`"}`)
 	expectStatus(t, rec, http.StatusOK)
 	codes := decode[recoveryCodesResponse](t, rec).RecoveryCodes
 	if len(codes) != auth.RecoveryCodeCount {
@@ -96,7 +100,7 @@ func TestTwoFactorEnrollAndLogin(t *testing.T) {
 	if status := decode[auth.TwoFactorStatus](t, rec); status.Enabled || status.Required {
 		t.Fatalf("initial status = %+v", status)
 	}
-	secret, codes := f.enroll(t, f.admin)
+	secret, codes := f.enroll(t, f.admin, adminPassword)
 
 	rec = f.admin.do(http.MethodGet, "/api/auth/me", "")
 	expectStatus(t, rec, http.StatusOK)
@@ -167,7 +171,7 @@ func TestTwoFactorEnrollAndLogin(t *testing.T) {
 
 func TestTwoFactorCodeLockout(t *testing.T) {
 	f := newTwoFactorFixture(t)
-	secret, _ := f.enroll(t, f.viewer)
+	secret, _ := f.enroll(t, f.viewer, viewerPassword)
 	f.clock.advance(30 * time.Second)
 
 	c := &client{t: t, h: f.viewer.h}
@@ -189,7 +193,7 @@ func TestRequireTwoFactorForEveryone(t *testing.T) {
 	expectStatus(t, f.viewer.do(http.MethodPut, "/api/auth/two-factor/policy", `{"required":true}`), http.StatusForbidden)
 	expectStatus(t, f.admin.do(http.MethodPut, "/api/auth/two-factor/policy", `{"required":true}`), http.StatusConflict)
 	expectStatus(t, f.admin.do(http.MethodPut, "/api/auth/two-factor/policy", `{}`), http.StatusBadRequest)
-	f.enroll(t, f.admin)
+	f.enroll(t, f.admin, adminPassword)
 	expectStatus(t, f.admin.do(http.MethodPut, "/api/auth/two-factor/policy", `{"required":true}`), http.StatusOK)
 
 	// The viewer, signed in without two-factor, can reach only enrollment.
@@ -210,7 +214,7 @@ func TestRequireTwoFactorForEveryone(t *testing.T) {
 		t.Errorf("status = %+v", status)
 	}
 
-	f.enroll(t, f.viewer)
+	f.enroll(t, f.viewer, viewerPassword)
 	rec = f.viewer.do(http.MethodGet, "/api/auth/me", "")
 	if me := decode[meResponse](t, rec); me.TwoFactorEnrollmentRequired {
 		t.Error("enrollment still required after enrolling")
@@ -231,9 +235,16 @@ func TestRequireTwoFactorForEveryone(t *testing.T) {
 	expectStatus(t, f.viewer.do(http.MethodDelete, "/api/users/"+strconv.FormatInt(viewerID, 10)+"/two-factor", ""), http.StatusForbidden)
 	expectStatus(t, f.admin.do(http.MethodDelete, "/api/users/"+strconv.FormatInt(viewerID, 10)+"/two-factor", ""), http.StatusNoContent)
 	expectStatus(t, f.admin.do(http.MethodDelete, "/api/users/99999/two-factor", ""), http.StatusNotFound)
-	rec = f.viewer.do(http.MethodGet, "/api/auth/me", "")
+	adminID := decode[usersResponse](t, f.admin.do(http.MethodGet, "/api/users", "")).Users[0].ID
+	expectStatus(t, f.admin.do(http.MethodDelete, "/api/users/"+strconv.FormatInt(adminID, 10)+"/two-factor", ""), http.StatusConflict)
+
+	// The reset signs the viewer out; at the next sign-in, the response
+	// says they must enroll.
+	expectStatus(t, f.viewer.do(http.MethodGet, "/api/auth/me", ""), http.StatusUnauthorized)
+	rec = f.viewer.do(http.MethodPost, "/api/auth/login", `{"username":"viewer","password":"`+viewerPassword+`"}`)
+	expectStatus(t, rec, http.StatusOK)
 	if me := decode[meResponse](t, rec); !me.TwoFactorEnrollmentRequired || me.TwoFactorEnabled {
-		t.Errorf("me after reset = %+v", me)
+		t.Errorf("login after reset = %+v", me)
 	}
 
 	expectStatus(t, f.admin.do(http.MethodPut, "/api/auth/two-factor/policy", `{"required":false}`), http.StatusOK)

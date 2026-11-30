@@ -22,8 +22,10 @@ export function TwoFactorEnrollment({
   // Starting setup creates a new key on the server. A query, rather than a
   // mutation, makes sure a remount (such as React's development double
   // render) does not create a second key that the QR code would not show.
+  // Its key is outside ["auth", ...], so refreshing the two-factor status
+  // never starts setup again.
   const enrollment = useQuery({
-    queryKey: ["auth", "two-factor", "enrollment"],
+    queryKey: ["two-factor-enrollment"],
     queryFn: beginEnrollment,
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
@@ -32,9 +34,10 @@ export function TwoFactorEnrollment({
     refetchOnReconnect: false,
   });
   const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const confirm = useMutation({
-    mutationFn: () => confirmEnrollment(code.replace(/[\s-]/g, "")),
+    mutationFn: () => confirmEnrollment(password, code.replace(/[\s-]/g, "")),
     onSuccess: onEnabled,
   });
   const qr = useMemo(
@@ -70,7 +73,7 @@ export function TwoFactorEnrollment({
           Authenticator, 1Password, or Bitwarden.
         </li>
         <li>Scan this QR code, or enter the key by hand.</li>
-        <li>Enter the 6-digit code the app shows.</li>
+        <li>Enter the 6-digit code the app shows, and your password.</li>
       </ol>
       {qr && (
         <img
@@ -95,6 +98,15 @@ export function TwoFactorEnrollment({
         required
         value={code}
         onChange={(event) => setCode(event.target.value)}
+      />
+      <Field
+        id="enroll-password"
+        label="Your password"
+        type="password"
+        autoComplete="current-password"
+        required
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
       />
       <div className="flex gap-2">
         <Button type="submit" disabled={confirm.isPending}>

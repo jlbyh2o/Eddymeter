@@ -166,6 +166,7 @@ var (
 	ErrTwoFactorRequired    = errors.New("two-factor authentication is required for all users")
 	ErrEnrollFirst          = errors.New("turn on two-factor authentication for your own account before requiring it")
 	ErrTwoFactorUnavailable = errors.New("two-factor authentication is not available: no encryption key is configured")
+	ErrResetSelf            = errors.New("turn off your own two-factor authentication on your account page")
 )
 
 // TwoFactorRequiredError is returned by Login when the password is correct

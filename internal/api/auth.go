@@ -75,7 +75,7 @@ func handleSetupAdmin(logger *slog.Logger, authn *auth.Service) http.HandlerFunc
 			return
 		}
 		auth.SetSessionCookie(w, token, authn.SessionExpiry())
-		writeJSON(w, http.StatusCreated, user)
+		writeMe(w, r, logger, authn, http.StatusCreated, user)
 	}
 }
 
@@ -101,7 +101,7 @@ func handleLogin(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
 			return
 		}
 		startSession(w, r, logger, authn, token)
-		writeJSON(w, http.StatusOK, user)
+		writeMe(w, r, logger, authn, http.StatusOK, user)
 	}
 }
 
@@ -146,7 +146,7 @@ func handleLoginTwoFactor(logger *slog.Logger, authn *auth.Service) http.Handler
 		}
 		auth.ClearChallengeCookie(w)
 		startSession(w, r, logger, authn, token)
-		writeJSON(w, http.StatusOK, user)
+		writeMe(w, r, logger, authn, http.StatusOK, user)
 	}
 }
 
@@ -173,13 +173,20 @@ type meResponse struct {
 func handleMe(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, _ := auth.UserFromContext(r.Context())
-		mustEnroll, err := authn.EnrollmentRequired(r.Context(), user)
-		if err != nil {
-			writeError(w, logger, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, meResponse{User: user, TwoFactorEnrollmentRequired: mustEnroll})
+		writeMe(w, r, logger, authn, http.StatusOK, user)
 	}
+}
+
+// writeMe answers with the signed-in user, as /api/auth/me does. Sign-in
+// endpoints use it too, so the UI learns at once whether the user must set
+// up two-factor.
+func writeMe(w http.ResponseWriter, r *http.Request, logger *slog.Logger, authn *auth.Service, status int, user auth.User) {
+	mustEnroll, err := authn.EnrollmentRequired(r.Context(), user)
+	if err != nil {
+		writeError(w, logger, err)
+		return
+	}
+	writeJSON(w, status, meResponse{User: user, TwoFactorEnrollmentRequired: mustEnroll})
 }
 
 type changePasswordRequest struct {
@@ -241,7 +248,7 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, err error) {
 		status = http.StatusUnauthorized
 	case errors.Is(err, auth.ErrTwoFactorEnabled), errors.Is(err, auth.ErrTwoFactorNotEnabled),
 		errors.Is(err, auth.ErrNoEnrollment), errors.Is(err, auth.ErrTwoFactorRequired),
-		errors.Is(err, auth.ErrEnrollFirst):
+		errors.Is(err, auth.ErrEnrollFirst), errors.Is(err, auth.ErrResetSelf):
 		status = http.StatusConflict
 	case errors.Is(err, auth.ErrTwoFactorUnavailable):
 		status = http.StatusServiceUnavailable

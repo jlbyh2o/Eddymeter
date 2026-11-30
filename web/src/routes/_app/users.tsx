@@ -145,7 +145,7 @@ function UsersPage() {
                     <DropdownMenuItem onClick={() => setPending({ kind: "reset", user })}>
                       Reset password…
                     </DropdownMenuItem>
-                    {user.two_factor_enabled && (
+                    {user.two_factor_enabled && user.id !== me.id && (
                       <DropdownMenuItem
                         onClick={() => setPending({ kind: "reset-two-factor", user })}
                       >

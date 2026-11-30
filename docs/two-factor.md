@@ -14,7 +14,8 @@ Authenticator, 1Password, Bitwarden, or Aegis.
 2. Under **Two-factor authentication**, choose **Turn on two-factor**.
 3. Scan the QR code with your authenticator app, or type the key into the
    app by hand.
-4. Enter the 6-digit code the app shows and choose **Turn on two-factor**.
+4. Enter the 6-digit code the app shows and your password, and choose
+   **Turn on two-factor**.
 5. Save the 10 **recovery codes** somewhere safe, such as a password
    manager. They are shown only once.
 
@@ -44,10 +45,14 @@ turn it off while an admin requires two-factor for everyone.
 ### Reset a user's two-factor
 
 If a user loses their phone and their recovery codes, open **Users**, open
-the user's actions menu, and choose **Reset two-factor…**. The user then
-signs in with their password only, and can set up two-factor again. If
-two-factor is required for everyone, they must set it up at their next
-sign-in. The **Two-factor** column on the Users page shows who has it on.
+the user's actions menu, and choose **Reset two-factor…**. The user is signed
+out everywhere, then signs in with their password only and can set up
+two-factor again. If two-factor is required for everyone, they must set it up
+at their next sign-in. The **Two-factor** column on the Users page shows who
+has it on.
+
+Admins can't reset their own two-factor this way; they turn it off on their
+account page, with their password, like everyone else.
 
 ### Require two-factor for everyone
 

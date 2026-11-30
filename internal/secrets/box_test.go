@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"testing"
 )
 
@@ -84,6 +85,35 @@ func TestLoadOrCreateBoxKeepsKey(t *testing.T) {
 	}
 	if _, err := other.Open(sealed, nil); !errors.Is(err, ErrDecrypt) {
 		t.Errorf("Open with another key: err = %v, want ErrDecrypt", err)
+	}
+}
+
+func TestLoadOrCreateBoxConcurrent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), KeyFile)
+	boxes := make([]*Box, 8)
+	errs := make([]error, len(boxes))
+	var wg sync.WaitGroup
+	for i := range boxes {
+		wg.Go(func() { boxes[i], errs[i] = LoadOrCreateBox(path) })
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			t.Fatalf("LoadOrCreateBox: %v", err)
+		}
+	}
+	sealed, err := boxes[0].Seal([]byte("secret"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, box := range boxes {
+		if _, err := box.Open(sealed, nil); err != nil {
+			t.Errorf("box %d has a different key: %v", i, err)
+		}
+	}
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	if len(entries) != 1 {
+		t.Errorf("directory holds %d files, want only the key", len(entries))
 	}
 }
 

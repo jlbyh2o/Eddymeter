@@ -370,10 +370,12 @@ func (s *Service) BeginEnrollment(ctx context.Context, userID int64) (Enrollment
 	return Enrollment{Secret: base32NoPad.EncodeToString(key), URI: totpURI(user.Username, key)}, nil
 }
 
-// ConfirmEnrollment turns on two-factor for a user after checking a code for
-// the key from BeginEnrollment. It ends the user's other sessions, except
-// keepSession, and returns new recovery codes, which are shown only once.
-func (s *Service) ConfirmEnrollment(ctx context.Context, userID int64, code string, keepSession []byte) ([]string, error) {
+// ConfirmEnrollment turns on two-factor for a user after checking their
+// password and a code for the key from BeginEnrollment. The password check
+// stops someone with a stolen session from binding their own authenticator
+// to the account. It ends the user's other sessions, except keepSession, and
+// returns new recovery codes, which are shown only once.
+func (s *Service) ConfirmEnrollment(ctx context.Context, userID int64, password, code string, keepSession []byte) ([]string, error) {
 	tf, err := s.store.TwoFactor(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -383,6 +385,9 @@ func (s *Service) ConfirmEnrollment(ctx context.Context, userID int64, code stri
 	}
 	if tf.PendingSecret == nil {
 		return nil, ErrNoEnrollment
+	}
+	if err := s.verifyPassword(ctx, userID, password); err != nil {
+		return nil, err
 	}
 
 	userKey := strconv.FormatInt(userID, 10)
@@ -475,14 +480,22 @@ func (s *Service) RegenerateRecoveryCodes(ctx context.Context, userID int64, pas
 }
 
 // ResetTwoFactor turns off two-factor for another user, as an admin, for
-// example after they lose their phone. If two-factor is required, the user
-// must enroll again at their next sign-in.
+// example after they lose their phone, and ends that user's sessions. If
+// two-factor is required, the user must enroll again at their next sign-in.
+// Admins turn off their own two-factor with DisableTwoFactor, which checks
+// the password and the policy (ErrResetSelf).
 func (s *Service) ResetTwoFactor(ctx context.Context, actor User, userID int64) error {
+	if actor.ID == userID {
+		return ErrResetSelf
+	}
 	user, _, err := s.store.UserByID(ctx, userID)
 	if err != nil {
 		return err
 	}
 	if err := s.store.DisableTOTP(ctx, userID); err != nil {
+		return err
+	}
+	if err := s.store.DeleteUserSessions(ctx, userID, nil); err != nil {
 		return err
 	}
 	s.logger.Info("admin reset two-factor authentication",
