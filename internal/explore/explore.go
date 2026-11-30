@@ -118,6 +118,9 @@ type Options struct {
 	Table string
 	// Limits bound each query; zero fields use DefaultLimits.
 	Limits Limits
+	// ExportLimits bound each raw record query (see Records); zero fields
+	// use DefaultExportLimits. MaxRowsToGroupBy is not used.
+	ExportLimits Limits
 	// Now returns the current time; nil means time.Now.
 	Now func() time.Time
 }
@@ -147,6 +150,12 @@ func New(opts Options) *Service {
 	}
 	if opts.Limits.MaxRowsToGroupBy == 0 {
 		opts.Limits.MaxRowsToGroupBy = DefaultLimits.MaxRowsToGroupBy
+	}
+	if opts.ExportLimits.MaxExecutionTime == 0 {
+		opts.ExportLimits.MaxExecutionTime = DefaultExportLimits.MaxExecutionTime
+	}
+	if opts.ExportLimits.MaxMemoryUsage == 0 {
+		opts.ExportLimits.MaxMemoryUsage = DefaultExportLimits.MaxMemoryUsage
 	}
 	return &Service{opts: opts}
 }
@@ -303,7 +312,10 @@ type plan struct {
 	limit    int
 	metric   Metric
 	direct   string // the direction expression
-	settings clickhouse.Settings
+	// directOut is the direction expression that works without the
+	// interface dictionary, for output columns.
+	directOut string
+	settings  clickhouse.Settings
 }
 
 // Run runs a report.
@@ -523,6 +535,7 @@ func (s *Service) plan(ctx context.Context, req Request) (*plan, error) {
 	// Counting once: leave out records on ignored interfaces.
 	p.roles = dicts[query.DictInterfaces]
 	p.direct, _ = query.GroupExpr("direction")
+	p.directOut, _ = query.WithoutDictionaries(p.direct, missing)
 	if p.roles {
 		if !req.IncludeIgnored {
 			conds = append(conds, p.direct+" != 'ignored'")

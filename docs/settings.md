@@ -94,8 +94,13 @@ for how updates work offline.
 |---|---|---|
 | Raw export row limit | 1,000,000 rows | 1 to 100,000,000 |
 
-Raw CSV exports contain individual flow records. An export stops at this
-many rows and says that it was cut short.
+Raw CSV exports contain individual flow records, oldest first. An export
+stops at this many rows. The Explore page shows the limit in its **Export**
+menu and says when an export was cut short; the API reports it in the
+`X-Flowalyzer-Capped` trailer (see [Explore](explore.md#export)). A larger
+limit makes bigger files and longer-running queries; ClickHouse sorts the
+records by time, spilling to disk when the sort needs more memory than its
+limit.
 
 ## API
 

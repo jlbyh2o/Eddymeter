@@ -86,6 +86,47 @@ If any traffic is on an interface without a role, its direction is unknown
 and the page warns that totals may be wrong, with links to the devices whose
 interfaces need a role.
 
+## Export
+
+The **Export** menu downloads what the page shows as a CSV file. Anyone
+signed in, viewers included, can export.
+
+- **Summary (CSV)** is the table: the same groups, filter, time range,
+  metric, and top N, in the report's order, then the **Other** and **Total**
+  rows. Each group-by dimension has two columns: the raw value (such as
+  `13335` or `10.0.20.15`) and its friendly name (such as `Cloudflare` or
+  `Accounting`). Then come the metric (`avg_bps` for bits per second, the
+  average over the range), its share of the total as a `percent`, and the
+  byte, packet, and flow record counts. The `rank` column is the group's
+  position, or `Other` or `Total`.
+- **Raw flows (CSV)** has the individual flow records that match the filter
+  and time range, oldest first, with one row per record: times
+  (`time_received` in UTC and `time_received_local` in the organization's
+  time zone, both ISO 8601; `flow_start` and `flow_end` as the exporter
+  reported them), device ID and name, input and output ifIndex and interface
+  name (`router` for the device itself), the derived direction, addresses
+  (IPv4 addresses as IPv4) and ports, post-NAT addresses and ports when the
+  exporter sends them, protocol number and name, service port and name, TCP
+  flags, source and destination AS numbers and names, country codes and
+  names, bytes, packets, and the sampling rate. Records on ignored interfaces
+  are left out unless **Include ignored interfaces** is on.
+
+A raw export stops at the row limit set in [Settings](settings.md#export)
+(1,000,000 records by default). The menu shows the limit and how many
+records match; after a raw export starts, the page says whether the file has
+every matching record or only the first ones up to the limit. To export the
+rest, narrow the time range or the filter.
+
+Exports use the time range of the report on screen, so a file matches the
+table even for a preset range that has moved on since. Raw exports are
+streamed from the database to your browser, so even a large one uses little
+memory on the server; they may run for up to 10 minutes.
+
+Files are UTF-8 CSV (RFC 4180, no byte order mark). Names come from devices,
+interfaces, labels, and reference data, so a name that starts with `=`, `+`,
+`-`, `@`, a tab, or a carriage return gets a leading apostrophe, which keeps
+a spreadsheet from running it as a formula.
+
 ## Limits
 
 Each report has limits on run time, memory, and the number of groups, so one
@@ -104,6 +145,8 @@ The page uses these endpoints, which any signed-in user can call:
 | `GET /api/filter/values?field=&op=&q=` | Value suggestions for a field |
 | `POST /api/filter/complete` `{text, cursor}` | Text-mode completions at a cursor position |
 | `POST /api/explore/query` | Run a report |
+| `GET /api/export/summary` | The report's table as CSV |
+| `GET /api/export/flows` | The matching flow records as CSV |
 
 A report request names a time range (`range`, such as `"1h"`, or `from` and
 `to` in RFC 3339), a filter (`ast`, its JSON form, or `filter`, its text),
@@ -111,3 +154,17 @@ A report request names a time range (`range`, such as `"1h"`, or `from` and
 `include_ignored`. The response has the bucket times, each top group's
 totals and time series with friendly names and ready-made filter text, Other,
 the total, and notices. Filters are compiled to SQL only on the server.
+
+The export endpoints take the same settings as URL query parameters:
+`range` or `from` and `to`, `filter` (the filter text), `group_by`
+(comma-separated or repeated), `metric`, `limit`, and `include_ignored`
+(`1` or `true`); the raw export ignores grouping, metric, and top N. The
+file name is in the `Content-Disposition` header, such as
+`flowalyzer-top-remote.as-2026-11-30T1100Z-2026-11-30T1200Z.csv`. A raw
+export sends the row limit in the `X-Flowalyzer-Row-Cap` header. Whether it
+was cut short is known only at the end, so it comes as HTTP trailers:
+`X-Flowalyzer-Rows` (the number of records sent) and `X-Flowalyzer-Capped`
+(`true` if more records matched). The file itself has no marker line, so it
+stays valid CSV. A request that is invalid, or a query that fails before any
+data is sent, gets a JSON error as for reports; if the query fails partway,
+the connection is closed so the download fails instead of looking complete.

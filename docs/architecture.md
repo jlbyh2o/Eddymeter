@@ -116,7 +116,9 @@ components:
   raw or rolled-up data depending on the time range. The Explore reports
   (`internal/explore`) build on it: a time series and a top-N table per
   request, with limits on run time, memory, and the number of groups (see
-  [Explore](explore.md)).
+  [Explore](explore.md)). CSV export (`internal/export`) writes a report's
+  table, or streams the matching flow records straight from ClickHouse to the
+  download, up to a row cap (see [Export](explore.md#export)).
 - **API and UI:** a JSON API with session authentication, and a React
   single-page app.
 
