@@ -92,6 +92,11 @@ components:
 - **Enricher:** adds facts that are true at the time of the flow: AS number
   and country for each address, and scaling by sampling rate (a record
   sampled 1 in 100 is stored with 100 times its bytes and packets).
+- **Interface discovery:** most exporters identify interfaces in flows only
+  by number (the SNMP `ifIndex`), so Flowalyzer discovers each device's
+  interfaces from its flows. It counts the traffic on each interface in
+  memory and saves the counts every 30 seconds, so it adds no database work
+  per flow. See [Interfaces and roles](interfaces.md).
 - **Batch writer:** bulk-inserts flows into ClickHouse about once a second,
   or sooner when a batch fills up. Memory use stays bounded if the database
   falls behind: the writer holds a limited number of records, briefly slows
@@ -234,7 +239,10 @@ output interfaces and post-NAT addresses (see
 Flowalyzer handles these with **interface roles**:
 
 1. **Assigning roles.** Each interface is marked `wan`, `lan`, or `ignore`.
-   Flowalyzer suggests roles from interface names, and an admin confirms them.
+   Flowalyzer suggests roles from interface names and from the addresses
+   seen on each interface, applies the suggestions, and marks them until an
+   admin confirms them. Traffic on an interface without a role gets the
+   direction *unknown*. See [Interfaces and roles](interfaces.md).
 2. **Deriving direction.** From each record's input and output interface
    roles, Flowalyzer derives a direction: **Outbound** (LAN → WAN),
    **Inbound** (WAN → LAN), **Internal** (LAN → LAN), **Router** (traffic

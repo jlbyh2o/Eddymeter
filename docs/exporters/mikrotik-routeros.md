@@ -89,6 +89,12 @@ such records and decodes them once the template arrives.
 - **Interface `0` is the router itself.** Traffic to or from the router
   (DNS, ping, management) has `0` as its input or output interface.
 
+Flowalyzer lists these interfaces by number as their flows arrive. Name them
+after their RouterOS names (for example `ether1`, `bridge`, `vlan20`, or
+`pppoe-out1`) so reports are readable, and check the suggested roles: the
+WAN port, or the PPPoE or LTE interface on top of it, is WAN; the bridge and
+VLAN interfaces are LAN. See [Interfaces and roles](../interfaces.md).
+
 ## One record per direction, not per interface
 
 Each direction of a forwarded connection produces **exactly one record**,
