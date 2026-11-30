@@ -97,6 +97,7 @@ PORT = "5173"                                 # Vite dev server
 FLOWALYZER_HTTPS_ADDR = "127.0.0.1:8443"      # Go service (HTTPS)
 FLOWALYZER_HTTP_ADDR = "127.0.0.1:8080"       # redirects to HTTPS; "off" disables it
 FLOWALYZER_API_URL = "https://127.0.0.1:8443" # where Vite forwards /api
+FLOWALYZER_FLOW_ADDRS = "127.0.0.1:2055"      # UDP NetFlow/IPFIX listeners, comma-separated
 DEV_POSTGRES_PORT = "5432"
 DEV_CLICKHOUSE_NATIVE_PORT = "9000"
 DEV_CLICKHOUSE_HTTP_PORT = "8123"
@@ -151,6 +152,10 @@ replayed traffic show up in "last 15 minutes" views. Use `-retime=false` to
 send packets unchanged. Flowalyzer identifies exporters by source address, so
 replays come from your machine's address; use `-from 127.0.0.2:0` to replay as
 a different exporter. Run `go run ./cmd/flowreplay play -h` for all flags.
+
+A replayed exporter starts out as a pending device, so its flows are
+discarded until you approve it on the Devices page; replay again after
+approving it to see the flows in ClickHouse.
 
 Captures contain your network's real addresses, so `*.pcap` files are
 git-ignored. Don't attach them to public issues.

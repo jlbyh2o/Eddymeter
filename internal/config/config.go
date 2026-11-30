@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -29,6 +30,7 @@ const (
 	EnvClickHouseURL          = "FLOWALYZER_CLICKHOUSE_URL"
 	EnvClickHousePasswordFile = "FLOWALYZER_CLICKHOUSE_PASSWORD_FILE"
 	EnvDataDir                = "FLOWALYZER_DATA_DIR"
+	EnvFlowAddrs              = "FLOWALYZER_FLOW_ADDRS"
 )
 
 // Default listen addresses. The web UI and API are served over HTTPS; the
@@ -38,6 +40,12 @@ const (
 	DefaultHTTPSAddr = ":8443"
 	DefaultHTTPAddr  = ":8080"
 )
+
+// DefaultFlowAddrs are the UDP addresses that receive NetFlow and IPFIX
+// when FLOWALYZER_FLOW_ADDRS is not set: port 2055, the usual NetFlow port
+// and MikroTik's default, and 4739, the IANA port for IPFIX. Each accepts
+// NetFlow v5, v9, and IPFIX.
+var DefaultFlowAddrs = []string{":2055", ":4739"}
 
 // Disabled is the value that turns off the plain HTTP redirect listener.
 const Disabled = "off"
@@ -63,6 +71,10 @@ type Config struct {
 	// DataDir is the directory for downloaded reference data, such as the
 	// AS and country databases.
 	DataDir string
+	// FlowAddrs are the UDP host:port addresses that receive flows, from
+	// FLOWALYZER_FLOW_ADDRS. It is empty when the variable is not set; use
+	// DefaultFlowAddrs then.
+	FlowAddrs []string
 }
 
 // Load reads the configuration using getenv, which is normally os.Getenv.
@@ -106,6 +118,14 @@ func Load(getenv func(string) string) (Config, error) {
 		cfg.DataDir = filepath.Clean(v)
 	}
 
+	if v := strings.TrimSpace(getenv(EnvFlowAddrs)); v != "" {
+		addrs, err := flowAddrs(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %w", EnvFlowAddrs, err)
+		}
+		cfg.FlowAddrs = addrs
+	}
+
 	var err error
 	cfg.PostgresURL, err = databaseURL(getenv, EnvPostgresURL, EnvPostgresPasswordFile, "postgres", "postgresql")
 	if err != nil {
@@ -129,6 +149,28 @@ func validateAddr(addr string) error {
 		return fmt.Errorf("%q has no port", addr)
 	}
 	return nil
+}
+
+// flowAddrs parses a comma-separated list of UDP listen addresses.
+func flowAddrs(list string) ([]string, error) {
+	var addrs []string
+	for a := range strings.SplitSeq(list, ",") {
+		a = strings.TrimSpace(a)
+		if a == "" {
+			continue
+		}
+		if err := validateAddr(a); err != nil {
+			return nil, err
+		}
+		if slices.Contains(addrs, a) {
+			return nil, fmt.Errorf("%q is listed twice", a)
+		}
+		addrs = append(addrs, a)
+	}
+	if len(addrs) == 0 {
+		return nil, errors.New("no addresses given")
+	}
+	return addrs, nil
 }
 
 // databaseURL reads a required database URL and merges in the password from

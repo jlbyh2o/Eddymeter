@@ -96,6 +96,14 @@ func serve() error {
 	}
 	go subnetLabels.Run(ctx)
 
+	// Flow collection starts before the web server, so a UDP port that is
+	// already in use stops startup with a clear error.
+	ingestPipeline, err := startPipeline(ctx, logger, cfg, pg, refs)
+	if err != nil {
+		return err
+	}
+	defer ingestPipeline.stop()
+
 	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg), logger)
 	if err := certs.Init(ctx); err != nil {
 		return err
@@ -124,7 +132,8 @@ func serve() error {
 	// shutdown.
 	requestCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
 	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn,
-		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels)))
+		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels),
+		api.WithDevices(logger, ingestPipeline.devices)))
 	httpsServer.TLSConfig = certs.TLSConfig()
 	servers := []*http.Server{httpsServer}
 

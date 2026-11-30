@@ -1,0 +1,121 @@
+// Package devices manages flow exporters (routers and switches).
+//
+// An exporter is identified by the source address of its export packets.
+// The first time flows arrive from a new address, it is recorded as a
+// pending device. Its flows are discarded until an admin approves it and
+// gives it a name; an admin can also ignore it, which keeps discarding its
+// flows without listing it as waiting for approval.
+//
+// Service keeps every device's status in memory so the device gate in
+// internal/ingest can check each batch of flows without a database round
+// trip, and it updates that copy as soon as an admin changes a device.
+package devices
+
+import (
+	"errors"
+	"net/netip"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Status is a device's approval status.
+type Status string
+
+// Device statuses.
+const (
+	StatusPending  Status = "pending"
+	StatusApproved Status = "approved"
+	StatusIgnored  Status = "ignored"
+)
+
+// Valid reports whether s is a known status.
+func (s Status) Valid() bool {
+	switch s {
+	case StatusPending, StatusApproved, StatusIgnored:
+		return true
+	}
+	return false
+}
+
+// Device is a stored flow exporter.
+type Device struct {
+	// ID is the device ID stored with each flow (flow.Record.DeviceID). It
+	// is greater than 0 and never reused.
+	ID uint32
+	// Addr is the source address of the exporter's packets.
+	Addr netip.Addr
+	// Name is the name an admin gave the device. Approved devices always
+	// have one.
+	Name   string
+	Status Status
+	// VendorHint names the exporter's likely vendor, such as "MikroTik",
+	// when it is known.
+	VendorHint string
+	// Protocol is the export protocol of the latest packet, such as "IPFIX".
+	Protocol string
+	// FirstSeen and LastSeen are when packets from the device first and last
+	// arrived, as of the last sync. LastSeen lags by up to the sync interval.
+	FirstSeen time.Time
+	LastSeen  time.Time
+	// PacketRate and FlowRate are export packets and flow records per
+	// second, as of the last sync.
+	PacketRate float64
+	FlowRate   float64
+	// CreatedAt is when the device was recorded; UpdatedAt is when an admin
+	// last changed it.
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Sighting reports traffic from an exporter, for Store.Record.
+type Sighting struct {
+	Addr       netip.Addr
+	Protocol   string
+	FirstSeen  time.Time
+	LastSeen   time.Time
+	PacketRate float64
+	FlowRate   float64
+}
+
+// Errors returned by Service and Store.
+var (
+	ErrNotFound   = errors.New("device not found")
+	ErrNameTaken  = errors.New("another device already has that name")
+	ErrNotIgnored = errors.New("the device is not ignored")
+	// ErrWrongStatus is returned by Store.Update when Update.IfStatus does
+	// not match the device's status.
+	ErrWrongStatus = errors.New("the device's status has changed")
+)
+
+// ValidationError reports invalid input, such as an empty device name. Its
+// message is meant for the user.
+type ValidationError struct{ Message string }
+
+func (e *ValidationError) Error() string { return e.Message }
+
+// MaxNameLength is the longest device name, in characters.
+const MaxNameLength = 64
+
+// NormalizeName trims a device name and checks that it is valid.
+func NormalizeName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		return "", &ValidationError{Message: "a device name is required"}
+	case !utf8.ValidString(name):
+		return "", &ValidationError{Message: "the device name is not valid UTF-8"}
+	case utf8.RuneCountInString(name) > MaxNameLength:
+		return "", &ValidationError{Message: "the device name is too long"}
+	case strings.ContainsFunc(name, unicode.IsControl):
+		return "", &ValidationError{Message: "the device name contains control characters"}
+	}
+	return name, nil
+}
+
+// normalizeAddr returns the form of addr devices are stored under: IPv4
+// addresses as IPv4, not IPv4-mapped IPv6, and without an IPv6 zone.
+func normalizeAddr(addr netip.Addr) netip.Addr {
+	return addr.Unmap().WithZone("")
+}
