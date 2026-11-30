@@ -23,6 +23,8 @@ type client struct {
 	t       *testing.T
 	h       http.Handler
 	session string
+	// challenge is the two-factor challenge cookie.
+	challenge string
 }
 
 func (c *client) do(method, target, body string, header ...string) *httptest.ResponseRecorder {
@@ -43,11 +45,17 @@ func (c *client) do(method, target, body string, header ...string) *httptest.Res
 	if c.session != "" {
 		req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: c.session})
 	}
+	if c.challenge != "" && strings.HasPrefix(target, "/api/auth/login") {
+		req.AddCookie(&http.Cookie{Name: auth.ChallengeCookieName, Value: c.challenge})
+	}
 	rec := httptest.NewRecorder()
 	c.h.ServeHTTP(rec, req)
 	for _, cookie := range rec.Result().Cookies() {
-		if cookie.Name == auth.CookieName {
+		switch cookie.Name {
+		case auth.CookieName:
 			c.session = cookie.Value
+		case auth.ChallengeCookieName:
+			c.challenge = cookie.Value
 		}
 	}
 	return rec

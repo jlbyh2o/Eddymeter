@@ -38,6 +38,11 @@ type Options struct {
 	AbsoluteTimeout time.Duration
 	UserLimit       LimitPolicy
 	IPLimit         LimitPolicy
+	// CodeLimit throttles two-factor codes per user.
+	CodeLimit LimitPolicy
+	// Secrets encrypts TOTP keys. Without it, two-factor cannot be turned
+	// on, and users who have it cannot sign in.
+	Secrets SecretBox
 	// Now returns the current time; it is replaced in tests.
 	Now func() time.Time
 }
@@ -51,7 +56,12 @@ type Service struct {
 	absolute time.Duration
 	users    *limiter
 	clients  *limiter
+	codes    *limiter
 	now      func() time.Time
+	box      SecretBox
+
+	challenges challengeStore
+	policy     policyCache
 	// dummyHash is verified when a username does not exist, so a failed
 	// login takes the same time whether or not the account exists.
 	dummyHash string
@@ -77,6 +87,9 @@ func NewService(store Store, opts Options) (*Service, error) {
 	if opts.IPLimit == (LimitPolicy{}) {
 		opts.IPLimit = DefaultIPLimit
 	}
+	if opts.CodeLimit == (LimitPolicy{}) {
+		opts.CodeLimit = DefaultCodeLimit
+	}
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
@@ -98,8 +111,12 @@ func NewService(store Store, opts Options) (*Service, error) {
 		absolute:  opts.AbsoluteTimeout,
 		users:     newLimiter(opts.UserLimit, now),
 		clients:   newLimiter(opts.IPLimit, now),
+		codes:     newLimiter(opts.CodeLimit, now),
 		now:       now,
+		box:       opts.Secrets,
 		dummyHash: dummyHash,
+
+		challenges: challengeStore{m: map[string]challenge{}},
 	}, nil
 }
 
@@ -130,6 +147,8 @@ func (s *Service) cleanup(ctx context.Context) {
 	}
 	s.users.prune()
 	s.clients.prune()
+	s.codes.prune()
+	s.challenges.prune(now)
 }
 
 // SetupNeeded reports whether no accounts exist yet, so the first admin must
@@ -208,6 +227,10 @@ func (s *Service) CreateFirstAdmin(ctx context.Context, in NewUser) (User, strin
 // Login checks a username and password and starts a session. It returns
 // ErrInvalidCredentials if they don't match and *RateLimitError if too many
 // attempts have failed recently for the username or the client address.
+//
+// If the account uses two-factor authentication, a correct password does
+// not start a session: Login returns *TwoFactorRequiredError, whose
+// challenge LoginTwoFactor accepts with a code.
 func (s *Service) Login(ctx context.Context, username, password, remoteAddr string) (User, string, error) {
 	username = NormalizeUsername(username)
 	userKey := username
@@ -216,7 +239,7 @@ func (s *Service) Login(ctx context.Context, username, password, remoteAddr stri
 	}
 	clientKey := clientKey(remoteAddr)
 
-	if err := s.beginAttempt(userKey, clientKey); err != nil {
+	if err := beginAttempt(s.users, s.clients, userKey, clientKey); err != nil {
 		return User{}, "", err
 	}
 
@@ -253,6 +276,9 @@ func (s *Service) Login(ctx context.Context, username, password, remoteAddr stri
 	if needsRehash {
 		s.rehash(ctx, user.ID, password)
 	}
+	if user.TwoFactorEnabled {
+		return User{}, "", s.startChallenge(user)
+	}
 	token, err := s.startSession(ctx, &user)
 	if err != nil {
 		return User{}, "", err
@@ -260,17 +286,17 @@ func (s *Service) Login(ctx context.Context, username, password, remoteAddr stri
 	return user, token, nil
 }
 
-// beginAttempt records a login attempt for both keys, or returns a
+// beginAttempt records an attempt for both keys, or returns a
 // *RateLimitError if either is locked out.
-func (s *Service) beginAttempt(userKey, clientKey string) error {
-	if wait := max(s.users.wait(userKey), s.clients.wait(clientKey)); wait > 0 {
+func beginAttempt(users, clients *limiter, userKey, clientKey string) error {
+	if wait := max(users.wait(userKey), clients.wait(clientKey)); wait > 0 {
 		return &RateLimitError{RetryAfter: wait}
 	}
-	if wait := s.clients.begin(clientKey); wait > 0 {
+	if wait := clients.begin(clientKey); wait > 0 {
 		return &RateLimitError{RetryAfter: wait}
 	}
-	if wait := s.users.begin(userKey); wait > 0 {
-		s.clients.forgive(clientKey)
+	if wait := users.begin(userKey); wait > 0 {
+		clients.forgive(clientKey)
 		return &RateLimitError{RetryAfter: wait}
 	}
 	return nil
@@ -361,22 +387,9 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 // one, and ends the user's other sessions. keepSession is the hash of the
 // session making the change.
 func (s *Service) ChangePassword(ctx context.Context, userID int64, current, next string, keepSession []byte) error {
-	user, hash, err := s.store.UserByID(ctx, userID)
-	if err != nil {
+	if err := s.verifyPassword(ctx, userID, current); err != nil {
 		return err
 	}
-	if wait := s.users.begin(user.Username); wait > 0 {
-		return &RateLimitError{RetryAfter: wait}
-	}
-	match, _, err := s.hasher.verify(ctx, hash, current)
-	if err != nil {
-		s.users.forgive(user.Username)
-		return err
-	}
-	if !match {
-		return ErrWrongPassword
-	}
-	s.users.reset(user.Username)
 	return s.setPassword(ctx, userID, next, keepSession)
 }
 

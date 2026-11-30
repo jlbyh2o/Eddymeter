@@ -4,6 +4,7 @@ import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { errorText, FormError } from "@/components/form-error";
 import { roleLabels } from "@/components/role-select";
+import { TwoFactorPolicyCard } from "@/components/two-factor/policy-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +22,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AddUserDialog, DeleteUserDialog, ResetPasswordDialog } from "@/components/user-dialogs";
+import {
+  AddUserDialog,
+  DeleteUserDialog,
+  ResetPasswordDialog,
+  ResetTwoFactorDialog,
+} from "@/components/user-dialogs";
 import { displayName, meQueryKey, type User } from "@/lib/auth";
 import { updateUser, usersQueryOptions } from "@/lib/users";
 
@@ -41,7 +47,7 @@ function formatDate(value: string | null): string {
   return value ? dateFormat.format(new Date(value)) : "Never";
 }
 
-type Pending = { kind: "reset" | "delete"; user: User } | null;
+type Pending = { kind: "reset" | "reset-two-factor" | "delete"; user: User } | null;
 
 function UsersPage() {
   const { user: me } = Route.useRouteContext();
@@ -85,6 +91,7 @@ function UsersPage() {
             <TableHead>Name</TableHead>
             <TableHead>Username</TableHead>
             <TableHead>Role</TableHead>
+            <TableHead>Two-factor</TableHead>
             <TableHead>Last sign-in</TableHead>
             <TableHead className="w-12">
               <span className="sr-only">Actions</span>
@@ -103,6 +110,13 @@ function UsersPage() {
                 <Badge variant={user.role === "admin" ? "default" : "secondary"}>
                   {roleLabels[user.role]}
                 </Badge>
+              </TableCell>
+              <TableCell>
+                {user.two_factor_enabled ? (
+                  <Badge variant="outline">On</Badge>
+                ) : (
+                  <span className="text-muted-foreground">Off</span>
+                )}
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {formatDate(user.last_login_at)}
@@ -131,6 +145,13 @@ function UsersPage() {
                     <DropdownMenuItem onClick={() => setPending({ kind: "reset", user })}>
                       Reset password…
                     </DropdownMenuItem>
+                    {user.two_factor_enabled && user.id !== me.id && (
+                      <DropdownMenuItem
+                        onClick={() => setPending({ kind: "reset-two-factor", user })}
+                      >
+                        Reset two-factor…
+                      </DropdownMenuItem>
+                    )}
                     {user.id !== me.id && (
                       <>
                         <DropdownMenuSeparator />
@@ -150,9 +171,18 @@ function UsersPage() {
         </TableBody>
       </Table>
 
+      <TwoFactorPolicyCard selfEnrolled={me.two_factor_enabled} />
+
       <AddUserDialog open={adding} onOpenChange={setAdding} />
       {pending?.kind === "reset" && (
         <ResetPasswordDialog
+          user={pending.user}
+          open
+          onOpenChange={(open) => !open && setPending(null)}
+        />
+      )}
+      {pending?.kind === "reset-two-factor" && (
+        <ResetTwoFactorDialog
           user={pending.user}
           open
           onOpenChange={(open) => !open && setPending(null)}

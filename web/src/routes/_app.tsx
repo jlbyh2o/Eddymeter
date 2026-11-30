@@ -7,12 +7,17 @@ import { settingsQueryOptions } from "@/lib/settings";
 import { setupProgressQueryOptions } from "@/lib/setup-wizard";
 
 // The layout for every page that needs a signed-in user. Visitors without a
-// session are sent to the login page, or to setup on a new install. Admins
-// are sent to the setup wizard until they finish it.
+// session are sent to the login page, or to setup on a new install. Users
+// who must set up two-factor are sent to do that first. Admins are sent to
+// the setup wizard until they finish it.
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
     const user = await context.queryClient.ensureQueryData(meQueryOptions);
     if (user) {
+      // An admin requires two-factor, and this user hasn't set it up yet.
+      if (user.two_factor_enrollment_required) {
+        throw redirect({ to: "/two-factor-setup" });
+      }
       if (user.role === "admin" && !(await setupCompleted(context.queryClient))) {
         throw redirect({ to: "/setup" });
       }

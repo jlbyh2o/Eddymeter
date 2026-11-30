@@ -279,4 +279,140 @@ func testStore(t *testing.T, newStore func(*testing.T) auth.Store) {
 			t.Error("deleting a user kept their session")
 		}
 	})
+
+	t.Run("two-factor", func(t *testing.T) {
+		s := newStore(t)
+		admin, _ := s.CreateFirstUser(ctx, record("admin", auth.RoleAdmin))
+		viewer, _ := s.CreateUser(ctx, record("viewer", auth.RoleViewer))
+
+		tf, err := s.TwoFactor(ctx, viewer.ID)
+		if err != nil || tf.Secret != nil || tf.PendingSecret != nil || tf.RecoveryCodesLeft != 0 {
+			t.Fatalf("initial TwoFactor = %+v, %v", tf, err)
+		}
+		if _, err := s.TwoFactor(ctx, 99999); !errors.Is(err, auth.ErrNotFound) {
+			t.Errorf("TwoFactor(unknown): %v, want ErrNotFound", err)
+		}
+		if err := s.SetPendingTOTP(ctx, 99999, []byte("x")); !errors.Is(err, auth.ErrNotFound) {
+			t.Errorf("SetPendingTOTP(unknown): %v, want ErrNotFound", err)
+		}
+		if err := s.SetPendingTOTP(ctx, viewer.ID, []byte("pending")); err != nil {
+			t.Fatal(err)
+		}
+		if tf, _ := s.TwoFactor(ctx, viewer.ID); string(tf.PendingSecret) != "pending" {
+			t.Errorf("PendingSecret = %q", tf.PendingSecret)
+		}
+		if ok, err := s.UseTOTPStep(ctx, viewer.ID, 10); err != nil || ok {
+			t.Errorf("UseTOTPStep without two-factor = %v, %v; want false", ok, err)
+		}
+		if err := s.ReplaceRecoveryCodes(ctx, viewer.ID, [][]byte{[]byte("a")}); !errors.Is(err, auth.ErrTwoFactorNotEnabled) {
+			t.Errorf("ReplaceRecoveryCodes without two-factor: %v, want ErrTwoFactorNotEnabled", err)
+		}
+
+		hashes := [][]byte{[]byte("code-1"), []byte("code-2"), []byte("code-3")}
+		if err := s.EnableTOTP(ctx, viewer.ID, []byte("secret"), 100, hashes); err != nil {
+			t.Fatalf("EnableTOTP: %v", err)
+		}
+		tf, _ = s.TwoFactor(ctx, viewer.ID)
+		if string(tf.Secret) != "secret" || tf.PendingSecret != nil || tf.LastStep != 100 || tf.RecoveryCodesLeft != 3 {
+			t.Errorf("TwoFactor after EnableTOTP = %+v", tf)
+		}
+		if err := s.EnableTOTP(ctx, viewer.ID, []byte("other"), 1, nil); !errors.Is(err, auth.ErrTwoFactorEnabled) {
+			t.Errorf("second EnableTOTP: %v, want ErrTwoFactorEnabled", err)
+		}
+
+		// The user's two-factor flag is visible everywhere users are read.
+		if u, _, _ := s.UserByID(ctx, viewer.ID); !u.TwoFactorEnabled {
+			t.Error("UserByID: TwoFactorEnabled = false")
+		}
+		if u, _, _ := s.UserByUsername(ctx, "admin"); u.TwoFactorEnabled {
+			t.Error("UserByUsername(admin): TwoFactorEnabled = true")
+		}
+		users, _ := s.ListUsers(ctx)
+		if len(users) != 2 || users[0].TwoFactorEnabled || !users[1].TwoFactorEnabled {
+			t.Errorf("ListUsers = %+v", users)
+		}
+		hash := make([]byte, 32)
+		hash[0] = 42
+		start := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+		if err := s.CreateSession(ctx, auth.Session{TokenHash: hash, UserID: viewer.ID, CreatedAt: start, LastSeenAt: start, ExpiresAt: start.Add(time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+		if _, u, _ := s.SessionByHash(ctx, hash); !u.TwoFactorEnabled {
+			t.Error("SessionByHash: TwoFactorEnabled = false")
+		}
+
+		// Steps only move forward, and concurrent uses of one step succeed
+		// once.
+		if ok, _ := s.UseTOTPStep(ctx, viewer.ID, 100); ok {
+			t.Error("UseTOTPStep accepted the last used step")
+		}
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		accepted := 0
+		for range 8 {
+			wg.Go(func() {
+				ok, err := s.UseTOTPStep(ctx, viewer.ID, 101)
+				if err != nil {
+					t.Error(err)
+				}
+				if ok {
+					mu.Lock()
+					accepted++
+					mu.Unlock()
+				}
+			})
+		}
+		wg.Wait()
+		if accepted != 1 {
+			t.Errorf("step 101 accepted %d times, want 1", accepted)
+		}
+
+		at := start
+		if ok, err := s.UseRecoveryCode(ctx, viewer.ID, []byte("code-2"), at); err != nil || !ok {
+			t.Errorf("UseRecoveryCode = %v, %v; want true", ok, err)
+		}
+		if ok, _ := s.UseRecoveryCode(ctx, viewer.ID, []byte("code-2"), at); ok {
+			t.Error("a used recovery code was accepted again")
+		}
+		if ok, _ := s.UseRecoveryCode(ctx, admin.ID, []byte("code-1"), at); ok {
+			t.Error("another user's recovery code was accepted")
+		}
+		if tf, _ := s.TwoFactor(ctx, viewer.ID); tf.RecoveryCodesLeft != 2 {
+			t.Errorf("RecoveryCodesLeft = %d, want 2", tf.RecoveryCodesLeft)
+		}
+
+		if err := s.ReplaceRecoveryCodes(ctx, viewer.ID, [][]byte{[]byte("new")}); err != nil {
+			t.Fatal(err)
+		}
+		if ok, _ := s.UseRecoveryCode(ctx, viewer.ID, []byte("code-1"), at); ok {
+			t.Error("a replaced recovery code was accepted")
+		}
+		if tf, _ := s.TwoFactor(ctx, viewer.ID); tf.RecoveryCodesLeft != 1 {
+			t.Errorf("RecoveryCodesLeft after replacing = %d, want 1", tf.RecoveryCodesLeft)
+		}
+
+		if err := s.DisableTOTP(ctx, viewer.ID); err != nil {
+			t.Fatal(err)
+		}
+		tf, _ = s.TwoFactor(ctx, viewer.ID)
+		if tf.Secret != nil || tf.PendingSecret != nil || tf.LastStep != 0 || tf.RecoveryCodesLeft != 0 {
+			t.Errorf("TwoFactor after DisableTOTP = %+v", tf)
+		}
+		if err := s.DisableTOTP(ctx, 99999); !errors.Is(err, auth.ErrNotFound) {
+			t.Errorf("DisableTOTP(unknown): %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("two-factor policy", func(t *testing.T) {
+		s := newStore(t)
+		t.Cleanup(func() { _ = s.SetRequireTwoFactor(ctx, false) })
+		for _, want := range []bool{true, false, true} {
+			if err := s.SetRequireTwoFactor(ctx, want); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := s.RequireTwoFactor(ctx); err != nil || got != want {
+				t.Errorf("RequireTwoFactor = %v, %v; want %v", got, err, want)
+			}
+		}
+	})
 }

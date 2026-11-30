@@ -14,6 +14,7 @@ func registerUserRoutes(rt *router, logger *slog.Logger, authn *auth.Service) {
 	rt.admin(http.MethodPatch, "/api/users/{id}", handleUpdateUser(logger, authn))
 	rt.admin(http.MethodDelete, "/api/users/{id}", handleDeleteUser(logger, authn))
 	rt.admin(http.MethodPost, "/api/users/{id}/password", handleResetPassword(logger, authn))
+	rt.admin(http.MethodDelete, "/api/users/{id}/two-factor", handleResetTwoFactor(logger, authn))
 }
 
 type usersResponse struct {

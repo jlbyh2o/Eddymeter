@@ -28,6 +28,7 @@ const admin: User = {
   role: "admin",
   created_at: "2026-06-01T12:00:00Z",
   last_login_at: null,
+  two_factor_enabled: false,
 };
 
 const gib = 1024 ** 3;

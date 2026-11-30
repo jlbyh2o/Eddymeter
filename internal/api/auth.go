@@ -19,9 +19,19 @@ func registerAuthRoutes(rt *router, logger *slog.Logger, authn *auth.Service) {
 	rt.public(http.MethodGet, "/api/setup/status", handleSetupStatus(logger, authn))
 	rt.public(http.MethodPost, "/api/setup/admin", handleSetupAdmin(logger, authn))
 	rt.public(http.MethodPost, "/api/auth/login", handleLogin(logger, authn))
+	rt.public(http.MethodPost, "/api/auth/login/two-factor", handleLoginTwoFactor(logger, authn))
 	rt.public(http.MethodPost, "/api/auth/logout", handleLogout(logger, authn))
-	rt.user(http.MethodGet, "/api/auth/me", handleMe)
+	// Users who must turn on two-factor before anything else can still
+	// reach these.
+	rt.session(http.MethodGet, "/api/auth/me", handleMe(logger, authn))
+	rt.session(http.MethodGet, "/api/auth/two-factor", handleTwoFactorStatus(logger, authn))
+	rt.session(http.MethodPost, "/api/auth/two-factor/setup", handleBeginEnrollment(logger, authn))
+	rt.session(http.MethodPost, "/api/auth/two-factor/enable", handleConfirmEnrollment(logger, authn))
+
 	rt.user(http.MethodPost, "/api/auth/password", handleChangePassword(logger, authn))
+	rt.user(http.MethodPost, "/api/auth/two-factor/disable", handleDisableTwoFactor(logger, authn))
+	rt.user(http.MethodPost, "/api/auth/two-factor/recovery-codes", handleRegenerateRecoveryCodes(logger, authn))
+	rt.admin(http.MethodPut, "/api/auth/two-factor/policy", handleSetTwoFactorPolicy(logger, authn))
 }
 
 type setupStatusResponse struct {
@@ -65,7 +75,7 @@ func handleSetupAdmin(logger *slog.Logger, authn *auth.Service) http.HandlerFunc
 			return
 		}
 		auth.SetSessionCookie(w, token, authn.SessionExpiry())
-		writeJSON(w, http.StatusCreated, user)
+		writeMe(w, r, logger, authn, http.StatusCreated, user)
 	}
 }
 
@@ -81,18 +91,62 @@ func handleLogin(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
 			return
 		}
 		user, token, err := authn.Login(r.Context(), req.Username, req.Password, r.RemoteAddr)
+		if challenge, ok := errors.AsType[*auth.TwoFactorRequiredError](err); ok {
+			auth.SetChallengeCookie(w, challenge.Challenge, challenge.ExpiresAt)
+			writeJSON(w, http.StatusOK, twoFactorRequiredResponse{TwoFactorRequired: true})
+			return
+		}
 		if err != nil {
 			writeError(w, logger, err)
 			return
 		}
-		// Replace any session the browser already had.
-		if old := auth.SessionToken(r); old != "" {
-			if err := authn.Logout(r.Context(), old); err != nil {
-				logger.Warn("end previous session", slog.Any("error", err))
-			}
+		startSession(w, r, logger, authn, token)
+		writeMe(w, r, logger, authn, http.StatusOK, user)
+	}
+}
+
+// twoFactorRequiredResponse answers a correct password for an account that
+// uses two-factor. The browser then posts a code to
+// /api/auth/login/two-factor.
+type twoFactorRequiredResponse struct {
+	TwoFactorRequired bool `json:"two_factor_required"`
+}
+
+// startSession sets the session cookie, replacing and ending any session
+// the browser already had.
+func startSession(w http.ResponseWriter, r *http.Request, logger *slog.Logger, authn *auth.Service, token string) {
+	if old := auth.SessionToken(r); old != "" {
+		if err := authn.Logout(r.Context(), old); err != nil {
+			logger.Warn("end previous session", slog.Any("error", err))
 		}
-		auth.SetSessionCookie(w, token, authn.SessionExpiry())
-		writeJSON(w, http.StatusOK, user)
+	}
+	auth.SetSessionCookie(w, token, authn.SessionExpiry())
+}
+
+type secondFactorRequest struct {
+	Code         string `json:"code"`
+	RecoveryCode string `json:"recovery_code"`
+}
+
+// handleLoginTwoFactor finishes a sign-in with a TOTP or recovery code.
+func handleLoginTwoFactor(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req secondFactorRequest
+		if !decodeJSON(w, r, &req) {
+			return
+		}
+		user, token, err := authn.LoginTwoFactor(r.Context(), auth.ChallengeToken(r),
+			auth.SecondFactor{Code: req.Code, RecoveryCode: req.RecoveryCode}, r.RemoteAddr)
+		if errors.Is(err, auth.ErrChallengeExpired) {
+			auth.ClearChallengeCookie(w)
+		}
+		if err != nil {
+			writeError(w, logger, err)
+			return
+		}
+		auth.ClearChallengeCookie(w)
+		startSession(w, r, logger, authn, token)
+		writeMe(w, r, logger, authn, http.StatusOK, user)
 	}
 }
 
@@ -109,9 +163,30 @@ func handleLogout(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
 	}
 }
 
-func handleMe(w http.ResponseWriter, r *http.Request) {
-	user, _ := auth.UserFromContext(r.Context())
-	writeJSON(w, http.StatusOK, user)
+type meResponse struct {
+	auth.User
+	// TwoFactorEnrollmentRequired is true when the user must turn on
+	// two-factor before using anything else.
+	TwoFactorEnrollmentRequired bool `json:"two_factor_enrollment_required"`
+}
+
+func handleMe(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, _ := auth.UserFromContext(r.Context())
+		writeMe(w, r, logger, authn, http.StatusOK, user)
+	}
+}
+
+// writeMe answers with the signed-in user, as /api/auth/me does. Sign-in
+// endpoints use it too, so the UI learns at once whether the user must set
+// up two-factor.
+func writeMe(w http.ResponseWriter, r *http.Request, logger *slog.Logger, authn *auth.Service, status int, user auth.User) {
+	mustEnroll, err := authn.EnrollmentRequired(r.Context(), user)
+	if err != nil {
+		writeError(w, logger, err)
+		return
+	}
+	writeJSON(w, status, meResponse{User: user, TwoFactorEnrollmentRequired: mustEnroll})
 }
 
 type changePasswordRequest struct {
@@ -165,9 +240,18 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, err error) {
 	case errors.Is(err, auth.ErrSetupComplete), errors.Is(err, auth.ErrUsernameTaken),
 		errors.Is(err, auth.ErrLastAdmin), errors.Is(err, auth.ErrDeleteSelf):
 		status = http.StatusConflict
-	case errors.Is(err, auth.ErrWrongPassword):
-		// Not 401: the session is valid, and the UI treats 401 as signed out.
+	case errors.Is(err, auth.ErrWrongPassword), errors.Is(err, auth.ErrInvalidCode):
+		// Not 401: the session (or sign-in) is still valid, and the UI
+		// treats 401 as signed out.
 		status = http.StatusBadRequest
+	case errors.Is(err, auth.ErrChallengeExpired):
+		status = http.StatusUnauthorized
+	case errors.Is(err, auth.ErrTwoFactorEnabled), errors.Is(err, auth.ErrTwoFactorNotEnabled),
+		errors.Is(err, auth.ErrNoEnrollment), errors.Is(err, auth.ErrTwoFactorRequired),
+		errors.Is(err, auth.ErrEnrollFirst), errors.Is(err, auth.ErrResetSelf):
+		status = http.StatusConflict
+	case errors.Is(err, auth.ErrTwoFactorUnavailable):
+		status = http.StatusServiceUnavailable
 	}
 	if validation, ok := errors.AsType[*auth.ValidationError](err); ok {
 		writeJSON(w, http.StatusBadRequest, errorResponse{Error: validation.Message})

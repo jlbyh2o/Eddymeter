@@ -18,11 +18,19 @@ type Store struct {
 	nextID   int64
 	users    map[int64]*userRecord
 	sessions map[string]auth.Session
+	// requireTwoFactor is the two-factor policy.
+	requireTwoFactor bool
 }
 
 type userRecord struct {
 	user auth.User
 	hash string
+
+	totpSecret  []byte
+	totpPending []byte
+	totpStep    int64
+	// recoveryCodes maps each code hash to whether it was used.
+	recoveryCodes map[string]bool
 }
 
 var _ auth.Store = (*Store)(nil)
@@ -259,3 +267,133 @@ func (s *Store) DeleteExpiredSessions(_ context.Context, now, idleSince time.Tim
 
 // FastParams are cheap argon2id parameters for tests.
 var FastParams = auth.Params{Memory: 64, Iterations: 1, Parallelism: 1, SaltLength: 16, KeyLength: 32}
+
+// TwoFactor implements auth.Store.
+func (s *Store) TwoFactor(_ context.Context, userID int64) (auth.TwoFactor, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.users[userID]
+	if !ok {
+		return auth.TwoFactor{}, auth.ErrNotFound
+	}
+	tf := auth.TwoFactor{
+		Secret:        bytes.Clone(r.totpSecret),
+		PendingSecret: bytes.Clone(r.totpPending),
+		LastStep:      r.totpStep,
+	}
+	for _, used := range r.recoveryCodes {
+		if !used {
+			tf.RecoveryCodesLeft++
+		}
+	}
+	return tf, nil
+}
+
+// SetPendingTOTP implements auth.Store.
+func (s *Store) SetPendingTOTP(_ context.Context, userID int64, sealed []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.users[userID]
+	if !ok {
+		return auth.ErrNotFound
+	}
+	r.totpPending = bytes.Clone(sealed)
+	return nil
+}
+
+// EnableTOTP implements auth.Store.
+func (s *Store) EnableTOTP(_ context.Context, userID int64, sealed []byte, step int64, codeHashes [][]byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.users[userID]
+	if !ok {
+		return auth.ErrNotFound
+	}
+	if r.totpSecret != nil {
+		return auth.ErrTwoFactorEnabled
+	}
+	r.totpSecret = bytes.Clone(sealed)
+	r.totpPending = nil
+	r.totpStep = step
+	r.user.TwoFactorEnabled = true
+	r.setCodes(codeHashes)
+	return nil
+}
+
+func (r *userRecord) setCodes(codeHashes [][]byte) {
+	r.recoveryCodes = make(map[string]bool, len(codeHashes))
+	for _, h := range codeHashes {
+		r.recoveryCodes[string(h)] = false
+	}
+}
+
+// DisableTOTP implements auth.Store.
+func (s *Store) DisableTOTP(_ context.Context, userID int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.users[userID]
+	if !ok {
+		return auth.ErrNotFound
+	}
+	r.totpSecret, r.totpPending, r.totpStep, r.recoveryCodes = nil, nil, 0, nil
+	r.user.TwoFactorEnabled = false
+	return nil
+}
+
+// UseTOTPStep implements auth.Store.
+func (s *Store) UseTOTPStep(_ context.Context, userID int64, step int64) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.users[userID]
+	if !ok || r.totpSecret == nil || step <= r.totpStep {
+		return false, nil
+	}
+	r.totpStep = step
+	return true, nil
+}
+
+// ReplaceRecoveryCodes implements auth.Store.
+func (s *Store) ReplaceRecoveryCodes(_ context.Context, userID int64, codeHashes [][]byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.users[userID]
+	if !ok {
+		return auth.ErrNotFound
+	}
+	if r.totpSecret == nil {
+		return auth.ErrTwoFactorNotEnabled
+	}
+	r.setCodes(codeHashes)
+	return nil
+}
+
+// UseRecoveryCode implements auth.Store.
+func (s *Store) UseRecoveryCode(_ context.Context, userID int64, codeHash []byte, _ time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.users[userID]
+	if !ok {
+		return false, nil
+	}
+	used, exists := r.recoveryCodes[string(codeHash)]
+	if !exists || used {
+		return false, nil
+	}
+	r.recoveryCodes[string(codeHash)] = true
+	return true, nil
+}
+
+// RequireTwoFactor implements auth.Store.
+func (s *Store) RequireTwoFactor(context.Context) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.requireTwoFactor, nil
+}
+
+// SetRequireTwoFactor implements auth.Store.
+func (s *Store) SetRequireTwoFactor(_ context.Context, required bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.requireTwoFactor = required
+	return nil
+}

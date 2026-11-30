@@ -418,6 +418,24 @@ own):
   username, or from that client address, are delayed, doubling up to 15
   minutes. Failed sign-ins take the same time whether or not the account
   exists.
+- **Two-factor authentication:** optional per user, with TOTP (RFC 6238:
+  HMAC-SHA-1, 6 digits, 30-second steps, one step of clock drift allowed
+  either way). After a correct password, an account with two-factor gets no
+  session, only a short-lived challenge (5 minutes, in an HttpOnly cookie
+  limited to the sign-in endpoints) that a TOTP code or a single-use recovery
+  code turns into a session. Each code is accepted once: the last used time
+  step is stored, and older or equal steps are rejected. Code attempts are
+  throttled per user, separately from passwords, so knowing the password
+  does not allow unlimited guesses. Turning two-factor on, turning it off, and
+  replacing recovery codes all ask for the password again. An admin can reset
+  another user's two-factor, which signs that user out, and can require it
+  for everyone; users without it are then limited to the two-factor setup
+  endpoints until they enroll. See
+  [Two-factor authentication](two-factor.md).
+- **Secrets at rest:** TOTP keys are encrypted with AES-256-GCM before they
+  are stored in PostgreSQL, bound to their user, with a key that Flowalyzer
+  generates on first start in `secret.key` in the data directory. Recovery
+  codes (80 random bits each) are stored as SHA-256 hashes.
 - **First run:** until the first admin account exists, the web UI shows only
   the [setup wizard](setup-wizard.md), and the only account that can be
   created is that admin. The wizard's progress is stored in PostgreSQL, and
