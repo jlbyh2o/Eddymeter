@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiFetch, fetchHealth, isUnauthorized } from "./api";
+import {
+  ApiError,
+  apiFetch,
+  fetchHealth,
+  fetchReferenceData,
+  geoDataOffline,
+  isUnauthorized,
+} from "./api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -78,5 +85,53 @@ describe("isUnauthorized", () => {
     expect(isUnauthorized(new ApiError(401, "not signed in"))).toBe(true);
     expect(isUnauthorized(new ApiError(403, "forbidden"))).toBe(false);
     expect(isUnauthorized(new Error("401"))).toBe(false);
+  });
+});
+
+describe("fetchReferenceData", () => {
+  it("returns the parsed status", async () => {
+    const body = { datasets: [{ name: "iana", loaded: true, state: "ok" }] };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(body)),
+    );
+    await expect(fetchReferenceData()).resolves.toEqual(body);
+  });
+
+  it("throws on an error status", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("missing", { status: 404 })),
+    );
+    await expect(fetchReferenceData()).rejects.toThrow("HTTP 404");
+  });
+});
+
+describe("geoDataOffline", () => {
+  const base = {
+    description: "",
+    source: "DB-IP Lite",
+    version: "",
+  } as const;
+
+  it("is true only when an IP database is missing for lack of internet access", () => {
+    expect(
+      geoDataOffline({
+        datasets: [{ ...base, name: "dbip-country", loaded: false, state: "offline" }],
+      }),
+    ).toBe(true);
+    expect(
+      geoDataOffline({
+        datasets: [{ ...base, name: "dbip-country", loaded: true, state: "offline" }],
+      }),
+    ).toBe(false);
+    expect(
+      geoDataOffline({
+        datasets: [{ ...base, name: "dbip-asn", loaded: false, state: "error" }],
+      }),
+    ).toBe(false);
+    expect(
+      geoDataOffline({ datasets: [{ ...base, name: "iana", loaded: false, state: "offline" }] }),
+    ).toBe(false);
   });
 });

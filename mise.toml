@@ -16,6 +16,8 @@ golangci-lint = "2.15.0"
 [env]
 FLOWALYZER_POSTGRES_URL = "postgres://flowalyzer:flowalyzer@127.0.0.1:5432/flowalyzer?sslmode=disable"
 FLOWALYZER_CLICKHOUSE_URL = "clickhouse://flowalyzer:flowalyzer@127.0.0.1:9000/flowalyzer"
+# Downloaded reference data (AS and country databases), kept out of git.
+FLOWALYZER_DATA_DIR = "{{config_root}}/.data"
 
 [tasks."web:install"]
 description = "Install web UI dependencies"

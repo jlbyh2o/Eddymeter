@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -27,6 +28,7 @@ const (
 	EnvPostgresPasswordFile   = "FLOWALYZER_POSTGRES_PASSWORD_FILE"
 	EnvClickHouseURL          = "FLOWALYZER_CLICKHOUSE_URL"
 	EnvClickHousePasswordFile = "FLOWALYZER_CLICKHOUSE_PASSWORD_FILE"
+	EnvDataDir                = "FLOWALYZER_DATA_DIR"
 )
 
 // Default listen addresses. The web UI and API are served over HTTPS; the
@@ -39,6 +41,11 @@ const (
 
 // Disabled is the value that turns off the plain HTTP redirect listener.
 const Disabled = "off"
+
+// DefaultDataDir is where downloaded reference data is stored when
+// FLOWALYZER_DATA_DIR is not set. The container image provides it as a
+// volume.
+const DefaultDataDir = "/var/lib/flowalyzer"
 
 // Config holds the bootstrap settings.
 type Config struct {
@@ -53,6 +60,9 @@ type Config struct {
 	PostgresURL string
 	// ClickHouseURL is the ClickHouse connection URL, including the password.
 	ClickHouseURL string
+	// DataDir is the directory for downloaded reference data, such as the
+	// AS and country databases.
+	DataDir string
 }
 
 // Load reads the configuration using getenv, which is normally os.Getenv.
@@ -65,6 +75,7 @@ func Load(getenv func(string) string) (Config, error) {
 		HTTPSAddr: DefaultHTTPSAddr,
 		HTTPAddr:  DefaultHTTPAddr,
 		LogLevel:  slog.LevelInfo,
+		DataDir:   DefaultDataDir,
 	}
 
 	if v := strings.TrimSpace(getenv(EnvHTTPSAddr)); v != "" {
@@ -89,6 +100,10 @@ func Load(getenv func(string) string) (Config, error) {
 		if err := cfg.LogLevel.UnmarshalText([]byte(v)); err != nil {
 			return Config{}, fmt.Errorf("%s: %q is not a valid level (use debug, info, warn, or error)", EnvLogLevel, v)
 		}
+	}
+
+	if v := strings.TrimSpace(getenv(EnvDataDir)); v != "" {
+		cfg.DataDir = filepath.Clean(v)
 	}
 
 	var err error

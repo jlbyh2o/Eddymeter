@@ -46,6 +46,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.ClickHouseURL != testClickHouseURL {
 		t.Errorf("ClickHouseURL = %q, want %q", cfg.ClickHouseURL, testClickHouseURL)
 	}
+	if cfg.DataDir != DefaultDataDir {
+		t.Errorf("DataDir = %q, want %q", cfg.DataDir, DefaultDataDir)
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -53,6 +56,7 @@ func TestLoadOverrides(t *testing.T) {
 		EnvHTTPSAddr: "127.0.0.1:9443",
 		EnvHTTPAddr:  "127.0.0.1:9000",
 		EnvLogLevel:  "debug",
+		EnvDataDir:   " /srv/flowalyzer/data/ ",
 	}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -65,6 +69,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.LogLevel != slog.LevelDebug {
 		t.Errorf("LogLevel = %v, want %v", cfg.LogLevel, slog.LevelDebug)
+	}
+	if cfg.DataDir != "/srv/flowalyzer/data" {
+		t.Errorf("DataDir = %q, want %q", cfg.DataDir, "/srv/flowalyzer/data")
 	}
 }
 

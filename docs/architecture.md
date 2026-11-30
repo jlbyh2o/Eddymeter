@@ -68,7 +68,8 @@ components:
   - This keeps setup simple without accepting data from anything on the
     network.
 - **Enricher:** adds facts that are true at the time of the flow: AS number
-  and country for each address, and scaling by sampling rate.
+  and country for each address, and scaling by sampling rate (a record
+  sampled 1 in 100 is stored with 100 times its bytes and packets).
 - **Batch writer:** bulk-inserts flows into ClickHouse about once a second,
   or sooner when a batch fills up. Memory use stays bounded if the database
   falls behind: the writer holds a limited number of records, briefly slows
@@ -79,7 +80,8 @@ components:
 - **SNMP poller (optional):** reads interface names, descriptions, and speeds
   from devices. SNMP is never required; names can be entered by hand.
 - **Reference data updater:** downloads AS and country databases and the IANA
-  service-name and protocol registries when internet access is available.
+  service-name and protocol registries when internet access is available
+  (see [Reference data](#reference-data)).
 - **Query engine:** turns filters into parameterized ClickHouse SQL and picks
   raw or rolled-up data depending on the time range.
 - **API and UI:** a JSON API with session authentication, and a React
@@ -128,6 +130,45 @@ too.
 AS number and country are stored with each flow because they record a
 historical fact: who held an address at the time. AS names are looked up at
 query time like everything else.
+
+## Reference data
+
+Flowalyzer uses public reference data to describe addresses and ports:
+
+| Data | Source | Updated |
+|---|---|---|
+| AS number and organization of each address | [DB-IP](https://db-ip.com) IP to ASN Lite | Monthly |
+| Country of each address | DB-IP IP to Country Lite | Monthly |
+| Service names for ports (443 → HTTPS) and protocol names (6 → TCP) | IANA registries | Built in; refreshed monthly |
+
+The reference data updater downloads the DB-IP databases when internet
+access is available, checks them, and stores them in the data directory
+(`FLOWALYZER_DATA_DIR`, by default `/var/lib/flowalyzer`, a volume in the
+Compose deployment). DB-IP publishes a new release at the start of each
+month; Flowalyzer picks it up within a day and switches to it without a
+restart. The status of each dataset, including the last update check, is
+kept in PostgreSQL and reported to the UI.
+
+Internet access is optional:
+
+- Without it, AS numbers and countries are recorded as unknown, and the UI
+  says that the feature requires internet access. Flow collection is never
+  affected.
+- The IANA registries are built into Flowalyzer, so service and protocol
+  names work offline.
+- If a download fails later, the previously downloaded data stays in use.
+
+AS numbers and countries are looked up for public addresses only; private,
+loopback, link-local, and multicast addresses are always unknown.
+
+The DB-IP Lite databases are licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the UI shows
+"IP Geolocation by DB-IP" with a link to DB-IP on every page. The IANA
+registries are free to use for any purpose.
+
+Service and protocol names work in both directions: reports show "443
+(HTTPS)" and "TCP", and filters accept names such as `https`, `dns`, or
+`tcp` in any letter case.
 
 ## Counting each conversation once
 

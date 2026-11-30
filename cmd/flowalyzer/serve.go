@@ -20,6 +20,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/api"
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
+	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
@@ -64,6 +65,24 @@ func serve() error {
 		logger.Error("could not apply the flow retention setting", slog.Any("error", err))
 	}
 
+	// Reference data (AS, country, and service names) is downloaded in the
+	// background; without internet access, lookups return "unknown".
+	refs := refdata.New(refdata.Options{
+		DataDir: cfg.DataDir,
+		Store:   refdata.NewPostgresStore(pg),
+		Logger:  logger,
+	})
+	refs.Load(ctx)
+	refsDone := make(chan struct{})
+	go func() {
+		defer close(refsDone)
+		refs.Run(ctx)
+	}()
+	defer func() {
+		stop()
+		<-refsDone
+	}()
+
 	authn, err := auth.NewService(auth.NewPostgresStore(pg), auth.Options{Logger: logger})
 	if err != nil {
 		return err
@@ -97,7 +116,7 @@ func serve() error {
 	// have shut down, so in-flight requests can finish during a graceful
 	// shutdown.
 	requestCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
-	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn))
+	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn, api.WithReferenceData(refs)))
 	httpsServer.TLSConfig = certs.TLSConfig()
 	servers := []*http.Server{httpsServer}
 

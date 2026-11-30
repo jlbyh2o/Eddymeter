@@ -87,8 +87,11 @@ services:
       FLOWALYZER_POSTGRES_PASSWORD_FILE: /secrets/postgres_password
       FLOWALYZER_CLICKHOUSE_URL: "clickhouse://flowalyzer@127.0.0.1:${FLOWALYZER_CLICKHOUSE_PORT:-19000}/flowalyzer"
       FLOWALYZER_CLICKHOUSE_PASSWORD_FILE: /secrets/clickhouse_password
+      FLOWALYZER_DATA_DIR: /var/lib/flowalyzer
     volumes:
       - secrets:/secrets:ro
+      # Downloaded reference data, such as the AS and country databases.
+      - flowalyzer-data:/var/lib/flowalyzer
     depends_on:
       postgres:
         condition: service_healthy
@@ -106,3 +109,4 @@ volumes:
   secrets:
   postgres-data:
   clickhouse-data:
+  flowalyzer-data:

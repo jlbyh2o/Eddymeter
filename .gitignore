@@ -7,6 +7,9 @@
 /web/.vite/
 *.tsbuildinfo
 
+# Downloaded reference data from development runs
+/.data/
+
 # Test and coverage output
 coverage.out
 /web/coverage/
