@@ -8,6 +8,7 @@ import { InterfaceRoles } from "@/components/interface-roles";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type Device, deviceLabel, deviceQueryOptions, formatAgo, formatRate } from "@/lib/devices";
+import { formatDateTime, useTimeZone } from "@/lib/settings";
 
 export const Route = createFileRoute("/_app/devices_/$deviceId")({
   component: DevicePage,
@@ -49,6 +50,7 @@ const statusLabels: Record<Device["status"], string> = {
 };
 
 function DeviceSummary({ device }: { device: Device }) {
+  const timeZone = useTimeZone();
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -66,7 +68,7 @@ function DeviceSummary({ device }: { device: Device }) {
             <Item
               label="Last seen"
               value={
-                <span title={new Date(device.last_seen).toLocaleString()}>
+                <span title={formatDateTime(device.last_seen, timeZone)}>
                   {formatAgo(device.last_seen)}
                 </span>
               }

@@ -22,6 +22,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
 	"github.com/jlbyh2o/Flowalyzer/internal/labels"
 	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
+	"github.com/jlbyh2o/Flowalyzer/internal/settings"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
@@ -61,10 +62,17 @@ func serve() error {
 	}
 	defer func() { _ = ch.Close() }()
 
-	if err := applyFlowRetention(ctx, logger, pg, ch); err != nil {
+	appSettings := settings.New(settings.Options{Store: settings.NewPostgresStore(pg), Logger: logger})
+	if err := appSettings.Load(ctx); err != nil {
+		return err
+	}
+	if err := applyFlowRetention(ctx, logger, ch, appSettings.Get().Retention.FlowDays); err != nil {
 		// Not fatal: the flows table keeps its previous retention.
 		logger.Error("could not apply the flow retention setting", slog.Any("error", err))
 	}
+	appSettings.AddApplier(retentionApplier(func(ctx context.Context, days int) error {
+		return applyFlowRetention(ctx, logger, ch, days)
+	}))
 
 	// Reference data (AS, country, and service names) is downloaded in the
 	// background; without internet access, lookups return "unknown".
@@ -96,17 +104,20 @@ func serve() error {
 	}
 	go subnetLabels.Run(ctx)
 
-	// Flow collection starts before the web server, so a UDP port that is
-	// already in use stops startup with a clear error.
+	// Flow collection starts before the web server. A UDP port from
+	// FLOWALYZER_FLOW_ADDRS that is already in use stops startup with a
+	// clear error; one from the settings is reported on the Settings page.
 	knownPort := func(protocol uint8, port uint16) bool {
 		_, ok := refs.IANA().Service(protocol, port)
 		return ok
 	}
-	ingestPipeline, err := startPipeline(ctx, logger, cfg, pg, refs, knownPort)
+	ingestPipeline, err := startPipeline(ctx, logger, cfg, pg, refs, knownPort,
+		appSettings.Get().Collection.ListenAddrs)
 	if err != nil {
 		return err
 	}
 	defer ingestPipeline.stop()
+	appSettings.AddApplier(ingestPipeline.applySettings)
 
 	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg), logger)
 	if err := certs.Init(ctx); err != nil {
@@ -139,7 +150,14 @@ func serve() error {
 		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels),
 		api.WithDevices(logger, ingestPipeline.devices),
 		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs),
-		api.WithInterfaces(logger, ingestPipeline.interfaces, ingestPipeline.devices)))
+		api.WithInterfaces(logger, ingestPipeline.interfaces, ingestPipeline.devices),
+		api.WithSettings(logger, appSettings, api.ServerInfo{
+			HTTPSAddr:          cfg.HTTPSAddr,
+			HTTPAddr:           cfg.HTTPAddr,
+			FlowAddrsOverride:  ingestPipeline.ListenOverride(),
+			FlowListening:      ingestPipeline.Listening,
+			FlowListenProblems: ingestPipeline.ListenProblems,
+		})))
 	httpsServer.TLSConfig = certs.TLSConfig()
 	servers := []*http.Server{httpsServer}
 
@@ -243,18 +261,24 @@ func openClickHouse(ctx context.Context, logger *slog.Logger, url string) (*sql.
 	return db, nil
 }
 
-// applyFlowRetention sets the flows table TTL from the retention setting, or
-// to the default if the setting has never been saved.
-func applyFlowRetention(ctx context.Context, logger *slog.Logger, pg *pgxpool.Pool, ch *sql.DB) error {
-	days := clickhouse.DefaultFlowRetentionDays
-	if _, err := postgres.LoadSetting(ctx, pg, postgres.SettingFlowRetentionDays, &days); err != nil {
-		return err
-	}
+// applyFlowRetention sets the flows table TTL to keep raw flows for days.
+func applyFlowRetention(ctx context.Context, logger *slog.Logger, ch *sql.DB, days int) error {
 	if err := clickhouse.SetFlowRetention(ctx, ch, days); err != nil {
 		return err
 	}
 	logger.Info("flow retention", slog.Int("days", days))
 	return nil
+}
+
+// retentionApplier returns a settings.Applier that calls set when the flow
+// retention changes.
+func retentionApplier(set func(ctx context.Context, days int) error) settings.Applier {
+	return func(ctx context.Context, old, next settings.Settings) error {
+		if old.Retention.FlowDays == next.Retention.FlowDays {
+			return nil
+		}
+		return set(ctx, next.Retention.FlowDays)
+	}
 }
 
 func logMigrations(logger *slog.Logger, database string, applied []int64) {

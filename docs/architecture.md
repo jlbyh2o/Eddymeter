@@ -132,9 +132,10 @@ filtering feel instant.
 Flowalyzer fully manages its ClickHouse schema, migrations, retention, and
 rollups. Users never need to write ClickHouse SQL.
 
-Retention is set in the UI. The defaults are 30 days of individual flow
-records and 1 year of hourly rollups; ClickHouse removes expired data
-automatically, a whole day at a time.
+Retention is set in the UI ([Settings](settings.md#data-retention)). The
+defaults are 30 days of individual flow records, up to a maximum of 365, and
+1 year of hourly rollups; ClickHouse removes expired data automatically, a
+whole day at a time.
 
 Individual flow records live in the `flows` table, partitioned by day and
 sorted by device, time, and interface pair, which suits reports over a time
@@ -193,7 +194,8 @@ access is available, checks them, and stores them in the data directory
 Compose deployment). DB-IP publishes a new release at the start of each
 month; Flowalyzer picks it up within a day and switches to it without a
 restart. The status of each dataset, including the last update check, is
-kept in PostgreSQL and reported to the UI.
+kept in PostgreSQL and shown on the Settings page, where an admin can also
+check for updates at once.
 
 Internet access is optional:
 
@@ -300,11 +302,12 @@ Default listener ports:
 The web ports are unprivileged, so the container runs as a non-root user
 without extra capabilities. They are set with the `FLOWALYZER_HTTPS_ADDR` and
 `FLOWALYZER_HTTP_ADDR` environment variables (`host:port`); setting
-`FLOWALYZER_HTTP_ADDR` to `off` disables the redirect. The flow listeners
-are set with `FLOWALYZER_FLOW_ADDRS`, a comma-separated list of UDP
-`host:port` addresses (default `:2055,:4739`); every listener accepts
-NetFlow v5, v9, and IPFIX. The flow listener ports will be changeable in the
-UI.
+`FLOWALYZER_HTTP_ADDR` to `off` disables the redirect. They can't be changed
+in the UI, so a mistake there can't lock anyone out. The flow listener ports
+are changed in the UI ([Settings](settings.md#flow-collection)) and take
+effect without a restart; every listener accepts NetFlow v5, v9, and IPFIX.
+For development, `FLOWALYZER_FLOW_ADDRS`, a comma-separated list of UDP
+`host:port` addresses, overrides the setting.
 
 On first run:
 

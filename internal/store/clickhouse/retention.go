@@ -15,7 +15,10 @@ const (
 	// the retention setting says otherwise.
 	DefaultFlowRetentionDays = 30
 	// MaxFlowRetentionDays is the longest retention SetFlowRetention accepts.
-	MaxFlowRetentionDays = 3650
+	// The flows table is partitioned by day, and ClickHouse slows down with
+	// more than about a thousand partitions, so raw flows are kept for at
+	// most a year. Longer history belongs in rollup tables.
+	MaxFlowRetentionDays = 365
 )
 
 // flowTTLPattern matches the flows table TTL as ClickHouse reports it in

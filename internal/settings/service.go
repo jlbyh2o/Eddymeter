@@ -1,0 +1,237 @@
+package settings
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+)
+
+// Store persists settings as JSON values by key.
+type Store interface {
+	// Load returns the stored values of the given keys. Keys that were
+	// never saved are missing from the map.
+	Load(ctx context.Context, keys []string) (map[string]json.RawMessage, error)
+	// Save stores the values, all or none.
+	Save(ctx context.Context, values map[string]json.RawMessage) error
+}
+
+// Applier makes a settings change take effect in a running component. It
+// is called with the settings before and after the change, before the
+// change is saved, and should do nothing if the settings it uses did not
+// change. If it returns an error the change is rejected: appliers that
+// already ran are called again with old and new swapped, to undo their
+// part, and the error is returned to the caller. An Applier can return a
+// *ValidationError to blame a field, such as a port that is in use.
+type Applier func(ctx context.Context, old, next Settings) error
+
+// ApplyError reports a change that could not be applied for a reason other
+// than invalid input, such as a database error.
+type ApplyError struct{ Err error }
+
+func (e *ApplyError) Error() string { return "could not apply the change: " + e.Err.Error() }
+
+func (e *ApplyError) Unwrap() error { return e.Err }
+
+// Options configures a Service.
+type Options struct {
+	Store Store
+	// Logger defaults to slog.Default().
+	Logger *slog.Logger
+}
+
+// Service caches the settings and applies and saves changes. It is safe for
+// concurrent use.
+type Service struct {
+	store Store
+	log   *slog.Logger
+
+	// updateMu serializes changes, including applying and notifying.
+	updateMu    sync.Mutex
+	appliers    []Applier
+	subscribers map[int]func(old, next Settings)
+	nextSub     int
+
+	mu  sync.RWMutex
+	cur Settings
+}
+
+// New returns a Service with the default settings. Call Load to read the
+// saved ones.
+func New(opts Options) *Service {
+	if opts.Logger == nil {
+		opts.Logger = slog.Default()
+	}
+	return &Service{
+		store:       opts.Store,
+		log:         opts.Logger.With(slog.String("component", "settings")),
+		subscribers: map[int]func(old, next Settings){},
+		cur:         Defaults(),
+	}
+}
+
+// Load reads the saved settings. A saved value that is no longer valid, for
+// example a retention above a lowered maximum, is logged and replaced by
+// its default.
+func (s *Service) Load(ctx context.Context) error {
+	keys := make([]string, len(allFields))
+	for i, f := range allFields {
+		keys[i] = f.key
+	}
+	values, err := s.store.Load(ctx, keys)
+	if err != nil {
+		return fmt.Errorf("load settings: %w", err)
+	}
+
+	loaded := Defaults()
+	for _, f := range allFields {
+		raw, ok := values[f.key]
+		if !ok {
+			continue
+		}
+		candidate := loaded.Clone()
+		err := json.Unmarshal(raw, f.ptr(&candidate))
+		msg := ""
+		if err == nil {
+			msg = f.normalize(&candidate)
+		} else {
+			msg = err.Error()
+		}
+		if msg != "" && err == nil && f.repair != nil && f.repair(&candidate) {
+			if f.normalize(&candidate) == "" {
+				s.log.Warn("a saved setting is out of range; using the closest allowed value",
+					slog.String("key", f.key), slog.String("problem", msg))
+				loaded = candidate
+				continue
+			}
+		}
+		if msg != "" {
+			s.log.Warn("ignoring an invalid saved setting; using its default",
+				slog.String("key", f.key), slog.String("problem", msg))
+			continue
+		}
+		loaded = candidate
+	}
+
+	s.mu.Lock()
+	s.cur = loaded
+	s.mu.Unlock()
+	return nil
+}
+
+// Get returns the current settings.
+func (s *Service) Get() Settings {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.cur.Clone()
+}
+
+// AddApplier registers a function that applies changes to a running
+// component. Appliers run in the order they were added.
+func (s *Service) AddApplier(fn Applier) {
+	s.updateMu.Lock()
+	defer s.updateMu.Unlock()
+	s.appliers = append(s.appliers, fn)
+}
+
+// Subscribe registers fn to be called after each saved change, with the
+// settings before and after it. Calls are made one at a time, in order, and
+// must return quickly; fn must not change settings. Call the returned
+// function to unsubscribe.
+func (s *Service) Subscribe(fn func(old, next Settings)) (unsubscribe func()) {
+	s.updateMu.Lock()
+	defer s.updateMu.Unlock()
+	id := s.nextSub
+	s.nextSub++
+	s.subscribers[id] = fn
+	return func() {
+		s.updateMu.Lock()
+		defer s.updateMu.Unlock()
+		delete(s.subscribers, id)
+	}
+}
+
+// SetOrganization changes the organization section.
+func (s *Service) SetOrganization(ctx context.Context, o Organization) (Settings, error) {
+	return s.update(ctx, organizationFields, func(st *Settings) { st.Organization = o })
+}
+
+// SetRetention changes the retention section.
+func (s *Service) SetRetention(ctx context.Context, r Retention) (Settings, error) {
+	return s.update(ctx, retentionFields, func(st *Settings) { st.Retention = r })
+}
+
+// SetCollection changes the flow collection section.
+func (s *Service) SetCollection(ctx context.Context, c Collection) (Settings, error) {
+	return s.update(ctx, collectionFields, func(st *Settings) { st.Collection = c })
+}
+
+// SetReferenceData changes the reference data section.
+func (s *Service) SetReferenceData(ctx context.Context, r ReferenceData) (Settings, error) {
+	return s.update(ctx, referenceDataFields, func(st *Settings) { st.ReferenceData = r })
+}
+
+// SetExport changes the export section.
+func (s *Service) SetExport(ctx context.Context, e Export) (Settings, error) {
+	return s.update(ctx, exportFields, func(st *Settings) { st.Export = e })
+}
+
+// update validates a change to one section, applies it, saves it, and
+// notifies subscribers. It returns the resulting settings.
+func (s *Service) update(ctx context.Context, fields []field, change func(*Settings)) (Settings, error) {
+	s.updateMu.Lock()
+	defer s.updateMu.Unlock()
+
+	old := s.Get()
+	next := old.Clone()
+	change(&next)
+	if err := normalizeFields(&next, fields); err != nil {
+		return old, err
+	}
+	if next.Equal(old) {
+		return old, nil
+	}
+
+	for i, apply := range s.appliers {
+		if err := apply(ctx, old, next); err != nil {
+			s.undo(ctx, s.appliers[:i], old, next)
+			if _, ok := errors.AsType[*ValidationError](err); ok {
+				return old, err
+			}
+			return old, &ApplyError{Err: err}
+		}
+	}
+
+	values := make(map[string]json.RawMessage, len(fields))
+	for _, f := range fields {
+		raw, err := json.Marshal(f.ptr(&next))
+		if err != nil {
+			return old, err // Not reached: the values are plain data.
+		}
+		values[f.key] = raw
+	}
+	if err := s.store.Save(ctx, values); err != nil {
+		s.undo(ctx, s.appliers, old, next)
+		return old, fmt.Errorf("save settings: %w", err)
+	}
+
+	s.mu.Lock()
+	s.cur = next.Clone()
+	s.mu.Unlock()
+	for _, fn := range s.subscribers {
+		fn(old.Clone(), next.Clone())
+	}
+	return next, nil
+}
+
+// undo reverts the appliers that already applied a change, newest first.
+func (s *Service) undo(ctx context.Context, applied []Applier, old, next Settings) {
+	ctx = context.WithoutCancel(ctx)
+	for i := len(applied) - 1; i >= 0; i-- {
+		if err := applied[i](ctx, next, old); err != nil {
+			s.log.Error("could not undo part of a failed settings change", slog.Any("error", err))
+		}
+	}
+}

@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { type Device, devicesQueryKey, formatAgo, formatRate, ignoreDevice } from "@/lib/devices";
+import { formatDateTime, useTimeZone } from "@/lib/settings";
 
 interface PendingDevicesProps {
   /** Devices waiting for approval, in display order. */
@@ -36,6 +37,7 @@ export function PendingDevices({
   emptyMessage = "No devices are waiting for approval.",
 }: PendingDevicesProps) {
   const queryClient = useQueryClient();
+  const timeZone = useTimeZone();
   const [approving, setApproving] = useState<Device | null>(null);
   const ignore = useMutation({
     mutationFn: (device: Device) => ignoreDevice(device.id),
@@ -73,7 +75,7 @@ export function PendingDevices({
               </TableCell>
               <TableCell
                 className="text-muted-foreground"
-                title={new Date(device.first_seen).toLocaleString()}
+                title={formatDateTime(device.first_seen, timeZone)}
               >
                 {formatAgo(device.first_seen)}
               </TableCell>

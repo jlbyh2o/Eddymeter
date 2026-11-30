@@ -22,4 +22,8 @@ describe("visibleNavItems", () => {
   it("shows subnet labels to viewers, who can read them", () => {
     expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/subnet-labels")).toBe(true);
   });
+
+  it("shows the settings to viewers, who see them read-only", () => {
+    expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/settings")).toBe(true);
+  });
 });

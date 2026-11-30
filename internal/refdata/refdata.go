@@ -87,6 +87,14 @@ type Manager struct {
 	country atomic.Pointer[geoDB]
 	iana    atomic.Pointer[iana.Registry]
 
+	// checkReq asks Run to check for updates now; see RequestCheck.
+	checkReq chan struct{}
+	// checkMu guards checkPending, set from RequestCheck until Run starts
+	// the requested check, and checkRunning, set while Run checks.
+	checkMu      sync.Mutex
+	checkPending bool
+	checkRunning bool
+
 	mu     sync.Mutex
 	status map[string]*Status
 	// checked records which datasets this process has tried to download.
@@ -129,6 +137,7 @@ func New(opts Options) *Manager {
 		userAgent: "Flowalyzer/" + version.Version + " (+https://github.com/jlbyh2o/Flowalyzer)",
 		status:    make(map[string]*Status, len(datasetInfo)),
 		checked:   make(map[string]bool, len(datasetInfo)),
+		checkReq:  make(chan struct{}, 1),
 	}
 	for _, info := range datasetInfo {
 		st := info
@@ -174,15 +183,32 @@ func (m *Manager) Load(ctx context.Context) {
 }
 
 // Run checks for updates now and then periodically until ctx is canceled.
+// It also checks whenever RequestCheck is called.
 func (m *Manager) Run(ctx context.Context) {
 	ticker := time.NewTicker(checkInterval)
 	defer ticker.Stop()
+	force := false
 	for {
-		m.CheckNow(ctx)
+		m.checkMu.Lock()
+		m.checkRunning = true
+		if force {
+			m.checkPending = false
+		}
+		m.checkMu.Unlock()
+
+		m.check(ctx, force)
+
+		m.checkMu.Lock()
+		m.checkRunning = false
+		m.checkMu.Unlock()
+
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			force = false
+		case <-m.checkReq:
+			force = true
 		}
 	}
 }
@@ -190,15 +216,45 @@ func (m *Manager) Run(ctx context.Context) {
 // CheckNow downloads any dataset that is due for an update. Run calls it
 // periodically.
 func (m *Manager) CheckNow(ctx context.Context) {
+	m.check(ctx, false)
+}
+
+// RequestCheck asks Run to look for newer data for every dataset now, even
+// if none is due, for example after the server's internet access was fixed.
+// If a check is under way, another one follows it. RequestCheck returns at
+// once; Checking reports when the check is done.
+func (m *Manager) RequestCheck() {
+	m.checkMu.Lock()
+	defer m.checkMu.Unlock()
+	if m.checkPending {
+		return
+	}
+	m.checkPending = true
+	select {
+	case m.checkReq <- struct{}{}:
+	default:
+	}
+}
+
+// Checking reports whether an update check is under way or requested.
+func (m *Manager) Checking() bool {
+	m.checkMu.Lock()
+	defer m.checkMu.Unlock()
+	return m.checkPending || m.checkRunning
+}
+
+// check downloads the datasets that are due for an update, or with force,
+// looks for newer data for every dataset.
+func (m *Manager) check(ctx context.Context, force bool) {
 	for _, ds := range dbipDatasets {
 		if ctx.Err() != nil {
 			return
 		}
-		if m.dbipDue(ds) {
+		if force || m.dbipDue(ds) {
 			m.refreshDBIP(ctx, ds)
 		}
 	}
-	if ctx.Err() == nil && m.ianaDue() {
+	if ctx.Err() == nil && (force || m.ianaDue()) {
 		m.refreshIANA(ctx)
 	}
 }

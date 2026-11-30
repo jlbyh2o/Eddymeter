@@ -1,0 +1,151 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"slices"
+	"testing"
+
+	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Flowalyzer/internal/settings/settingstest"
+)
+
+// setupSettings returns signed-in admin and viewer clients for a handler
+// with the settings API, and the settings service.
+func setupSettings(t *testing.T, info ServerInfo) (admin, viewer *client, svc *settings.Service) {
+	t.Helper()
+	svc = settings.New(settings.Options{Store: settingstest.NewStore(), Logger: slog.New(slog.DiscardHandler)})
+	if err := svc.Load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	h, _ := newTestHandlerWithAuth(nil, WithSettings(slog.New(slog.DiscardHandler), svc, info))
+	admin = &client{t: t, h: h}
+	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
+		`{"username":"admin","display_name":"Admin","password":"`+adminPassword+`"}`), http.StatusCreated)
+	expectStatus(t, admin.do(http.MethodPost, "/api/users",
+		`{"username":"viewer","password":"`+viewerPassword+`","role":"viewer"}`), http.StatusCreated)
+	viewer = &client{t: t, h: h}
+	expectStatus(t, viewer.do(http.MethodPost, "/api/auth/login",
+		`{"username":"viewer","password":"`+viewerPassword+`"}`), http.StatusOK)
+	return admin, viewer, svc
+}
+
+func TestSettingsAccess(t *testing.T) {
+	admin, viewer, _ := setupSettings(t, ServerInfo{})
+	anon := &client{t: t, h: admin.h}
+	expectStatus(t, anon.do(http.MethodGet, "/api/settings", ""), http.StatusUnauthorized)
+
+	// Viewers can read the settings but change nothing.
+	body := decode[settingsResponse](t, viewer.do(http.MethodGet, "/api/settings", ""))
+	if body.Settings.Retention.FlowDays != 30 {
+		t.Errorf("viewer: settings = %+v", body.Settings)
+	}
+	for path, payload := range map[string]string{
+		"/api/settings/organization":   `{"name":"X","time_zone":"UTC"}`,
+		"/api/settings/retention":      `{"flow_days":7}`,
+		"/api/settings/collection":     `{"listen_addrs":["9995"]}`,
+		"/api/settings/reference-data": `{"geo_source":"dbip-lite"}`,
+		"/api/settings/export":         `{"raw_row_cap":5000}`,
+	} {
+		expectStatus(t, viewer.do(http.MethodPut, path, payload), http.StatusForbidden)
+		expectStatus(t, anon.do(http.MethodPut, path, payload), http.StatusUnauthorized)
+		expectStatus(t, admin.do(http.MethodPut, path, payload), http.StatusOK)
+		expectStatus(t, admin.do(http.MethodPost, path, payload), http.StatusMethodNotAllowed)
+	}
+}
+
+func TestSettingsAPI(t *testing.T) {
+	info := ServerInfo{
+		HTTPSAddr:     ":8443",
+		HTTPAddr:      ":8080",
+		FlowListening: func() []string { return []string{"[::]:2055", "[::]:4739"} },
+		FlowListenProblems: func() []string {
+			return []string{"UDP port 6343 is already in use by another program."}
+		},
+	}
+	admin, viewer, svc := setupSettings(t, info)
+
+	body := decode[settingsResponse](t, admin.do(http.MethodGet, "/api/settings", ""))
+	if !slices.Equal(body.Settings.Collection.ListenAddrs, []string{":2055", ":4739"}) ||
+		body.Settings.Export.RawRowCap != 1_000_000 || body.Settings.ReferenceData.GeoSource != "dbip-lite" {
+		t.Errorf("default settings = %+v", body.Settings)
+	}
+	if body.Limits.MaxFlowRetentionDays != 365 || len(body.Limits.GeoSources) != 1 {
+		t.Errorf("limits = %+v", body.Limits)
+	}
+	s := body.Server
+	if s.HTTPSAddr != ":8443" || s.HTTPAddr != ":8080" || s.FlowAddrsEnv != "FLOWALYZER_FLOW_ADDRS" ||
+		s.FlowAddrsOverride != nil || !slices.Equal(s.FlowListening, []string{"[::]:2055", "[::]:4739"}) ||
+		!slices.Equal(s.FlowListenProblems, []string{"UDP port 6343 is already in use by another program."}) {
+		t.Errorf("server = %+v", s)
+	}
+
+	// A change returns the new settings, and everyone sees it.
+	rec := admin.do(http.MethodPut, "/api/settings/organization", `{"name":" Example ","time_zone":"Europe/Berlin"}`)
+	expectStatus(t, rec, http.StatusOK)
+	if got := decode[settingsResponse](t, rec).Settings.Organization; got.Name != "Example" || got.TimeZone != "Europe/Berlin" {
+		t.Errorf("organization = %+v", got)
+	}
+	if got := decode[settingsResponse](t, viewer.do(http.MethodGet, "/api/settings", "")).Settings.Organization; got.TimeZone != "Europe/Berlin" {
+		t.Errorf("viewer sees organization %+v", got)
+	}
+
+	// Invalid input gets a message per field.
+	rec = admin.do(http.MethodPut, "/api/settings/organization", `{"name":"Example","time_zone":"Nowhere"}`)
+	expectStatus(t, rec, http.StatusBadRequest)
+	errBody := decode[settingsErrorResponse](t, rec)
+	if errBody.Fields["time_zone"] == "" || errBody.Error != errBody.Fields["time_zone"] {
+		t.Errorf("error = %+v, want a time_zone message", errBody)
+	}
+	rec = admin.do(http.MethodPut, "/api/settings/collection", `{"listen_addrs":["2055","2055"]}`)
+	expectStatus(t, rec, http.StatusBadRequest)
+	if decode[settingsErrorResponse](t, rec).Fields["listen_addrs"] == "" {
+		t.Error("a repeated port was not reported on listen_addrs")
+	}
+	expectStatus(t, admin.do(http.MethodPut, "/api/settings/retention", `{"flow_days":366}`), http.StatusBadRequest)
+	expectStatus(t, admin.do(http.MethodPut, "/api/settings/retention", `{"flow_days":"30"}`), http.StatusBadRequest)
+	if svc.Get().Retention.FlowDays != 30 {
+		t.Error("a rejected change was kept")
+	}
+}
+
+func TestSettingsApplyErrors(t *testing.T) {
+	admin, _, svc := setupSettings(t, ServerInfo{})
+	svc.AddApplier(func(_ context.Context, old, next settings.Settings) error {
+		if !slices.Equal(old.Collection.ListenAddrs, next.Collection.ListenAddrs) {
+			return settings.FieldError("listen_addrs", "UDP port 9995 is already in use by another program.")
+		}
+		if old.Retention != next.Retention {
+			return errors.New("ClickHouse is unavailable")
+		}
+		return nil
+	})
+
+	rec := admin.do(http.MethodPut, "/api/settings/collection", `{"listen_addrs":["9995"]}`)
+	expectStatus(t, rec, http.StatusBadRequest)
+	if got := decode[settingsErrorResponse](t, rec); got.Fields["listen_addrs"] != "UDP port 9995 is already in use by another program." {
+		t.Errorf("error = %+v", got)
+	}
+
+	rec = admin.do(http.MethodPut, "/api/settings/retention", `{"flow_days":7}`)
+	expectStatus(t, rec, http.StatusInternalServerError)
+	if got := decode[errorResponse](t, rec); got.Error != "could not apply the change: ClickHouse is unavailable" {
+		t.Errorf("error = %+v", got)
+	}
+	if got := svc.Get(); got.Retention.FlowDays != 30 || got.Collection.ListenAddrs[0] != ":2055" {
+		t.Errorf("failed changes were kept: %+v", got)
+	}
+}
+
+func TestSettingsShowOverriddenListenAddrs(t *testing.T) {
+	admin, _, _ := setupSettings(t, ServerInfo{FlowAddrsOverride: []string{"127.0.0.1:9995"}})
+	body := decode[settingsResponse](t, admin.do(http.MethodGet, "/api/settings", ""))
+	if !slices.Equal(body.Server.FlowAddrsOverride, []string{"127.0.0.1:9995"}) {
+		t.Errorf("override = %v", body.Server.FlowAddrsOverride)
+	}
+	if body.Server.FlowListening == nil || body.Server.FlowListenProblems == nil {
+		t.Error("flow_listening or flow_listen_problems is null, want an empty list")
+	}
+}

@@ -49,6 +49,7 @@ import {
   roleAttention,
   summarizeRolesByDevice,
 } from "@/lib/interfaces";
+import { formatDateTime, useTimeZone } from "@/lib/settings";
 
 export const Route = createFileRoute("/_app/devices")({
   loader: ({ context }) => context.queryClient.ensureQueryData(devicesQueryOptions),
@@ -141,6 +142,7 @@ function DevicesPage() {
 
 function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boolean }) {
   const queryClient = useQueryClient();
+  const timeZone = useTimeZone();
   const [dialog, setDialog] = useState<DialogState>(null);
   const interfaces = useQuery(allInterfacesQueryOptions);
   const roleSummaries = summarizeRolesByDevice(interfaces.data ?? []);
@@ -198,7 +200,7 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
               </TableCell>
               <TableCell
                 className="text-muted-foreground"
-                title={new Date(device.last_seen).toLocaleString()}
+                title={formatDateTime(device.last_seen, timeZone)}
               >
                 {formatAgo(device.last_seen)}
               </TableCell>
