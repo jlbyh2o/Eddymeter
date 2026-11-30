@@ -38,7 +38,7 @@ type pipeline struct {
 // startPipeline starts receiving flows. ctx bounds startup only; call stop
 // to shut the pipeline down.
 func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
-	pg *pgxpool.Pool, geo ingest.GeoLookup,
+	pg *pgxpool.Pool, geo ingest.GeoLookup, knownPort func(protocol uint8, port uint16) bool,
 ) (*pipeline, error) {
 	p := &pipeline{log: logger}
 
@@ -55,11 +55,11 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 	p.writer = ingest.NewWriter(clickhouse.NewFlowInserter(conn), ingest.WriterConfig{}, logger)
 	p.stopWriter, p.writerDone = goRun(p.writer.Run)
 
-	enricher := ingest.NewEnricher(geo)
+	// The enricher adds AS numbers and countries, scales counts by the
+	// sampling rate, and picks each record's service port.
+	enricher := ingest.NewEnricher(geo, ingest.WithKnownPorts(knownPort))
 	p.gate = ingest.NewGate(p.devices, flow.SinkFunc(func(records []flow.Record) {
 		enricher.Enrich(records)
-		// TODO(#33): set each record's service port once the filter
-		// language adds it to flow.Record.
 		p.writer.Push(records)
 	}))
 
