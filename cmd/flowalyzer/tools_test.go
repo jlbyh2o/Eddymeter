@@ -4,11 +4,11 @@ import "testing"
 
 func TestHealthURL(t *testing.T) {
 	tests := map[string]string{
-		":8080":          "http://127.0.0.1:8080/api/health",
-		"0.0.0.0:8080":   "http://127.0.0.1:8080/api/health",
-		"[::]:8080":      "http://127.0.0.1:8080/api/health",
-		"127.0.0.1:9000": "http://127.0.0.1:9000/api/health",
-		"[::1]:9000":     "http://[::1]:9000/api/health",
+		":8443":          "https://127.0.0.1:8443/api/health",
+		"0.0.0.0:8443":   "https://127.0.0.1:8443/api/health",
+		"[::]:8443":      "https://127.0.0.1:8443/api/health",
+		"127.0.0.1:9000": "https://127.0.0.1:9000/api/health",
+		"[::1]:9000":     "https://[::1]:9000/api/health",
 	}
 	for addr, want := range tests {
 		got, err := healthURL(addr)

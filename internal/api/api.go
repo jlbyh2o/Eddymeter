@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/version"
 )
 
@@ -32,30 +33,71 @@ type HealthCheck func(ctx context.Context) error
 
 // NewHandler returns the root HTTP handler. Requests under /api/ are handled
 // by the API; everything else is passed to ui. checks are run by the health
-// endpoint, keyed by component name.
-func NewHandler(logger *slog.Logger, ui http.Handler, checks map[string]HealthCheck) http.Handler {
-	rt := newRouter()
-	rt.handle(http.MethodGet, "/api/health", healthHandler(logger, checks))
+// endpoint, keyed by component name. authn checks sessions and roles.
+func NewHandler(logger *slog.Logger, ui http.Handler, checks map[string]HealthCheck, authn *auth.Service) http.Handler {
+	rt := newRouter(authn)
+	rt.public(http.MethodGet, "/api/health", healthHandler(logger, checks))
+	registerAuthRoutes(rt, logger, authn)
+	registerUserRoutes(rt, logger, authn)
 	rt.mux.HandleFunc("/api/", handleNotFound)
 	rt.mux.Handle("/", ui)
 
-	return logRequests(logger, securityHeaders(rt.mux))
+	return logRequests(logger, securityHeaders(crossOriginProtection(rt.mux)))
+}
+
+// crossOriginProtection rejects state-changing requests (POST, PUT, PATCH,
+// DELETE) that a browser sends on behalf of another site.
+//
+// Go's http.CrossOriginProtection is used instead of CSRF tokens. It relies
+// on the Sec-Fetch-Site header, which all current browsers send, and falls
+// back to comparing the Origin and Host headers. That protects the JSON API
+// without token plumbing in the single-page app. Two more layers back it up:
+// the session cookie is SameSite=Strict, so browsers do not attach it to
+// cross-site requests at all, and request bodies must be application/json,
+// which a cross-site HTML form cannot send.
+func crossOriginProtection(next http.Handler) http.Handler {
+	cop := http.NewCrossOriginProtection()
+	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusForbidden, errorResponse{Error: "cross-origin request rejected"})
+	}))
+	return cop.Handler(next)
 }
 
 // router wraps http.ServeMux so that a request to a known API path with the
 // wrong method gets 405 Method Not Allowed instead of falling through to the
 // /api/ catch-all and getting 404.
+//
+// Routes are registered with one of three access levels: public (no
+// sign-in), user (any signed-in user), or admin. Viewers can read, filter,
+// and export data, so read-only routes normally use user; anything that
+// changes configuration uses admin.
 type router struct {
 	mux     *http.ServeMux
+	authn   *auth.Service
 	allowed map[string][]string
 }
 
-func newRouter() *router {
-	return &router{mux: http.NewServeMux(), allowed: map[string][]string{}}
+func newRouter(authn *auth.Service) *router {
+	return &router{mux: http.NewServeMux(), authn: authn, allowed: map[string][]string{}}
 }
 
-func (rt *router) handle(method, path string, h http.HandlerFunc) {
-	rt.mux.HandleFunc(method+" "+path, h)
+// public registers a route that needs no sign-in.
+func (rt *router) public(method, path string, h http.HandlerFunc) {
+	rt.handle(method, path, h)
+}
+
+// user registers a route for any signed-in user.
+func (rt *router) user(method, path string, h http.HandlerFunc) {
+	rt.handle(method, path, rt.authn.RequireUser(h))
+}
+
+// admin registers a route for signed-in admins only.
+func (rt *router) admin(method, path string, h http.HandlerFunc) {
+	rt.handle(method, path, rt.authn.RequireAdmin(h))
+}
+
+func (rt *router) handle(method, path string, h http.Handler) {
+	rt.mux.Handle(method+" "+path, h)
 
 	if _, seen := rt.allowed[path]; !seen {
 		rt.mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {

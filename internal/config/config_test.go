@@ -31,6 +31,9 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
+	if cfg.HTTPSAddr != DefaultHTTPSAddr {
+		t.Errorf("HTTPSAddr = %q, want %q", cfg.HTTPSAddr, DefaultHTTPSAddr)
+	}
 	if cfg.HTTPAddr != DefaultHTTPAddr {
 		t.Errorf("HTTPAddr = %q, want %q", cfg.HTTPAddr, DefaultHTTPAddr)
 	}
@@ -47,17 +50,31 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadOverrides(t *testing.T) {
 	cfg, err := Load(env(map[string]string{
-		EnvHTTPAddr: "127.0.0.1:9000",
-		EnvLogLevel: "debug",
+		EnvHTTPSAddr: "127.0.0.1:9443",
+		EnvHTTPAddr:  "127.0.0.1:9000",
+		EnvLogLevel:  "debug",
 	}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
+	}
+	if cfg.HTTPSAddr != "127.0.0.1:9443" {
+		t.Errorf("HTTPSAddr = %q, want %q", cfg.HTTPSAddr, "127.0.0.1:9443")
 	}
 	if cfg.HTTPAddr != "127.0.0.1:9000" {
 		t.Errorf("HTTPAddr = %q, want %q", cfg.HTTPAddr, "127.0.0.1:9000")
 	}
 	if cfg.LogLevel != slog.LevelDebug {
 		t.Errorf("LogLevel = %v, want %v", cfg.LogLevel, slog.LevelDebug)
+	}
+}
+
+func TestLoadDisablesHTTPRedirect(t *testing.T) {
+	cfg, err := Load(env(map[string]string{EnvHTTPAddr: "off"}))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.HTTPAddr != "" {
+		t.Errorf("HTTPAddr = %q, want empty", cfg.HTTPAddr)
 	}
 }
 
@@ -107,15 +124,17 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 	}
 
 	tests := map[string]map[string]string{
-		"address without port":       {EnvHTTPAddr: "localhost"},
-		"unknown log level":          {EnvLogLevel: "verbose"},
-		"missing postgres URL":       {EnvPostgresURL: ""},
-		"missing clickhouse URL":     {EnvClickHouseURL: ""},
-		"wrong postgres scheme":      {EnvPostgresURL: "mysql://u@h/db"},
-		"wrong clickhouse scheme":    {EnvClickHouseURL: "http://u@h:8123/db"},
-		"missing password file":      {EnvPostgresPasswordFile: filepath.Join(dir, "nope")},
-		"empty password file":        {EnvClickHousePasswordFile: empty},
-		"password file without user": {EnvPostgresURL: "postgres://db:5432/flowalyzer", EnvPostgresPasswordFile: empty},
+		"address without port":        {EnvHTTPAddr: "localhost"},
+		"HTTPS address without port":  {EnvHTTPSAddr: "localhost:"},
+		"same HTTP and HTTPS address": {EnvHTTPSAddr: ":9000", EnvHTTPAddr: ":9000"},
+		"unknown log level":           {EnvLogLevel: "verbose"},
+		"missing postgres URL":        {EnvPostgresURL: ""},
+		"missing clickhouse URL":      {EnvClickHouseURL: ""},
+		"wrong postgres scheme":       {EnvPostgresURL: "mysql://u@h/db"},
+		"wrong clickhouse scheme":     {EnvClickHouseURL: "http://u@h:8123/db"},
+		"missing password file":       {EnvPostgresPasswordFile: filepath.Join(dir, "nope")},
+		"empty password file":         {EnvClickHousePasswordFile: empty},
+		"password file without user":  {EnvPostgresURL: "postgres://db:5432/flowalyzer", EnvPostgresPasswordFile: empty},
 	}
 	for name, vars := range tests {
 		t.Run(name, func(t *testing.T) {

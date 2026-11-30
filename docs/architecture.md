@@ -192,20 +192,27 @@ The standard deployment is Docker Compose with three containers:
 | `postgres` | Reachable only from the host. |
 | `clickhouse` | Reachable only from the host. |
 
-Default listener ports (changeable in the UI):
+Default listener ports:
 
 | Port | Use |
 |---|---|
-| TCP 8443 | Web UI over HTTPS |
+| TCP 8443 | Web UI and API over HTTPS |
 | TCP 8080 | Plain HTTP, redirecting to HTTPS |
 | UDP 2055 and 4739 | NetFlow and IPFIX |
 | UDP 6343 | sFlow |
+
+The web ports are unprivileged, so the container runs as a non-root user
+without extra capabilities. They are set with the `FLOWALYZER_HTTPS_ADDR` and
+`FLOWALYZER_HTTP_ADDR` environment variables (`host:port`); setting
+`FLOWALYZER_HTTP_ADDR` to `off` disables the redirect. The flow listener ports
+will be changeable in the UI.
 
 On first run:
 
 - database credentials are generated automatically,
 - a self-signed TLS certificate is created; an admin can upload a certificate
-  later.
+  later,
+- the web UI asks for the first admin account.
 
 Upgrades are `docker compose pull && docker compose up -d`. Schema migrations
 run automatically on startup.
@@ -225,6 +232,32 @@ directory next to `compose.yaml`):
   of files at most.
 - The query, part, and error log tables keep 7 days; the metric, trace, and
   profiling log tables, which grow by gigabytes a month, are turned off.
+
+## Accounts and security
+
+- **Accounts:** local accounts with two roles. Admins can do everything;
+  viewers can view, filter, and export data. There is always at least one
+  admin: the last admin cannot be demoted or deleted.
+- **Passwords:** hashed with argon2id (64 MiB, 3 passes, 4 lanes). The
+  parameters are stored with each hash, so they can be raised later and old
+  hashes are upgraded at the next sign-in. Passwords must be at least 12
+  characters.
+- **Sessions:** server-side. The browser holds a random token in an HttpOnly,
+  Secure, SameSite=Strict cookie; PostgreSQL stores only the token's SHA-256
+  hash. A session ends after 12 hours without use or 7 days after sign-in,
+  and changing or resetting a password ends the user's other sessions.
+- **Cross-site request forgery:** state-changing API requests from another
+  origin are rejected using the browser's `Sec-Fetch-Site` and `Origin`
+  headers, and request bodies must be JSON.
+- **Sign-in throttling:** after repeated failures, further attempts for that
+  username, or from that client address, are delayed, doubling up to 15
+  minutes. Failed sign-ins take the same time whether or not the account
+  exists.
+- **TLS:** on first run Flowalyzer generates a self-signed ECDSA P-256
+  certificate for the host's name and addresses and stores it in PostgreSQL.
+  It is valid for 397 days and is renewed automatically 30 days before it
+  expires. Because the certificate is self-signed, Flowalyzer does not send
+  HSTS headers, which would stop browsers from letting users accept it.
 
 ## Technology
 

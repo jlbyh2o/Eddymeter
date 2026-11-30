@@ -1,0 +1,24 @@
+import type { LinkProps } from "@tanstack/react-router";
+import type { Role } from "./auth";
+
+/** A link in the app's main navigation. */
+export interface NavItem {
+  to: NonNullable<LinkProps["to"]>;
+  label: string;
+  /** Roles that see the link; omit for everyone. */
+  roles?: Role[];
+}
+
+/**
+ * The main navigation, in display order. To add a page, create its route
+ * under src/routes/_app/ and add an entry here.
+ */
+export const navItems: NavItem[] = [
+  { to: "/", label: "Home" },
+  { to: "/users", label: "Users", roles: ["admin"] },
+];
+
+/** Returns the navigation items a user with role may see. */
+export function visibleNavItems(items: NavItem[], role: Role): NavItem[] {
+  return items.filter((item) => !item.roles || item.roles.includes(role));
+}

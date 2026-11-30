@@ -63,10 +63,16 @@ databases (PostgreSQL and ClickHouse) run in Docker.
    [Docker](https://docs.docker.com/engine/install/) with the Compose plugin,
    then run `mise install` in the repository to install the pinned tools.
 2. Start the Go service: `mise run dev`. This starts the development
-   databases first, applies database migrations, and listens on `:8080`.
+   databases first, applies database migrations, and serves HTTPS on `:8443`
+   with a self-signed certificate (plain HTTP on `:8080` redirects to it).
 3. In a second terminal, start the web UI: `mise run web:dev`. Open
    <http://localhost:5173>. The Vite dev server forwards `/api` requests to
-   the Go service.
+   the Go service over HTTPS, accepting its self-signed certificate.
+4. On a fresh database the UI asks you to create the first admin account.
+
+The session cookie is marked `Secure`. Browsers accept it from
+`http://localhost`, so use `localhost` (or `127.0.0.1`) for the dev server,
+not another host name.
 
 Other tasks (run `mise tasks` for the full list):
 
@@ -88,8 +94,9 @@ To use different ports, create a git-ignored `mise.local.toml`:
 ```toml
 [env]
 PORT = "5173"                                 # Vite dev server
-FLOWALYZER_HTTP_ADDR = "127.0.0.1:8080"       # Go service
-FLOWALYZER_API_URL = "http://127.0.0.1:8080"  # where Vite forwards /api
+FLOWALYZER_HTTPS_ADDR = "127.0.0.1:8443"      # Go service (HTTPS)
+FLOWALYZER_HTTP_ADDR = "127.0.0.1:8080"       # redirects to HTTPS; "off" disables it
+FLOWALYZER_API_URL = "https://127.0.0.1:8443" # where Vite forwards /api
 DEV_POSTGRES_PORT = "5432"
 DEV_CLICKHOUSE_NATIVE_PORT = "9000"
 DEV_CLICKHOUSE_HTTP_PORT = "8123"

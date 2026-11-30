@@ -20,6 +20,7 @@ import (
 //
 //nolint:gosec // These are variable names, not credentials.
 const (
+	EnvHTTPSAddr              = "FLOWALYZER_HTTPS_ADDR"
 	EnvHTTPAddr               = "FLOWALYZER_HTTP_ADDR"
 	EnvLogLevel               = "FLOWALYZER_LOG_LEVEL"
 	EnvPostgresURL            = "FLOWALYZER_POSTGRES_URL"
@@ -28,13 +29,23 @@ const (
 	EnvClickHousePasswordFile = "FLOWALYZER_CLICKHOUSE_PASSWORD_FILE"
 )
 
-// DefaultHTTPAddr is the address the web UI and API listen on when
-// FLOWALYZER_HTTP_ADDR is not set.
-const DefaultHTTPAddr = ":8080"
+// Default listen addresses. The web UI and API are served over HTTPS; the
+// plain HTTP listener only redirects to HTTPS. Both use unprivileged ports so
+// the service can run as a non-root user.
+const (
+	DefaultHTTPSAddr = ":8443"
+	DefaultHTTPAddr  = ":8080"
+)
+
+// Disabled is the value that turns off the plain HTTP redirect listener.
+const Disabled = "off"
 
 // Config holds the bootstrap settings.
 type Config struct {
-	// HTTPAddr is the host:port the web UI and API listen on.
+	// HTTPSAddr is the host:port the web UI and API listen on, over HTTPS.
+	HTTPSAddr string
+	// HTTPAddr is the host:port of the plain HTTP listener, which redirects
+	// to HTTPS. It is empty when the listener is disabled.
 	HTTPAddr string
 	// LogLevel is the minimum level written to the log.
 	LogLevel slog.Level
@@ -51,15 +62,27 @@ type Config struct {
 // overrides any password in the URL.
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
-		HTTPAddr: DefaultHTTPAddr,
-		LogLevel: slog.LevelInfo,
+		HTTPSAddr: DefaultHTTPSAddr,
+		HTTPAddr:  DefaultHTTPAddr,
+		LogLevel:  slog.LevelInfo,
 	}
 
-	if v := strings.TrimSpace(getenv(EnvHTTPAddr)); v != "" {
-		if _, _, err := net.SplitHostPort(v); err != nil {
-			return Config{}, fmt.Errorf("%s: %q is not a valid host:port address: %w", EnvHTTPAddr, v, err)
+	if v := strings.TrimSpace(getenv(EnvHTTPSAddr)); v != "" {
+		if err := validateAddr(v); err != nil {
+			return Config{}, fmt.Errorf("%s: %w", EnvHTTPSAddr, err)
+		}
+		cfg.HTTPSAddr = v
+	}
+	if v := strings.TrimSpace(getenv(EnvHTTPAddr)); strings.EqualFold(v, Disabled) {
+		cfg.HTTPAddr = ""
+	} else if v != "" {
+		if err := validateAddr(v); err != nil {
+			return Config{}, fmt.Errorf("%s: %w (use host:port, or %q to disable)", EnvHTTPAddr, err, Disabled)
 		}
 		cfg.HTTPAddr = v
+	}
+	if cfg.HTTPAddr != "" && cfg.HTTPAddr == cfg.HTTPSAddr {
+		return Config{}, fmt.Errorf("%s and %s must be different addresses", EnvHTTPSAddr, EnvHTTPAddr)
 	}
 
 	if v := strings.TrimSpace(getenv(EnvLogLevel)); v != "" {
@@ -79,6 +102,18 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// validateAddr checks a host:port listen address.
+func validateAddr(addr string) error {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("%q is not a valid host:port address: %w", addr, err)
+	}
+	if port == "" {
+		return fmt.Errorf("%q has no port", addr)
+	}
+	return nil
 }
 
 // databaseURL reads a required database URL and merges in the password from
