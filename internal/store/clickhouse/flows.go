@@ -138,6 +138,7 @@ var flowColumns = []flowColumn{
 	{"bytes", values(func(r *flow.Record) uint64 { return r.Bytes })},
 	{"packets", values(func(r *flow.Record) uint64 { return r.Packets })},
 	{"sampling_rate", values(func(r *flow.Record) uint32 { return r.SamplingRate })},
+	{"service_port", values(func(r *flow.Record) uint16 { return r.ServicePort })},
 }
 
 var insertFlowsQuery = func() string {

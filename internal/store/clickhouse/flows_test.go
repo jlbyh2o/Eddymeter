@@ -126,6 +126,7 @@ func TestInsertFlowsRoundTrip(t *testing.T) {
 		Bytes:             150000,
 		Packets:           100,
 		SamplingRate:      100,
+		ServicePort:       443,
 	}
 	v6 := flow.Record{
 		TimeReceived: received,
@@ -229,6 +230,16 @@ func TestInsertFlowsRoundTrip(t *testing.T) {
 	}
 	if got.srcMAC != 0 || got.srcCountry != "DE" || got.sr != 0 {
 		t.Errorf("fields = %+v", got)
+	}
+
+	for protocol, want := range map[uint8]uint16{6: 443, 17: 0} {
+		var port uint16
+		if err := conn.QueryRow(ctx, "SELECT service_port FROM flows WHERE protocol = ?", protocol).Scan(&port); err != nil {
+			t.Fatalf("read service_port: %v", err)
+		}
+		if port != want {
+			t.Errorf("service_port for protocol %d = %d, want %d", protocol, port, want)
+		}
 	}
 }
 
