@@ -73,6 +73,7 @@ Other tasks (run `mise tasks` for the full list):
 | `mise run lint` | Run golangci-lint, Biome, and the TypeScript type check |
 | `mise run fmt` | Format Go and web code |
 | `mise run build` | Build `bin/flowalyzer` with the web UI embedded |
+| `mise run licenses` | Check that dependency licenses are compatible with Apache-2.0 |
 
 To use different ports, create a git-ignored `mise.local.toml`:
 

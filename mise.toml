@@ -9,13 +9,12 @@ go = "1.27.4"
 node = "26.13.1"
 pnpm = "12.23.0"
 golangci-lint = "2.15.0"
+"go:github.com/google/go-licenses/v2" = "2.0.1"
 
 [tasks."web:install"]
 description = "Install web UI dependencies"
 dir = "web"
 run = "pnpm install --frozen-lockfile"
-sources = ["package.json", "pnpm-lock.yaml"]
-outputs = ["node_modules/.pnpm/lock.yaml"]
 
 [tasks."web:build"]
 description = "Build the web UI into web/dist"
@@ -53,6 +52,14 @@ run = [
   "golangci-lint run",
   "pnpm --dir web lint",
   "pnpm --dir web typecheck",
+]
+
+[tasks.licenses]
+description = "Check that dependency licenses are compatible with Apache-2.0"
+depends = ["web:install"]
+run = [
+  "go-licenses check ./... --allowed_licenses=Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC",
+  "node scripts/check-npm-licenses.mjs",
 ]
 
 [tasks.fmt]
