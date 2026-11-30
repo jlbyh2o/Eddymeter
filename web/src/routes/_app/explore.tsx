@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { InfoIcon, TriangleAlertIcon } from "lucide-react";
-import { useCallback, useEffect } from "react";
+import { DownloadIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ChartTypeToggle,
   GroupByPicker,
@@ -9,6 +9,7 @@ import {
   MetricPicker,
   TimeRangePicker,
 } from "@/components/explore/controls";
+import { ExportMenu, rawExportMessage } from "@/components/explore/export-menu";
 import { FilterBar } from "@/components/explore/filter-bar";
 import { TopTable } from "@/components/explore/top-table";
 import { TrafficChart } from "@/components/explore/traffic-chart";
@@ -31,6 +32,7 @@ import {
   viewFromSearch,
   withDirections,
 } from "@/lib/explore";
+import { type ExportSource, flowsExportURL, type RawExportSize } from "@/lib/export";
 import { formatTime } from "@/lib/format";
 import { useTimeZone } from "@/lib/settings";
 
@@ -109,6 +111,21 @@ function ExplorePage() {
   const addFilter = (cond: string) => setView({ filter: addCondition(view.filter, builder, cond) });
   // Don't show an earlier filter's report under a filter with errors.
   const result = current?.valid === false ? undefined : report.data;
+  // Export what is on screen, once it matches the current view.
+  const exportSource: ExportSource | undefined =
+    result && current?.valid && !report.isPlaceholderData
+      ? { result, filter: current.canonical, limit: view.limit }
+      : undefined;
+  // The last export's outcome, shown while the view is the one exported.
+  const [lastExport, setLastExport] = useState<{
+    url: string;
+    size?: RawExportSize;
+    error?: string;
+  }>();
+  const exportShown =
+    lastExport && exportSource && flowsExportURL(exportSource) === lastExport.url
+      ? lastExport
+      : undefined;
 
   return (
     <div className="space-y-4">
@@ -172,7 +189,23 @@ function ExplorePage() {
           />
           Include ignored interfaces
         </label>
+        <ExportMenu
+          source={exportSource}
+          onExport={(size) =>
+            exportSource && setLastExport({ url: flowsExportURL(exportSource), size })
+          }
+          onError={(error) =>
+            exportSource && setLastExport({ url: flowsExportURL(exportSource), error })
+          }
+        />
       </div>
+      <FormError message={exportShown?.error} />
+      {exportShown?.size && (
+        <Alert>
+          <DownloadIcon />
+          <AlertDescription>{rawExportMessage(exportShown.size)}</AlertDescription>
+        </Alert>
+      )}
 
       {current && !current.valid && view.filter !== "" && (
         <p className="text-sm text-muted-foreground">Fix the filter to see traffic.</p>

@@ -226,7 +226,12 @@ func serve() error {
 			},
 			DataDir: cfg.DataDir,
 		}),
-		api.WithFilter(logger, engine), api.WithExplore(logger, engine, reports)))
+		api.WithFilter(logger, engine), api.WithExplore(logger, engine, reports),
+		api.WithExport(logger, api.ExportOptions{
+			Engine: engine, Reports: reports, Records: api.ServiceRecords(reports),
+			RawRowCap: func() int { return appSettings.Get().Export.RawRowCap },
+			Location:  func() *time.Location { return appSettings.Get().Organization.Location() },
+		})))
 	httpsServer.TLSConfig = certs.TLSConfig()
 	servers := []*http.Server{httpsServer}
 

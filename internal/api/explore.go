@@ -68,45 +68,10 @@ func handleExploreQuery(logger *slog.Logger, eng *query.Engine, rep Reporter) ht
 		if !decodeJSON(w, r, &req) {
 			return
 		}
-		ereq := explore.Request{
-			GroupBy: req.GroupBy, Metric: req.Metric, Limit: req.Limit, IncludeIgnored: req.IncludeIgnored,
-		}
-		switch {
-		case req.Range != "":
-			d, ok := ParseRange(req.Range)
-			if !ok {
-				writeJSON(w, http.StatusBadRequest, errorResponse{Error: "range must be a number followed by m, h, or d, such as 1h"})
-				return
-			}
-			ereq.To = time.Now()
-			ereq.From = ereq.To.Add(-d)
-		case req.From != nil && req.To != nil:
-			ereq.From, ereq.To = *req.From, *req.To
-		default:
-			writeJSON(w, http.StatusBadRequest, errorResponse{Error: "set range, or from and to"})
+		ereq, ok := req.report(w, r, logger, eng)
+		if !ok {
 			return
 		}
-
-		// The filter: its JSON form, or text to parse.
-		if len(req.AST) > 0 && string(req.AST) != "null" {
-			f, ok := decodeFilterAST(w, req.AST)
-			if !ok {
-				return
-			}
-			ereq.Filter = f
-		} else if req.Filter != "" {
-			res, err := eng.Analyze(r.Context(), req.Filter)
-			if err != nil {
-				writeInternalError(w, logger, "parse filter", err)
-				return
-			}
-			if !res.OK() {
-				writeJSON(w, http.StatusBadRequest, problemsResponse{Error: "the filter has errors", Problems: res.Problems})
-				return
-			}
-			ereq.Filter = res.Filter
-		}
-
 		res, err := rep.Run(r.Context(), ereq)
 		if err != nil {
 			writeExploreError(w, logger, err)
@@ -114,6 +79,50 @@ func handleExploreQuery(logger *slog.Logger, eng *query.Engine, rep Reporter) ht
 		}
 		writeJSON(w, http.StatusOK, res)
 	}
+}
+
+// report converts the request to a report request. If the request is
+// invalid, it writes an error response and returns false.
+func (req exploreRequest) report(w http.ResponseWriter, r *http.Request, logger *slog.Logger, eng *query.Engine) (explore.Request, bool) {
+	ereq := explore.Request{
+		GroupBy: req.GroupBy, Metric: req.Metric, Limit: req.Limit, IncludeIgnored: req.IncludeIgnored,
+	}
+	switch {
+	case req.Range != "":
+		d, ok := ParseRange(req.Range)
+		if !ok {
+			writeJSON(w, http.StatusBadRequest, errorResponse{Error: "range must be a number followed by m, h, or d, such as 1h"})
+			return ereq, false
+		}
+		ereq.To = time.Now()
+		ereq.From = ereq.To.Add(-d)
+	case req.From != nil && req.To != nil:
+		ereq.From, ereq.To = *req.From, *req.To
+	default:
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "set range, or from and to"})
+		return ereq, false
+	}
+
+	// The filter: its JSON form, or text to parse.
+	if len(req.AST) > 0 && string(req.AST) != "null" {
+		f, ok := decodeFilterAST(w, req.AST)
+		if !ok {
+			return ereq, false
+		}
+		ereq.Filter = f
+	} else if req.Filter != "" {
+		res, err := eng.Analyze(r.Context(), req.Filter)
+		if err != nil {
+			writeInternalError(w, logger, "parse filter", err)
+			return ereq, false
+		}
+		if !res.OK() {
+			writeJSON(w, http.StatusBadRequest, problemsResponse{Error: "the filter has errors", Problems: res.Problems})
+			return ereq, false
+		}
+		ereq.Filter = res.Filter
+	}
+	return ereq, true
 }
 
 func writeExploreError(w http.ResponseWriter, logger *slog.Logger, err error) {
