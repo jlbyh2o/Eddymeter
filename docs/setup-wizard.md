@@ -23,7 +23,8 @@ until you install your own, so your browser asks you to accept it first.
 3. **Organization.** The organization's name and time zone. The time zone is
    suggested from your browser; reports show times in it for everyone.
 4. **Collection.** The UDP ports flows are received on (2055 and 4739 by
-   default) and how long flow records are kept (30 days by default). See
+   default) and how long flow records and hourly totals are kept (30 and
+   365 days by default). See
    [Settings](settings.md).
 5. **Reference data.** Flowalyzer downloads free AS and country data
    (DB-IP Lite) and keeps it up to date. The step shows the download's

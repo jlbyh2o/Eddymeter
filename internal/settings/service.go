@@ -158,9 +158,16 @@ func (s *Service) SetOrganization(ctx context.Context, o Organization) (Settings
 	return s.update(ctx, organizationFields, func(st *Settings) { st.Organization = o })
 }
 
-// SetRetention changes the retention section.
+// SetRetention changes the retention section. A zero (or omitted)
+// HourlyDays keeps the current hourly retention, raised to FlowDays if that
+// is longer, so clients that only know about flow retention keep working.
 func (s *Service) SetRetention(ctx context.Context, r Retention) (Settings, error) {
-	return s.update(ctx, retentionFields, func(st *Settings) { st.Retention = r })
+	return s.update(ctx, retentionFields, func(st *Settings) {
+		if r.HourlyDays == 0 {
+			r.HourlyDays = max(st.Retention.HourlyDays, r.FlowDays)
+		}
+		st.Retention = r
+	})
 }
 
 // SetCollection changes the flow collection section.

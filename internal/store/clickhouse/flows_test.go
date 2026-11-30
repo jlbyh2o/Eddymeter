@@ -62,7 +62,7 @@ func TestOrTime(t *testing.T) {
 func TestFlowTTLPattern(t *testing.T) {
 	engine := "MergeTree PARTITION BY toYYYYMMDD(time_received) ORDER BY (device_id) " +
 		"TTL time_received + toIntervalDay(45) SETTINGS ttl_only_drop_parts = 1"
-	m := flowTTLPattern.FindStringSubmatch(engine)
+	m := flowsTTL.pattern.FindStringSubmatch(engine)
 	if m == nil || m[1] != "45" {
 		t.Errorf("match = %q, want 45", m)
 	}
@@ -292,14 +292,14 @@ func TestSetFlowRetention(t *testing.T) {
 	if err := SetFlowRetention(ctx, db, DefaultFlowRetentionDays); err != nil {
 		t.Fatalf("SetFlowRetention(default): %v", err)
 	}
-	if days, err := flowRetentionDays(ctx, db); err != nil || days != DefaultFlowRetentionDays {
+	if days, err := retentionDays(ctx, db, flowsTTL); err != nil || days != DefaultFlowRetentionDays {
 		t.Fatalf("retention = %d, %v; want %d", days, err, DefaultFlowRetentionDays)
 	}
 
 	if err := SetFlowRetention(ctx, db, 7); err != nil {
 		t.Fatalf("SetFlowRetention(7): %v", err)
 	}
-	if days, err := flowRetentionDays(ctx, db); err != nil || days != 7 {
+	if days, err := retentionDays(ctx, db, flowsTTL); err != nil || days != 7 {
 		t.Errorf("retention = %d, %v; want 7", days, err)
 	}
 
@@ -311,6 +311,43 @@ func TestSetFlowRetention(t *testing.T) {
 	for _, days := range []int{0, -1, MaxFlowRetentionDays + 1} {
 		if err := SetFlowRetention(ctx, db, days); err == nil {
 			t.Errorf("SetFlowRetention(%d) succeeded, want an error", days)
+		}
+	}
+}
+
+func TestHourlyTTLPattern(t *testing.T) {
+	engine := "SummingMergeTree((bytes, packets, flows)) PARTITION BY toYYYYMM(hour) ORDER BY (device_id, hour) " +
+		"TTL hour + toIntervalDay(400) SETTINGS ttl_only_drop_parts = 1"
+	m := hourlyTTL.pattern.FindStringSubmatch(engine)
+	if m == nil || m[1] != "400" {
+		t.Errorf("match = %q, want 400", m)
+	}
+	if flowsTTL.pattern.MatchString(engine) {
+		t.Error("the flows TTL pattern matches the hourly table")
+	}
+}
+
+func TestSetHourlyRetention(t *testing.T) {
+	db, _ := openTestFlows(t)
+	ctx := context.Background()
+	t.Cleanup(func() { _ = SetHourlyRetention(context.Background(), db, DefaultHourlyRetentionDays) })
+
+	if days, err := retentionDays(ctx, db, hourlyTTL); err != nil || days != DefaultHourlyRetentionDays {
+		t.Fatalf("retention = %d, %v; want %d after migrating", days, err, DefaultHourlyRetentionDays)
+	}
+	if err := SetHourlyRetention(ctx, db, 730); err != nil {
+		t.Fatalf("SetHourlyRetention(730): %v", err)
+	}
+	if days, err := retentionDays(ctx, db, hourlyTTL); err != nil || days != 730 {
+		t.Errorf("retention = %d, %v; want 730", days, err)
+	}
+	// The raw table's TTL is untouched.
+	if days, err := retentionDays(ctx, db, flowsTTL); err != nil || days == 730 {
+		t.Errorf("flow retention = %d, %v", days, err)
+	}
+	for _, days := range []int{0, MaxHourlyRetentionDays + 1} {
+		if err := SetHourlyRetention(ctx, db, days); err == nil {
+			t.Errorf("SetHourlyRetention(%d) succeeded, want an error", days)
 		}
 	}
 }

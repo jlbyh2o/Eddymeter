@@ -445,11 +445,11 @@ func TestParseOnly(t *testing.T) {
 
 func TestFieldCatalog(t *testing.T) {
 	f, ok := query.LookupField("SRC.ADDR")
-	if !ok || f.Name != "src.addr" || f.Type != query.TypeAddr || !f.GroupBy || f.Rollup {
+	if !ok || f.Name != "src.addr" || f.Type != query.TypeAddr || !f.GroupBy || !f.Rollup {
 		t.Errorf("LookupField(src.addr) = %+v, %v", f, ok)
 	}
 	f, _ = query.LookupField("port")
-	if !f.EitherSide || f.GroupBy {
+	if !f.EitherSide || f.GroupBy || f.Rollup {
 		t.Errorf("port = %+v", f)
 	}
 	f, _ = query.LookupField("direction")

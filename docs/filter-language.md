@@ -282,6 +282,10 @@ name matched several ASes, that an interface name exists on several devices,
 that a network was normalized, or that `nat.dst.addr` is never set for IPv6
 traffic.
 
-Some fields, such as addresses and ports, need individual flow records,
-which are kept for a shorter time than hourly totals. Flowalyzer tells you
-when a filter needs them for the selected time range.
+Some fields need individual flow records, which are kept for a shorter time
+than hourly totals: client and post-NAT ports (`src.port`, `dst.port`,
+`port`, `nat.src.port`, `nat.dst.port`), `tcp.flags`, MAC addresses, and the
+per-record `bytes` and `packets`. A report that uses one of them reads flow
+records whatever its time range; every other field also works on hourly
+totals. The field catalog's `rollup` flag says which is which. See
+[Explore](explore.md#resolution).

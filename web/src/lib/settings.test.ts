@@ -12,7 +12,7 @@ import {
 function settingsWithZone(timeZone: string): Settings {
   return {
     organization: { name: "", time_zone: timeZone },
-    retention: { flow_days: 30 },
+    retention: { flow_days: 30, hourly_days: 365 },
     collection: { listen_addrs: [":2055"] },
     reference_data: { geo_source: "dbip-lite" },
     export: { raw_row_cap: 1_000_000 },

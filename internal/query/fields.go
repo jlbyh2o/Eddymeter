@@ -44,9 +44,9 @@ type Field struct {
 	Description string `json:"description"`
 	// GroupBy is true if the field is also valid as a group-by dimension.
 	GroupBy bool `json:"group_by"`
-	// Rollup is true if the field is expected to be available in the hourly
-	// rollup. A filter that uses a field without it needs raw flow records.
-	// The final list is settled when the rollup is built.
+	// Rollup is true if the field can be read from the hourly rollup: its
+	// SQL uses only HourlyColumns. A filter or group-by that uses a field
+	// without it needs raw flow records.
 	Rollup bool `json:"rollup"`
 	// Derived is true for fields computed at query time from other columns
 	// and from names (direction, roles, internal and remote host, labels).
@@ -127,13 +127,13 @@ func buildCatalog() []Field {
 			GroupBy:     true, Rollup: true, Derived: true},
 		Field{Name: "internal.host", Label: "Internal host", Type: TypeAddr, Operators: opsAddr, Hint: hintAddrNAT,
 			Description: "The endpoint on the inside of the conversation (the real host behind NAT for inbound traffic).",
-			GroupBy:     true, Derived: true, AcceptsNone: true},
+			GroupBy:     true, Rollup: true, Derived: true, AcceptsNone: true},
 		Field{Name: "remote.host", Label: "Remote host", Type: TypeAddr, Operators: opsAddr, Hint: hintAddrNAT,
 			Description: "The other endpoint of the conversation.",
-			GroupBy:     true, Derived: true, AcceptsNone: true},
+			GroupBy:     true, Rollup: true, Derived: true, AcceptsNone: true},
 		Field{Name: "internal.subnet", Label: "Internal subnet", Type: TypeLabel, Operators: opsNamed, Hint: hintLabel,
 			Description: "The subnet label of the internal host.",
-			GroupBy:     true, Derived: true, AcceptsNone: true},
+			GroupBy:     true, Rollup: true, Derived: true, AcceptsNone: true},
 		Field{Name: "remote.as", Label: "Remote AS", Type: TypeASN, Operators: opsASN, Hint: hintASN,
 			Description: "The AS of the remote host.",
 			GroupBy:     true, Rollup: true, Derived: true},
@@ -161,7 +161,7 @@ func buildCatalog() []Field {
 			Description: "The role of the output interface.", GroupBy: true, Rollup: true, Derived: true},
 	)
 
-	addrF := Field{Type: TypeAddr, Operators: opsAddr, Hint: hintAddr, Description: "The %s address as received.", GroupBy: true}
+	addrF := Field{Type: TypeAddr, Operators: opsAddr, Hint: hintAddr, Description: "The %s address as received.", GroupBy: true, Rollup: true}
 	add(pair("addr", "address", addrF)...)
 	add(either("addr", "Address", addrF, "src.addr", "dst.addr", "nat.src.addr", "nat.dst.addr"))
 
@@ -179,12 +179,12 @@ func buildCatalog() []Field {
 	add(either("country", "Country", countryF, "src.country", "dst.country"))
 
 	subnetF := Field{Type: TypeLabel, Operators: opsNamed, Hint: hintLabel,
-		Description: "The most specific subnet label covering the %s address.", GroupBy: true, Derived: true, AcceptsNone: true}
+		Description: "The most specific subnet label covering the %s address.", GroupBy: true, Rollup: true, Derived: true, AcceptsNone: true}
 	add(pair("subnet", "subnet", subnetF)...)
 	add(either("subnet", "Subnet", subnetF, "src.subnet", "dst.subnet"))
 
 	natAddr := Field{Name: "nat.src.addr", Label: "Post-NAT source address", Type: TypeAddr, Operators: opsAddr, Hint: hintAddrNAT,
-		Description: "The source address after NAT; none when the exporter doesn't report it.", GroupBy: true, AcceptsNone: true, natAddr: true}
+		Description: "The source address after NAT; none when the exporter doesn't report it.", GroupBy: true, Rollup: true, AcceptsNone: true, natAddr: true}
 	add(natAddr)
 	natAddr.Name, natAddr.Label = "nat.dst.addr", "Post-NAT destination address"
 	natAddr.Description = "The destination address after NAT; none when the exporter doesn't report it."
@@ -197,7 +197,7 @@ func buildCatalog() []Field {
 	)
 
 	vlanF := Field{Type: TypeUint, Operators: opsOrdered, Hint: "VLAN ID 1-4094, or none",
-		Description: "The %s VLAN ID.", GroupBy: true, AcceptsNone: true, max: 4095}
+		Description: "The %s VLAN ID.", GroupBy: true, Rollup: true, AcceptsNone: true, max: 4095}
 	add(pair("vlan", "VLAN", vlanF)...)
 	add(either("vlan", "VLAN", vlanF, "src.vlan", "dst.vlan"))
 
@@ -215,7 +215,7 @@ func buildCatalog() []Field {
 			Description: "TCP flags seen in the flow. = means exactly these flags; contains means at least these.",
 			GroupBy:     true, max: 255},
 		Field{Name: "ip.version", Label: "IP version", Type: TypeEnum, Operators: opsEquality, Values: IPVersions,
-			Hint: "4 or 6", Description: "The IP version of the flow.", GroupBy: true, Derived: true},
+			Hint: "4 or 6", Description: "The IP version of the flow.", GroupBy: true, Rollup: true, Derived: true},
 		Field{Name: "bytes", Label: "Bytes (per flow record)", Type: TypeUint, Operators: opsOrdered,
 			Hint:        "number, with an optional k, M, G, or T suffix (powers of 1000)",
 			Description: "The bytes in one flow record, already scaled by the sampling rate.", counts: true},

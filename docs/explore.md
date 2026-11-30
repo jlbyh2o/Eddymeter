@@ -17,9 +17,38 @@ Times are shown in the organization's time zone (see
 [Settings](settings.md)), or in your browser's time zone if none is set. A
 custom range is entered in that time zone too.
 
-Reports read individual flow records, which are kept for the flow retention
-period (30 days by default). A range that starts earlier is shortened to the
-retention period, with a notice.
+### Resolution
+
+Flowalyzer keeps two kinds of flow data, and each report picks one
+automatically:
+
+- **Flow records**, one per record an exporter sent, kept for the flow
+  retention period (30 days by default). Ranges of up to 48 hours read
+  them, with buckets as small as a minute.
+- **Hourly totals**, which add up bytes, packets, and flow records per hour
+  for each combination of device, interfaces, addresses (as received and
+  post-NAT), service port, protocol, AS, country, and VLAN. They are kept for
+  the hourly retention period (365 days by default). Ranges longer than 48
+  hours read them, and so does any range that starts before the oldest flow
+  record kept, however short.
+
+A report that reads hourly totals says **Hourly data** next to the chart's
+time range. Its range is widened to whole hours and its chart buckets are at
+least an hour. Totals are the same as from flow records over the same
+hours.
+
+Hourly totals don't keep client ports, post-NAT ports, TCP flags, MAC
+addresses, or the size of individual records. A report that filters or
+groups by one of those (such as `dst.port` or `tcp.flags`) always reads flow
+records, whatever its range, so a range that starts before the oldest record
+kept is shortened, with a notice naming the field. Every other field,
+including derived ones such as direction, internal host, remote AS, and
+subnet labels, works at both resolutions. The field catalog marks which
+fields hourly totals have (see [filter-language.md](filter-language.md)).
+
+A range that starts before the oldest hourly total kept is shortened to the
+hourly retention period, with a notice. Raw CSV exports always read flow
+records.
 
 ## Filter
 
@@ -153,7 +182,8 @@ A report request names a time range (`range`, such as `"1h"`, or `from` and
 `group_by`, `metric` (`bps`, `bytes`, `packets`, or `flows`), `limit`, and
 `include_ignored`. The response has the bucket times, each top group's
 totals and time series with friendly names and ready-made filter text, Other,
-the total, and notices. Filters are compiled to SQL only on the server.
+the total, notices, and `resolution`: `raw` for flow records or `hourly` for
+hourly totals. Filters are compiled to SQL only on the server.
 
 The export endpoints take the same settings as URL query parameters:
 `range` or `from` and `to`, `filter` (the filter text), `group_by`

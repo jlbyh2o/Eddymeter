@@ -72,7 +72,8 @@ func TestSettingsAPI(t *testing.T) {
 		body.Settings.Export.RawRowCap != 1_000_000 || body.Settings.ReferenceData.GeoSource != "dbip-lite" {
 		t.Errorf("default settings = %+v", body.Settings)
 	}
-	if body.Limits.MaxFlowRetentionDays != 365 || len(body.Limits.GeoSources) != 1 {
+	if body.Limits.MaxFlowRetentionDays != 365 || body.Limits.MaxHourlyRetentionDays != 3650 ||
+		body.Limits.MinHourlyRetentionDays != 7 || len(body.Limits.GeoSources) != 1 {
 		t.Errorf("limits = %+v", body.Limits)
 	}
 	s := body.Server

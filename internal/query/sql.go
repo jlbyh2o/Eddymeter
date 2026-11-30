@@ -2,6 +2,7 @@ package query
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -42,6 +43,21 @@ const (
 	//   attributes: name String ['']
 	DictASNames = "dict_as_names"
 )
+
+// HourlyColumns are the dimension columns of the hourly rollup table
+// (flows_hourly). They have the same names and types as in the flows
+// table, so every field's SQL works on both; a field has Rollup set exactly
+// when its SQL reads only these columns. The rollup's time column is hour,
+// and its counts are bytes, packets, and flows (the number of records).
+func HourlyColumns() []string {
+	return slices.Clone(hourlyColumns)
+}
+
+var hourlyColumns = []string{
+	"device_id", "in_if", "out_if",
+	"src_addr", "dst_addr", "nat_src_addr", "nat_dst_addr", "service_port", "protocol",
+	"src_as", "dst_as", "src_country", "dst_country", "src_vlan", "dst_vlan",
+}
 
 // Interface roles as stored in DictInterfaces.
 const (

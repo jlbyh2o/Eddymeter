@@ -249,6 +249,12 @@ function ExplorePage() {
                 <span className="ml-2 text-sm font-normal text-muted-foreground">
                   {formatTime(Date.parse(result.from), timeZone)} –{" "}
                   {formatTime(Date.parse(result.to), timeZone)}
+                  {result.resolution === "hourly" && (
+                    <span title="Long and older time ranges use hourly traffic totals, so the range is rounded to whole hours.">
+                      {" "}
+                      · Hourly data
+                    </span>
+                  )}
                   {report.isFetching && " · updating…"}
                 </span>
               </CardTitle>
