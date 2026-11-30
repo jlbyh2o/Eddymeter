@@ -45,6 +45,8 @@ for the design.
 - TOTP two-factor authentication
 - TLS certificate upload
 - "Update available" notice
+- Dark mode, following the system setting or chosen by each user
+- Layout that uses the full width of large screens
 
 ## Milestone 3: Polish and operations
 
