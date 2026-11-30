@@ -31,7 +31,7 @@ Signed-off-by: Your Name <you@example.com>
 ```
 
 Pull requests with unsigned commits can't be merged. To sign off commits you
-already made, run `git rebase --signoff main` and force-push your branch.
+already made, run `git rebase --signoff master` and force-push your branch.
 
 ## Original work only
 
