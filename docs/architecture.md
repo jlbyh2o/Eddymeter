@@ -113,7 +113,10 @@ components:
   ClickHouse dictionaries that queries read (see
   [Names are resolved at query time](#names-are-resolved-at-query-time)).
 - **Query engine:** turns filters into parameterized ClickHouse SQL and picks
-  raw or rolled-up data depending on the time range.
+  raw or rolled-up data depending on the time range. The Explore reports
+  (`internal/explore`) build on it: a time series and a top-N table per
+  request, with limits on run time, memory, and the number of groups (see
+  [Explore](explore.md)).
 - **API and UI:** a JSON API with session authentication, and a React
   single-page app.
 
@@ -283,8 +286,10 @@ Flowalyzer handles these with **interface roles**:
    the router's public address.
 4. **Counting once.** By default, reports count each conversation once and
    label its direction, so internet, internal, and router traffic can be
-   viewed separately or together. An "all records" mode shows every record
-   as exported, for troubleshooting.
+   viewed separately or together; "internet usage" means the outbound and
+   inbound directions. Records on interfaces marked `ignore` are left out
+   unless **Include ignored interfaces** is on, which counts every record as
+   exported, for troubleshooting.
 
 Roles are applied at query time, so correcting a role corrects historical
 reports.
@@ -303,7 +308,7 @@ nothing. Values autocomplete with friendly names. The filter language is
 parsed in one place, the backend, and compiled to parameterized SQL: fields
 map to fixed SQL expressions, and every value is a typed query parameter, so
 filter text never becomes SQL. See [filter-language.md](filter-language.md)
-for the full language.
+for the full language and [Explore](explore.md) for the page that uses it.
 
 ## Deployment
 

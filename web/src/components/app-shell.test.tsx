@@ -44,7 +44,7 @@ describe("AppShell", () => {
     expect(await screen.findByText("page content")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Alice/ })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "Home" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Explore" })).toBeInTheDocument();
   });
 
   it("hides user management from viewers", async () => {
