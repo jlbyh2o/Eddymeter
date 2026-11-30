@@ -1,0 +1,63 @@
+name: Bug report
+description: Something in Flowalyzer isn't working as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Please don't include
+        passwords, private IP plans, or other sensitive details from your
+        network.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem, and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Filter by ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Flowalyzer version
+      description: Shown in the web UI, or run `docker compose exec flowalyzer /flowalyzer version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How is Flowalyzer deployed?
+      options:
+        - Docker Compose (provided compose.yaml)
+        - Docker Compose (customized)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: exporter
+    attributes:
+      label: Flow exporters involved (if relevant)
+      description: Vendor, model, and firmware version of the devices sending flows, and the protocol (NetFlow v5/v9, IPFIX, sFlow).
+      placeholder: e.g. MikroTik RB5009, RouterOS 7.20, IPFIX
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: For example, the output of `docker compose logs flowalyzer`. Remove anything sensitive first.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this hasn't been reported yet.
+          required: true

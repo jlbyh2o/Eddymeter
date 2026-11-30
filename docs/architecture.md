@@ -150,7 +150,8 @@ Default listener ports (changeable in the UI):
 
 | Port | Use |
 |---|---|
-| TCP 443 | Web UI over HTTPS (80 redirects to it) |
+| TCP 8443 | Web UI over HTTPS |
+| TCP 8080 | Plain HTTP, redirecting to HTTPS |
 | UDP 2055 and 4739 | NetFlow and IPFIX |
 | UDP 6343 | sFlow |
 
