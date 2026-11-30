@@ -18,6 +18,11 @@ linters:
   exclusions:
     presets:
       - std-error-handling
+    rules:
+      # Tests use throwaway credentials and temporary files.
+      - path: _test\.go
+        linters:
+          - gosec
     paths:
       - web/node_modules
 

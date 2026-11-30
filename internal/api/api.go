@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -23,11 +24,18 @@ const contentSecurityPolicy = "default-src 'self'; " +
 	"form-action 'self'; " +
 	"frame-ancestors 'none'"
 
+// healthCheckTimeout bounds each dependency check in /api/health.
+const healthCheckTimeout = 2 * time.Second
+
+// HealthCheck reports whether a dependency, such as a database, is usable.
+type HealthCheck func(ctx context.Context) error
+
 // NewHandler returns the root HTTP handler. Requests under /api/ are handled
-// by the API; everything else is passed to ui.
-func NewHandler(logger *slog.Logger, ui http.Handler) http.Handler {
+// by the API; everything else is passed to ui. checks are run by the health
+// endpoint, keyed by component name.
+func NewHandler(logger *slog.Logger, ui http.Handler, checks map[string]HealthCheck) http.Handler {
 	rt := newRouter()
-	rt.handle(http.MethodGet, "/api/health", handleHealth)
+	rt.handle(http.MethodGet, "/api/health", healthHandler(logger, checks))
 	rt.mux.HandleFunc("/api/", handleNotFound)
 	rt.mux.Handle("/", ui)
 
@@ -66,12 +74,39 @@ func (rt *router) handle(method, path string, h http.HandlerFunc) {
 }
 
 type healthResponse struct {
-	Status  string `json:"status"`
-	Version string `json:"version"`
+	Status     string            `json:"status"`
+	Version    string            `json:"version"`
+	Components map[string]string `json:"components,omitempty"`
 }
 
-func handleHealth(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, healthResponse{Status: "ok", Version: version.Version})
+// healthHandler reports "ok" when every check passes, or "unavailable" with
+// HTTP 503 when any fails. Error details are logged, not returned, so the
+// endpoint does not leak internal information.
+func healthHandler(logger *slog.Logger, checks map[string]HealthCheck) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		resp := healthResponse{Status: "ok", Version: version.Version}
+		if len(checks) > 0 {
+			resp.Components = make(map[string]string, len(checks))
+		}
+		for name, check := range checks {
+			ctx, cancel := context.WithTimeout(r.Context(), healthCheckTimeout)
+			err := check(ctx)
+			cancel()
+			if err != nil {
+				logger.Warn("health check failed", slog.String("component", name), slog.Any("error", err))
+				resp.Components[name] = "unavailable"
+				resp.Status = "unavailable"
+				continue
+			}
+			resp.Components[name] = "ok"
+		}
+
+		status := http.StatusOK
+		if resp.Status != "ok" {
+			status = http.StatusServiceUnavailable
+		}
+		writeJSON(w, status, resp)
+	}
 }
 
 type errorResponse struct {

@@ -7,16 +7,25 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
+	"os"
 	"strings"
 )
 
 // Environment variable names.
+//
+//nolint:gosec // These are variable names, not credentials.
 const (
-	EnvHTTPAddr = "FLOWALYZER_HTTP_ADDR"
-	EnvLogLevel = "FLOWALYZER_LOG_LEVEL"
+	EnvHTTPAddr               = "FLOWALYZER_HTTP_ADDR"
+	EnvLogLevel               = "FLOWALYZER_LOG_LEVEL"
+	EnvPostgresURL            = "FLOWALYZER_POSTGRES_URL"
+	EnvPostgresPasswordFile   = "FLOWALYZER_POSTGRES_PASSWORD_FILE"
+	EnvClickHouseURL          = "FLOWALYZER_CLICKHOUSE_URL"
+	EnvClickHousePasswordFile = "FLOWALYZER_CLICKHOUSE_PASSWORD_FILE"
 )
 
 // DefaultHTTPAddr is the address the web UI and API listen on when
@@ -29,9 +38,17 @@ type Config struct {
 	HTTPAddr string
 	// LogLevel is the minimum level written to the log.
 	LogLevel slog.Level
+	// PostgresURL is the PostgreSQL connection URL, including the password.
+	PostgresURL string
+	// ClickHouseURL is the ClickHouse connection URL, including the password.
+	ClickHouseURL string
 }
 
 // Load reads the configuration using getenv, which is normally os.Getenv.
+//
+// A database password can be supplied in the URL itself or, preferably, in a
+// file named by the matching *_PASSWORD_FILE variable. A password file
+// overrides any password in the URL.
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		HTTPAddr: DefaultHTTPAddr,
@@ -51,5 +68,71 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
+	var err error
+	cfg.PostgresURL, err = databaseURL(getenv, EnvPostgresURL, EnvPostgresPasswordFile, "postgres", "postgresql")
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.ClickHouseURL, err = databaseURL(getenv, EnvClickHouseURL, EnvClickHousePasswordFile, "clickhouse")
+	if err != nil {
+		return Config{}, err
+	}
+
 	return cfg, nil
+}
+
+// databaseURL reads a required database URL and merges in the password from
+// the optional password file.
+func databaseURL(getenv func(string) string, urlVar, passwordFileVar string, schemes ...string) (string, error) {
+	raw := strings.TrimSpace(getenv(urlVar))
+	if raw == "" {
+		return "", fmt.Errorf("%s is required", urlVar)
+	}
+
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return "", fmt.Errorf("%s is not a valid URL", urlVar)
+	}
+	if !validScheme(u.Scheme, schemes) {
+		return "", fmt.Errorf("%s must use the %s:// scheme", urlVar, schemes[0])
+	}
+
+	path := strings.TrimSpace(getenv(passwordFileVar))
+	if path == "" {
+		return raw, nil
+	}
+	password, err := readPasswordFile(path)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", passwordFileVar, err)
+	}
+	username := ""
+	if u.User != nil {
+		username = u.User.Username()
+	}
+	if username == "" {
+		return "", fmt.Errorf("%s must include a user name when %s is set", urlVar, passwordFileVar)
+	}
+	u.User = url.UserPassword(username, password)
+	return u.String(), nil
+}
+
+func validScheme(scheme string, allowed []string) bool {
+	for _, s := range allowed {
+		if strings.EqualFold(scheme, s) {
+			return true
+		}
+	}
+	return false
+}
+
+func readPasswordFile(path string) (string, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // The path comes from the operator's configuration.
+	if err != nil {
+		return "", fmt.Errorf("read password file: %w", err)
+	}
+	password := strings.TrimRight(string(data), "\r\n")
+	if password == "" {
+		return "", errors.New("password file is empty")
+	}
+	return password, nil
 }

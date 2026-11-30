@@ -1,0 +1,98 @@
+# Flowalyzer for Docker Compose.
+#
+#   docker compose up -d
+#
+# Then open http://<this-server>:8080 in a browser.
+#
+# Settings below can be changed with environment variables or a .env file
+# next to this one, for example FLOWALYZER_HTTP_PORT=9090.
+name: flowalyzer
+
+services:
+  # Generates random database passwords on first start. Runs once and exits.
+  init:
+    image: ghcr.io/jlbyh2o/flowalyzer:${FLOWALYZER_VERSION:-latest}
+    command: ["init-secrets", "-dir", "/secrets"]
+    user: "0:0"
+    volumes:
+      - secrets:/secrets
+    restart: "no"
+
+  postgres:
+    image: postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_USER: flowalyzer
+      POSTGRES_DB: flowalyzer
+      POSTGRES_PASSWORD_FILE: /secrets/postgres_password
+    ports:
+      # Reachable only from this host, where Flowalyzer runs.
+      - "127.0.0.1:${FLOWALYZER_POSTGRES_PORT:-15432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - secrets:/secrets:ro
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "flowalyzer", "-d", "flowalyzer"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.11.6.4@sha256:75d29438e179971ced4dddf72e3afcf04a45862e98b51b7bb2017b76075155ee
+    environment:
+      CLICKHOUSE_USER: flowalyzer
+      CLICKHOUSE_DB: flowalyzer
+      CLICKHOUSE_PASSWORD_FILE: /secrets/clickhouse_password
+    ports:
+      # Reachable only from this host, where Flowalyzer runs.
+      - "127.0.0.1:${FLOWALYZER_CLICKHOUSE_PORT:-19000}:9000"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - secrets:/secrets:ro
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  flowalyzer:
+    image: ghcr.io/jlbyh2o/flowalyzer:${FLOWALYZER_VERSION:-latest}
+    # Host networking preserves the real source address of each flow
+    # exporter, which is how Flowalyzer identifies devices.
+    network_mode: host
+    environment:
+      FLOWALYZER_HTTP_ADDR: ":${FLOWALYZER_HTTP_PORT:-8080}"
+      FLOWALYZER_POSTGRES_URL: "postgres://flowalyzer@127.0.0.1:${FLOWALYZER_POSTGRES_PORT:-15432}/flowalyzer?sslmode=disable"
+      FLOWALYZER_POSTGRES_PASSWORD_FILE: /secrets/postgres_password
+      FLOWALYZER_CLICKHOUSE_URL: "clickhouse://flowalyzer@127.0.0.1:${FLOWALYZER_CLICKHOUSE_PORT:-19000}/flowalyzer"
+      FLOWALYZER_CLICKHOUSE_PASSWORD_FILE: /secrets/clickhouse_password
+    volumes:
+      - secrets:/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/flowalyzer", "healthcheck"]
+      interval: 15s
+      timeout: 10s
+      start_period: 2m
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  secrets:
+  postgres-data:
+  clickhouse-data:

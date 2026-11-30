@@ -1,0 +1,46 @@
+# Databases for local development. Start them with `mise run db:up`.
+# These use fixed, well-known credentials and must never be exposed beyond
+# this machine.
+name: flowalyzer-dev
+
+services:
+  postgres:
+    image: postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_USER: flowalyzer
+      POSTGRES_PASSWORD: flowalyzer
+      POSTGRES_DB: flowalyzer
+    ports:
+      - "127.0.0.1:${DEV_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "flowalyzer", "-d", "flowalyzer"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.11.6.4@sha256:75d29438e179971ced4dddf72e3afcf04a45862e98b51b7bb2017b76075155ee
+    environment:
+      CLICKHOUSE_USER: flowalyzer
+      CLICKHOUSE_PASSWORD: flowalyzer
+      CLICKHOUSE_DB: flowalyzer
+    ports:
+      - "127.0.0.1:${DEV_CLICKHOUSE_NATIVE_PORT:-9000}:9000"
+      - "127.0.0.1:${DEV_CLICKHOUSE_HTTP_PORT:-8123}:8123"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8123/ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres-data:
+  clickhouse-data:

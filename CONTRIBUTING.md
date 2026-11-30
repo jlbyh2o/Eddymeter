@@ -56,11 +56,14 @@ libraries that are unmaintained or deprecated.
 ## Development setup
 
 Flowalyzer uses [mise](https://mise.jdx.dev/) to pin its toolchain (Go,
-Node.js, pnpm, and golangci-lint) and to run project tasks.
+Node.js, pnpm, and golangci-lint) and to run project tasks. The development
+databases (PostgreSQL and ClickHouse) run in Docker.
 
-1. [Install mise](https://mise.jdx.dev/getting-started.html), then run
-   `mise install` in the repository to install the pinned tools.
-2. Start the Go service: `mise run dev`. It listens on `:8080` by default.
+1. Install [mise](https://mise.jdx.dev/getting-started.html) and
+   [Docker](https://docs.docker.com/engine/install/) with the Compose plugin,
+   then run `mise install` in the repository to install the pinned tools.
+2. Start the Go service: `mise run dev`. This starts the development
+   databases first, applies database migrations, and listens on `:8080`.
 3. In a second terminal, start the web UI: `mise run web:dev`. Open
    <http://localhost:5173>. The Vite dev server forwards `/api` requests to
    the Go service.
@@ -69,11 +72,16 @@ Other tasks (run `mise tasks` for the full list):
 
 | Task | What it does |
 |---|---|
-| `mise run test` | Run the Go and web tests |
+| `mise run test` | Run the Go and web tests (starts the development databases) |
 | `mise run lint` | Run golangci-lint, Biome, and the TypeScript type check |
 | `mise run fmt` | Format Go and web code |
 | `mise run build` | Build `bin/flowalyzer` with the web UI embedded |
 | `mise run licenses` | Check that dependency licenses are compatible with Apache-2.0 |
+| `mise run db:up` / `db:down` | Start or stop the development databases |
+| `mise run db:reset` | Delete the development databases' data and start fresh |
+
+The development databases use fixed credentials (`flowalyzer` /
+`flowalyzer`) and listen only on `127.0.0.1`.
 
 To use different ports, create a git-ignored `mise.local.toml`:
 
@@ -82,6 +90,28 @@ To use different ports, create a git-ignored `mise.local.toml`:
 PORT = "5173"                                 # Vite dev server
 FLOWALYZER_HTTP_ADDR = "127.0.0.1:8080"       # Go service
 FLOWALYZER_API_URL = "http://127.0.0.1:8080"  # where Vite forwards /api
+DEV_POSTGRES_PORT = "5432"
+DEV_CLICKHOUSE_NATIVE_PORT = "9000"
+DEV_CLICKHOUSE_HTTP_PORT = "8123"
+# If you change the database ports, update these URLs to match:
+FLOWALYZER_POSTGRES_URL = "postgres://flowalyzer:flowalyzer@127.0.0.1:5432/flowalyzer?sslmode=disable"
+FLOWALYZER_CLICKHOUSE_URL = "clickhouse://flowalyzer:flowalyzer@127.0.0.1:9000/flowalyzer"
+```
+
+### Database migrations
+
+Schema changes are versioned SQL files in
+`internal/store/postgres/migrations/` and
+`internal/store/clickhouse/migrations/`, applied automatically when
+Flowalyzer starts. Add a new file with the next number (for example
+`00002_devices.sql`) using [goose](https://github.com/pressly/goose)
+annotations. Never edit a migration that has been released.
+
+### Building the container image
+
+```sh
+docker build -t ghcr.io/jlbyh2o/flowalyzer:dev .
+FLOWALYZER_VERSION=dev docker compose -f deploy/compose.yaml up -d
 ```
 
 Please run `mise run lint` and `mise run test` before opening a pull request.
