@@ -354,9 +354,9 @@ run automatically on startup.
 Host requirements: x86_64 Linux with Docker, 4 GB RAM minimum (8 GB
 recommended), and disk sized for flow volume and retention.
 
-ClickHouse's defaults assume a large, dedicated server, so the Compose setup
-mounts settings for a small host from `deploy/clickhouse/` (keep that
-directory next to `compose.yaml`):
+ClickHouse's defaults assume a large, dedicated server, so `compose.yaml`
+includes settings for a small host (under `configs`, so the file works on its
+own):
 
 - ClickHouse uses at most half of the host's RAM; large queries spill to
   disk or fail rather than pushing the host into swap.

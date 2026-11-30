@@ -2,8 +2,8 @@
 #
 #   docker compose up -d
 #
-# Keep the clickhouse/ directory next to this file: it holds ClickHouse
-# settings that are mounted into the clickhouse container.
+# This file is all you need: ClickHouse's settings for a small host are
+# included below under "configs".
 #
 # Then open https://<this-server>:8443 in a browser. Flowalyzer creates a
 # self-signed certificate on first start, so the browser asks you to accept
@@ -58,13 +58,16 @@ services:
       nofile:
         soft: 262144
         hard: 262144
+    # Settings for a small host: memory limits, smaller caches, and bounded
+    # system logs. See docs/architecture.md.
+    configs:
+      - source: clickhouse-server
+        target: /etc/clickhouse-server/config.d/flowalyzer.xml
+      - source: clickhouse-users
+        target: /etc/clickhouse-server/users.d/flowalyzer.xml
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - secrets:/secrets:ro
-      # Settings for a small host: memory limits, smaller caches, and
-      # bounded system logs. See docs/architecture.md.
-      - ./clickhouse/config.d/flowalyzer.xml:/etc/clickhouse-server/config.d/flowalyzer.xml:ro
-      - ./clickhouse/users.d/flowalyzer.xml:/etc/clickhouse-server/users.d/flowalyzer.xml:ro
     depends_on:
       init:
         condition: service_completed_successfully
@@ -111,3 +114,120 @@ volumes:
   postgres-data:
   clickhouse-data:
   flowalyzer-data:
+
+configs:
+  clickhouse-server:
+    content: |
+      <!--
+        ClickHouse server settings for Flowalyzer.
+
+        The defaults assume a dedicated server with lots of memory. Flowalyzer runs
+        ClickHouse next to PostgreSQL and the Flowalyzer service on a host with 4 to
+        8 GB of RAM, so these overrides cap memory, shrink caches and background
+        pools, and keep the server's own logs from filling the disk.
+      -->
+      <clickhouse>
+          <!--
+            Memory. ClickHouse may use at most half of the host's RAM (or of the
+            container's memory limit, if one is set): 2 GB on a 4 GB host, 4 GB on
+            an 8 GB host. Queries that would exceed this fail instead of pushing the
+            host into swap; large GROUP BY and ORDER BY spill to disk first.
+          -->
+          <max_server_memory_usage_to_ram_ratio>0.5</max_server_memory_usage_to_ram_ratio>
+
+          <!-- Caches. The defaults allow several GB each. -->
+          <mark_cache_size>268435456</mark_cache_size>                     <!-- 256 MiB -->
+          <index_mark_cache_size>67108864</index_mark_cache_size>          <!-- 64 MiB -->
+          <primary_index_cache_size>134217728</primary_index_cache_size>   <!-- 128 MiB -->
+          <!-- Only used by queries that opt in, which Flowalyzer doesn't. -->
+          <uncompressed_cache_size>0</uncompressed_cache_size>
+          <query_cache>
+              <max_size_in_bytes>67108864</max_size_in_bytes>              <!-- 64 MiB -->
+          </query_cache>
+
+          <!--
+            Concurrency. A handful of people use Flowalyzer at once, and its writer
+            sends one insert at a time, so a few merge threads keep up easily.
+          -->
+          <max_concurrent_queries>50</max_concurrent_queries>
+          <background_pool_size>4</background_pool_size>
+          <background_common_pool_size>4</background_common_pool_size>
+          <background_move_pool_size>2</background_move_pool_size>
+          <background_fetches_pool_size>2</background_fetches_pool_size>
+          <background_schedule_pool_size>64</background_schedule_pool_size>
+          <!--
+            The merge pool now has 4 x 2 = 8 slots (background_pool_size times
+            background_merges_mutations_concurrency_ratio). Scale these thresholds,
+            which assume the default 32 slots, to match; ClickHouse refuses to start
+            if they exceed the pool size.
+          -->
+          <merge_tree>
+              <number_of_free_entries_in_pool_to_lower_max_size_of_merge>2</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
+              <number_of_free_entries_in_pool_to_execute_mutation>4</number_of_free_entries_in_pool_to_execute_mutation>
+              <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>4</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
+          </merge_tree>
+
+          <!--
+            Server log files live inside the container. Log warnings and errors
+            only, and keep at most 3 files of 100 MB each (the default keeps
+            10 x 1 GB of trace-level messages).
+          -->
+          <logger>
+              <level>warning</level>
+              <size>100M</size>
+              <count>3</count>
+          </logger>
+
+          <!--
+            System log tables. Keep the query, part, and error logs for a week,
+            which is enough for troubleshooting, and turn off the rest: they record
+            metrics and profiling data every second and grow by gigabytes a month.
+          -->
+          <query_log>
+              <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+          </query_log>
+          <part_log>
+              <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+          </part_log>
+          <error_log>
+              <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+          </error_log>
+
+          <asynchronous_insert_log remove="1"/>
+          <asynchronous_metric_log remove="1"/>
+          <background_schedule_pool_log remove="1"/>
+          <blob_storage_log remove="1"/>
+          <delta_lake_metadata_log remove="1"/>
+          <iceberg_metadata_log remove="1"/>
+          <instrumentation_trace_log remove="1"/>
+          <metric_log remove="1"/>
+          <opentelemetry_span_log remove="1"/>
+          <processors_profile_log remove="1"/>
+          <query_metric_log remove="1"/>
+          <query_thread_log remove="1"/>
+          <query_views_log remove="1"/>
+          <text_log remove="1"/>
+          <trace_log remove="1"/>
+      </clickhouse>
+  clickhouse-users:
+    content: |
+      <!--
+        Query settings for Flowalyzer, applied to every ClickHouse user through the
+        default settings profile.
+      -->
+      <clickhouse>
+          <profiles>
+              <default>
+                  <!--
+                    The sampling query profiler writes to system.trace_log, which is
+                    turned off in config.d/flowalyzer.xml. Turn the profiler off too
+                    so it costs nothing.
+                  -->
+                  <query_profiler_real_time_period_ns>0</query_profiler_real_time_period_ns>
+                  <query_profiler_cpu_time_period_ns>0</query_profiler_cpu_time_period_ns>
+                  <memory_profiler_step>0</memory_profiler_step>
+                  <!-- system.processors_profile_log is turned off as well. -->
+                  <log_processors_profiles>0</log_processors_profiles>
+              </default>
+          </profiles>
+      </clickhouse>
