@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/table";
 import type { ExploreResult, GroupValue, ResultRow } from "@/lib/explore";
 import { formatBytes, formatMetric, formatPercent, formatSI } from "@/lib/format";
-import { chartSeries, isDark, MAX_SERIES } from "./traffic-chart";
+import { useResolvedTheme } from "@/lib/theme";
+import { chartSeries, MAX_SERIES } from "./traffic-chart";
 
 type SortKey = "value" | "bytes" | "packets" | "flows" | `dim${number}`;
 
@@ -47,14 +48,15 @@ interface TopTableProps {
  */
 export function TopTable({ result, onFilter }: TopTableProps) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "value", desc: true });
+  const dark = useResolvedTheme() === "dark";
   const colors = useMemo(() => {
     const m = new Map<ResultRow, string>();
-    const series = chartSeries(result, isDark());
+    const series = chartSeries(result, dark);
     result.rows.slice(0, MAX_SERIES).forEach((r, i) => {
       m.set(r, series[i]?.color ?? "transparent");
     });
     return m;
-  }, [result]);
+  }, [result, dark]);
   // Rows are keyed by their position in the report, which identifies them
   // even when two rows show the same values (one ifIndex on two devices).
   const keys = useMemo(() => new Map(result.rows.map((r, i) => [r, i])), [result]);

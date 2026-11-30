@@ -10,6 +10,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 import type { ChartType, ExploreResult } from "@/lib/explore";
 import { formatMetric, formatTime } from "@/lib/format";
+import { useResolvedTheme } from "@/lib/theme";
 
 echarts.use([
   LineChart,
@@ -98,10 +99,28 @@ export function tooltipHTML(
   return head + lines.join("<br/>");
 }
 
-/** Reports whether the page uses the dark theme. */
-export function isDark(): boolean {
-  return document.documentElement.classList.contains("dark");
-}
+/**
+ * Chart chrome for each theme, matching the UI's color tokens (ECharts
+ * draws on a canvas, which can't use the CSS variables directly).
+ */
+const CHART_THEMES = {
+  light: {
+    text: "#666666",
+    grid: "#e5e5e5",
+    pointer: "#a3a3a3",
+    surface: "#ffffff",
+    tooltip: { background: "#ffffff", border: "#e5e5e5", text: "#0a0a0a" },
+    pageIcon: { active: "#525252", inactive: "#d4d4d4" },
+  },
+  dark: {
+    text: "#a1a1a1",
+    grid: "#2e2e2e",
+    pointer: "#737373",
+    surface: "#171717",
+    tooltip: { background: "#262626", border: "#404040", text: "#fafafa" },
+    pageIcon: { active: "#d4d4d4", inactive: "#525252" },
+  },
+};
 
 interface TrafficChartProps {
   result: ExploreResult;
@@ -117,6 +136,7 @@ interface TrafficChartProps {
  * Other. Dragging across the chart zooms the time range.
  */
 export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartProps) {
+  const dark = useResolvedTheme() === "dark";
   const el = useRef<HTMLDivElement>(null);
   const inst = useRef<echarts.ECharts | null>(null);
   const zoom = useRef(onZoom);
@@ -150,10 +170,8 @@ export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartPr
     if (!c) {
       return;
     }
-    const dark = isDark();
-    const text = dark ? "#9c9c9c" : "#666666";
-    const grid = dark ? "#2e2e2e" : "#ececec";
-    const surface = dark ? "#191919" : "#ffffff";
+    const theme = dark ? CHART_THEMES.dark : CHART_THEMES.light;
+    const { text, grid, surface } = theme;
     const series = chartSeries(result, dark);
     const metric = result.metric;
     const from = Date.parse(result.from);
@@ -162,6 +180,8 @@ export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartPr
     c.setOption(
       {
         animation: false,
+        backgroundColor: "transparent",
+        textStyle: { color: text },
         grid: {
           left: 8,
           right: 16,
@@ -175,10 +195,16 @@ export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartPr
           type: "scroll",
           textStyle: { color: text },
           icon: "roundRect",
+          pageTextStyle: { color: text },
+          pageIconColor: theme.pageIcon.active,
+          pageIconInactiveColor: theme.pageIcon.inactive,
         },
         tooltip: {
           trigger: "axis",
-          axisPointer: { type: "line" },
+          axisPointer: { type: "line", lineStyle: { color: theme.pointer } },
+          backgroundColor: theme.tooltip.background,
+          borderColor: theme.tooltip.border,
+          textStyle: { color: theme.tooltip.text },
           formatter: (params: unknown) => tooltipHTML(params, metric, timeZone),
         },
         xAxis: {
@@ -225,7 +251,7 @@ export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartPr
       key: "brush",
       brushOption: { brushType: "lineX", brushMode: "single" },
     });
-  }, [result, chart, timeZone]);
+  }, [result, chart, timeZone, dark]);
 
   return (
     <div

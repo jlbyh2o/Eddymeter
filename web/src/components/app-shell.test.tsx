@@ -5,9 +5,10 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import type { User } from "@/lib/auth";
+import { setTheme, THEME_STORAGE_KEY } from "@/lib/theme";
 import { AppShell } from "./app-shell";
 
 function renderShell(user: User) {
@@ -39,6 +40,10 @@ const base: User = {
 };
 
 describe("AppShell", () => {
+  afterEach(() => {
+    setTheme("system");
+  });
+
   it("shows the page, the user, and the navigation", async () => {
     renderShell(base);
     expect(await screen.findByText("page content")).toBeInTheDocument();
@@ -57,5 +62,24 @@ describe("AppShell", () => {
     renderShell({ ...base, role: "admin" });
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Users" })).toBeInTheDocument();
+  });
+
+  it("switches the theme from the user menu and remembers it", async () => {
+    renderShell(base);
+    fireEvent.click(await screen.findByRole("button", { name: /Alice/ }));
+    const system = await screen.findByRole("menuitemradio", { name: "System" });
+    expect(system).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+    expect(document.documentElement).toHaveClass("dark");
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(await screen.findByRole("menuitemradio", { name: "Dark" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Light" }));
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
   });
 });
