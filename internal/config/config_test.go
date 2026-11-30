@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -49,6 +50,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.DataDir != DefaultDataDir {
 		t.Errorf("DataDir = %q, want %q", cfg.DataDir, DefaultDataDir)
 	}
+	if cfg.FlowAddrs != nil {
+		t.Errorf("FlowAddrs = %q, want nil", cfg.FlowAddrs)
+	}
 }
 
 func TestLoadOverrides(t *testing.T) {
@@ -57,6 +61,7 @@ func TestLoadOverrides(t *testing.T) {
 		EnvHTTPAddr:  "127.0.0.1:9000",
 		EnvLogLevel:  "debug",
 		EnvDataDir:   " /srv/flowalyzer/data/ ",
+		EnvFlowAddrs: " 127.0.0.1:2055, [::1]:4739 ,",
 	}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -72,6 +77,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.DataDir != "/srv/flowalyzer/data" {
 		t.Errorf("DataDir = %q, want %q", cfg.DataDir, "/srv/flowalyzer/data")
+	}
+	if want := []string{"127.0.0.1:2055", "[::1]:4739"}; !slices.Equal(cfg.FlowAddrs, want) {
+		t.Errorf("FlowAddrs = %q, want %q", cfg.FlowAddrs, want)
 	}
 }
 
@@ -135,6 +143,9 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		"HTTPS address without port":  {EnvHTTPSAddr: "localhost:"},
 		"same HTTP and HTTPS address": {EnvHTTPSAddr: ":9000", EnvHTTPAddr: ":9000"},
 		"unknown log level":           {EnvLogLevel: "verbose"},
+		"flow address without port":   {EnvFlowAddrs: ":2055,localhost"},
+		"duplicate flow address":      {EnvFlowAddrs: ":2055,:2055"},
+		"no flow addresses":           {EnvFlowAddrs: " , "},
 		"missing postgres URL":        {EnvPostgresURL: ""},
 		"missing clickhouse URL":      {EnvClickHouseURL: ""},
 		"wrong postgres scheme":       {EnvPostgresURL: "mysql://u@h/db"},

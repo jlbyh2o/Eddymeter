@@ -36,7 +36,8 @@ COPY --from=go /out/flowalyzer /flowalyzer
 # volume here; a new volume takes this directory's owner.
 COPY --from=go --chown=nonroot:nonroot /out/data /var/lib/flowalyzer
 USER nonroot:nonroot
-# HTTPS for the web UI and API, and plain HTTP that redirects to it.
-EXPOSE 8443 8080
+# HTTPS for the web UI and API, plain HTTP that redirects to it, and
+# NetFlow/IPFIX. Compose uses host networking, so these are informational.
+EXPOSE 8443 8080 2055/udp 4739/udp
 ENTRYPOINT ["/flowalyzer"]
 CMD ["serve"]

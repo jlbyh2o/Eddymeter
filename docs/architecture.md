@@ -63,8 +63,22 @@ components:
   - Byte and packet counts are stored as reported, along with the sampling
     rate (from the record, options data, or the NetFlow v5 header).
 - **Device gate:** exporters are identified by source IP.
-  - A new exporter appears in the UI as *pending*, and its flows are discarded
-    until an admin approves it.
+  - A new exporter appears on the Devices page as *pending*, with its
+    address, export protocol, and packet rate, within a few seconds of its
+    first flows. Its flows are discarded until an admin approves it and gives
+    it a name. An admin can instead *ignore* it, which keeps discarding its
+    flows without listing it as waiting.
+  - Approved devices get a numeric ID that is stored with each of their
+    flows; names are looked up at query time, so renaming a device renames
+    it in every report, past flows included. IDs are never reused.
+  - The gate checks an in-memory copy of each device's status, so it never
+    waits on the database. Approving, ignoring, or deleting a device takes
+    effect immediately.
+  - Each device's last-seen time, packet rate, and flow rate are saved every
+    30 seconds. The Devices page also shows the collector's live counters,
+    such as decode errors.
+  - Deleting a device forgets it; if it is still sending, it comes back as a
+    new pending device.
   - This keeps setup simple without accepting data from anything on the
     network.
 - **Enricher:** adds facts that are true at the time of the flow: AS number
@@ -256,8 +270,11 @@ Default listener ports:
 The web ports are unprivileged, so the container runs as a non-root user
 without extra capabilities. They are set with the `FLOWALYZER_HTTPS_ADDR` and
 `FLOWALYZER_HTTP_ADDR` environment variables (`host:port`); setting
-`FLOWALYZER_HTTP_ADDR` to `off` disables the redirect. The flow listener ports
-will be changeable in the UI.
+`FLOWALYZER_HTTP_ADDR` to `off` disables the redirect. The flow listeners
+are set with `FLOWALYZER_FLOW_ADDRS`, a comma-separated list of UDP
+`host:port` addresses (default `:2055,:4739`); every listener accepts
+NetFlow v5, v9, and IPFIX. The flow listener ports will be changeable in the
+UI.
 
 On first run:
 

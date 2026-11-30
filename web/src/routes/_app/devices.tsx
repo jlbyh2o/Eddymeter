@@ -1,0 +1,211 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { EllipsisIcon } from "lucide-react";
+import { useState } from "react";
+import { DeleteDeviceDialog, DeviceNameDialog } from "@/components/device-dialogs";
+import { errorText, FormError } from "@/components/form-error";
+import { PendingDevices } from "@/components/pending-devices";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  type Device,
+  type DeviceStatus,
+  devicesQueryKey,
+  devicesQueryOptions,
+  formatAgo,
+  formatRate,
+  ignoreDevice,
+  partitionDevices,
+  unignoreDevice,
+} from "@/lib/devices";
+
+export const Route = createFileRoute("/_app/devices")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(devicesQueryOptions),
+  component: DevicesPage,
+});
+
+const statusLabels: Record<DeviceStatus, string> = {
+  pending: "Pending",
+  approved: "Approved",
+  ignored: "Ignored",
+};
+
+type DialogState = { kind: "approve" | "rename" | "delete"; device: Device } | null;
+
+function DevicesPage() {
+  const { user } = Route.useRouteContext();
+  const canManage = user.role === "admin";
+  const devices = useQuery(devicesQueryOptions);
+  const { pending, others } = partitionDevices(devices.data ?? []);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Devices</h1>
+        <p className="text-muted-foreground">
+          Routers and switches that send flows to Flowalyzer. Flows from a device are stored only
+          after an admin approves it.
+        </p>
+      </div>
+
+      <FormError message={errorText(devices.error)} />
+
+      <Card className={pending.length > 0 ? "ring-2 ring-primary/40" : undefined}>
+        <CardHeader>
+          <CardTitle>
+            Waiting for approval
+            {pending.length > 0 && <Badge className="ml-2">{pending.length}</Badge>}
+          </CardTitle>
+          <CardDescription>
+            New devices appear here when they start sending flows. Their flows are discarded until
+            {canManage ? " you approve them" : " an admin approves them"}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <PendingDevices devices={pending} canManage={canManage} />
+        </CardContent>
+      </Card>
+
+      <DeviceTable devices={others} canManage={canManage} />
+    </div>
+  );
+}
+
+function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boolean }) {
+  const queryClient = useQueryClient();
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const statusChange = useMutation({
+    mutationFn: ({ device, action }: { device: Device; action: "ignore" | "unignore" }) =>
+      action === "ignore" ? ignoreDevice(device.id) : unignoreDevice(device.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: devicesQueryKey }),
+  });
+
+  if (devices.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-lg font-semibold tracking-tight">All devices</h2>
+      <FormError message={errorText(statusChange.error)} />
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Address</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Last seen</TableHead>
+            <TableHead className="text-right">Flow rate</TableHead>
+            <TableHead className="text-right">Decode errors</TableHead>
+            {canManage && (
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {devices.map((device) => (
+            <TableRow key={device.id}>
+              <TableCell className="font-medium">{device.name || "—"}</TableCell>
+              <TableCell className="font-mono">{device.address}</TableCell>
+              <TableCell>
+                <Badge variant={device.status === "approved" ? "default" : "secondary"}>
+                  {statusLabels[device.status]}
+                </Badge>
+              </TableCell>
+              <TableCell
+                className="text-muted-foreground"
+                title={new Date(device.last_seen).toLocaleString()}
+              >
+                {formatAgo(device.last_seen)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatRate(device.flow_rate)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {device.live ? device.live.decode_errors.toLocaleString() : "—"}
+              </TableCell>
+              {canManage && (
+                <TableCell>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={<Button variant="ghost" size="icon-sm" />}
+                      aria-label={`Actions for ${device.name || device.address}`}
+                    >
+                      <EllipsisIcon />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      {device.status === "approved" ? (
+                        <>
+                          <DropdownMenuItem onClick={() => setDialog({ kind: "rename", device })}>
+                            Rename…
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => statusChange.mutate({ device, action: "ignore" })}
+                          >
+                            Ignore
+                          </DropdownMenuItem>
+                        </>
+                      ) : (
+                        <>
+                          <DropdownMenuItem onClick={() => setDialog({ kind: "approve", device })}>
+                            Approve…
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => statusChange.mutate({ device, action: "unignore" })}
+                          >
+                            Move to pending
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setDialog({ kind: "delete", device })}
+                      >
+                        Delete…
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+
+      {(dialog?.kind === "approve" || dialog?.kind === "rename") && (
+        <DeviceNameDialog
+          device={dialog.device}
+          mode={dialog.kind}
+          open
+          onOpenChange={(open) => !open && setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "delete" && (
+        <DeleteDeviceDialog
+          device={dialog.device}
+          open
+          onOpenChange={(open) => !open && setDialog(null)}
+        />
+      )}
+    </div>
+  );
+}

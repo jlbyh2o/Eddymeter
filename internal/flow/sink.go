@@ -6,3 +6,9 @@ package flow
 type Sink interface {
 	Push(records []Record)
 }
+
+// SinkFunc adapts a function to a Sink.
+type SinkFunc func(records []Record)
+
+// Push implements Sink.
+func (f SinkFunc) Push(records []Record) { f(records) }
