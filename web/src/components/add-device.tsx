@@ -67,9 +67,9 @@ export function GenericExporterGuidance() {
           separately, enable export in one direction only (ingress), so traffic isn't counted twice.
         </li>
         <li>
-          For sFlow, sample ingress traffic on the ports you want to see, about 1 in 1,000 packets on
-          1 Gb/s ports and 1 in 10,000 on 10 Gb/s ports (fewer on quiet networks, such as 1 in 256).
-          Flowalyzer scales the samples by the sampling rate.
+          For sFlow, sample ingress traffic on the ports you want to see, about 1 in 1,000 packets
+          on 1 Gb/s ports and 1 in 10,000 on 10 Gb/s ports (more often on quiet networks, such as 1
+          in 256). Flowalyzer scales the samples by the sampling rate.
         </li>
         <li>
           Point the device at one address and port only; sending the same flows twice doubles the
