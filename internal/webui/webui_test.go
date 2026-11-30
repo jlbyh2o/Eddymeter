@@ -49,13 +49,13 @@ func TestServesAssetsWithLongCache(t *testing.T) {
 	}
 }
 
-func TestServesOtherFilesWithoutLongCache(t *testing.T) {
+func TestServesOtherFilesWithShortCache(t *testing.T) {
 	rec := get(t, newHandler(testFS()), http.MethodGet, "/favicon.svg")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200", rec.Code)
 	}
-	if got := rec.Header().Get("Cache-Control"); got != "" {
-		t.Errorf("Cache-Control %q, want none", got)
+	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=3600" {
+		t.Errorf("Cache-Control %q, want public, max-age=3600", got)
 	}
 }
 

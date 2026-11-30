@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { isUnauthorized } from "./lib/api";
 import { meQueryKey } from "./lib/auth";
+import { initTheme } from "./lib/theme";
 import { routeTree } from "./routeTree.gen";
 import "./index.css";
 
@@ -40,6 +41,8 @@ declare module "@tanstack/react-router" {
     router: typeof router;
   }
 }
+
+initTheme();
 
 const root = document.getElementById("root");
 if (!root) {

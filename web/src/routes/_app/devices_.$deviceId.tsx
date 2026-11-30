@@ -86,7 +86,7 @@ function DeviceInterfaces({ device, canManage }: { device: Device; canManage: bo
     <Card>
       <CardHeader>
         <CardTitle>Interfaces</CardTitle>
-        <CardDescription>
+        <CardDescription className="max-w-4xl">
           Each interface's role tells Flowalyzer which way traffic goes: from a LAN to a WAN
           interface is outbound, from a WAN to a LAN interface is inbound. WAN faces the internet,
           LAN faces your internal networks, and Ignore leaves an interface's traffic out. Flowalyzer

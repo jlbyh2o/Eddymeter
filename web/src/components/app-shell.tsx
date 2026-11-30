@@ -1,6 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDownIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  KeyRoundIcon,
+  LogOutIcon,
+  MonitorIcon,
+  MoonIcon,
+  SunIcon,
+} from "lucide-react";
 import type * as React from "react";
 import { DbipAttribution } from "@/components/dbip-attribution";
 import { Button } from "@/components/ui/button";
@@ -10,28 +17,34 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { displayName, logout, type User } from "@/lib/auth";
 import { navItems, visibleNavItems } from "@/lib/nav";
+import { setTheme, type Theme, themeOptions, useTheme } from "@/lib/theme";
 
 /** The layout for signed-in pages: a header with navigation and a user menu. */
 export function AppShell({ user, children }: { user: User; children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-          <Link to="/" className="font-semibold tracking-tight">
+        <div className="flex h-14 items-center gap-3 px-4 sm:gap-6 sm:px-6">
+          <Link to="/" className="shrink-0 font-semibold tracking-tight">
             Flowalyzer
           </Link>
-          <nav aria-label="Main" className="flex flex-1 items-center gap-1">
+          <nav
+            aria-label="Main"
+            className="-m-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1"
+          >
             {visibleNavItems(navItems, user.role).map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
                 activeOptions={{ exact: item.to === "/" }}
-                className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-muted data-[status=active]:font-medium data-[status=active]:text-foreground"
+                className="shrink-0 rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-muted data-[status=active]:font-medium data-[status=active]:text-foreground"
               >
                 {item.label}
               </Link>
@@ -40,8 +53,8 @@ export function AppShell({ user, children }: { user: User; children: React.React
           <UserMenu user={user} />
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
-      <footer className="mx-auto max-w-6xl px-4 pb-6">
+      <main className="px-4 py-8 sm:px-6">{children}</main>
+      <footer className="px-4 pb-6 sm:px-6">
         <DbipAttribution />
       </footer>
     </div>
@@ -83,7 +96,36 @@ function UserMenu({ user }: { user: User }) {
           <LogOutIcon />
           Sign out
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <ThemeChoice />
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+const themeIcons: Record<Theme, React.ComponentType> = {
+  light: SunIcon,
+  dark: MoonIcon,
+  system: MonitorIcon,
+};
+
+/** The Light / Dark / System choice, saved in this browser. */
+function ThemeChoice() {
+  const theme = useTheme();
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Theme</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as Theme)}>
+        {themeOptions.map((o) => {
+          const Icon = themeIcons[o.value];
+          return (
+            <DropdownMenuRadioItem key={o.value} value={o.value}>
+              <Icon />
+              {o.label}
+            </DropdownMenuRadioItem>
+          );
+        })}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
   );
 }

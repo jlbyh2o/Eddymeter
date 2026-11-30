@@ -37,9 +37,15 @@ func newHandler(fsys fs.FS) http.Handler {
 		}
 
 		// Vite puts content-hashed build output under assets/, so those
-		// files never change and can be cached indefinitely.
+		// files never change and can be cached indefinitely. Other files,
+		// such as theme-init.js, keep their names across releases, so they
+		// are cached briefly: embedded files have no modification time, so
+		// without this the browser would fetch them again on every page
+		// load, and theme-init.js blocks the first paint.
 		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
 		}
 		files.ServeHTTP(w, r)
 	})

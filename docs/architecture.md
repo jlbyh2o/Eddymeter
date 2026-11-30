@@ -403,6 +403,14 @@ own):
 - **Databases:** PostgreSQL and ClickHouse
 - **Frontend:** TypeScript, React, Vite, Tailwind, shadcn/ui, and Apache
   ECharts
+  - Light and dark themes. The UI follows the operating system's setting
+    until a user picks Light, Dark, or System in the user menu; the choice
+    is saved in that browser. A small script file (not an inline script,
+    which the Content-Security-Policy blocks) applies the saved theme before
+    the page renders, so it doesn't flash light.
+  - Signed-in pages use the full width of the window, so tables and charts
+    grow with it; forms (Settings, Account) and long text keep a readable
+    width of their own.
 - **Reference data:** DB-IP Lite for AS and country by default, with optional
   MaxMind GeoLite2 or IPinfo; the IANA registries for service and protocol
   names
