@@ -98,7 +98,11 @@ func serve() error {
 
 	// Flow collection starts before the web server, so a UDP port that is
 	// already in use stops startup with a clear error.
-	ingestPipeline, err := startPipeline(ctx, logger, cfg, pg, refs)
+	knownPort := func(protocol uint8, port uint16) bool {
+		_, ok := refs.IANA().Service(protocol, port)
+		return ok
+	}
+	ingestPipeline, err := startPipeline(ctx, logger, cfg, pg, refs, knownPort)
 	if err != nil {
 		return err
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/jlbyh2o/Flowalyzer/internal/flow"
 	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
+	"github.com/jlbyh2o/Flowalyzer/internal/refdata/iana"
 )
 
 // The reference data manager is the GeoLookup used in production.
@@ -96,6 +97,33 @@ func TestEnrichSampling(t *testing.T) {
 					r.Bytes, r.Packets, r.SamplingRate, tt.wantBytes, tt.wantPacket, tt.wantRate)
 			}
 		})
+	}
+}
+
+func TestEnrichServicePort(t *testing.T) {
+	reg := iana.Embedded()
+	known := func(protocol uint8, port uint16) bool {
+		_, ok := reg.Service(protocol, port)
+		return ok
+	}
+	records := []flow.Record{
+		{Protocol: 6, SrcPort: 52000, DstPort: 443},
+		{Protocol: 6, SrcPort: 443, DstPort: 52000},
+		{Protocol: 17, SrcPort: 61000, DstPort: 55000, ServicePort: 9}, // dynamic ports: neither registered
+		{Protocol: 1, SrcPort: 0, DstPort: 771},
+	}
+	NewEnricher(geo, WithKnownPorts(known)).Enrich(records)
+	for i, want := range []uint16{443, 443, 55000, 0} {
+		if got := records[i].ServicePort; got != want {
+			t.Errorf("record %d: ServicePort = %d, want %d", i, got, want)
+		}
+	}
+
+	// Without a predicate, the lower port.
+	records = []flow.Record{{Protocol: 6, SrcPort: 443, DstPort: 80}}
+	NewEnricher(nil).Enrich(records)
+	if records[0].ServicePort != 80 {
+		t.Errorf("ServicePort = %d, want 80", records[0].ServicePort)
 	}
 }
 

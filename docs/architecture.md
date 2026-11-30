@@ -129,6 +129,9 @@ range broken down by device and traffic direction. Addresses are stored as
 IPv6, with IPv4 addresses IPv4-mapped (`::ffff:192.0.2.1`), and `::` means
 "not present" (for example, when an exporter sends no post-NAT addresses).
 Byte and packet counts are stored already scaled by the sampling rate.
+Each record also stores its service port, the service side of the
+conversation (the port with a registered service, else the lower port), so
+raw and hourly reports group by service the same way.
 
 ## Names are resolved at query time
 
@@ -155,6 +158,11 @@ network that contains it. The service keeps every label in memory, with a
 longest-prefix-match index for lookups, and replaces that copy after each
 change. A copy in ClickHouse, as an `IP_TRIE` dictionary, is planned so that
 reports can label addresses inside a query.
+
+Queries read these names from ClickHouse dictionaries kept in sync with
+PostgreSQL (device names, interface names and roles, subnet labels as an
+`IP_TRIE` longest-prefix-match table, and AS names), so directions, internal
+hosts, and subnet labels are computed per query rather than stored.
 
 ## Reference data
 
@@ -221,8 +229,11 @@ Flowalyzer handles these with **interface roles**:
    Flowalyzer suggests roles from interface names, and an admin confirms them.
 2. **Deriving direction.** From each record's input and output interface
    roles, Flowalyzer derives a direction: **Outbound** (LAN → WAN),
-   **Inbound** (WAN → LAN), **Internal** (LAN → LAN), or **Router** (traffic
-   to or from the device itself).
+   **Inbound** (WAN → LAN), **Internal** (LAN → LAN), **Router** (traffic
+   to or from the device itself), or **Transit** (WAN → WAN). Records on an
+   interface marked `ignore` are **Ignored**, and records on an interface
+   without a role yet are **Unknown**, so every record lands somewhere
+   visible.
 3. **Identifying the internal host.** For traffic crossing the WAN, the
    internal host is the source of outbound records and the post-NAT
    destination of inbound records, so reports show real devices rather than
@@ -246,7 +257,10 @@ src.as = "Cloudflare" and dst.port in (80, 443) and not src.subnet = "Guest WiFi
 
 Both forms edit the same underlying filter, so switching between them loses
 nothing. Values autocomplete with friendly names. The filter language is
-parsed in one place, the backend, and compiled to parameterized SQL.
+parsed in one place, the backend, and compiled to parameterized SQL: fields
+map to fixed SQL expressions, and every value is a typed query parameter, so
+filter text never becomes SQL. See [filter-language.md](filter-language.md)
+for the full language.
 
 ## Deployment
 

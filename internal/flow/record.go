@@ -59,4 +59,10 @@ type Record struct {
 	Packets uint64
 	// SamplingRate is 1-in-N packet sampling; 0 or 1 means unsampled.
 	SamplingRate uint32
+
+	// ServicePort is the service side of the conversation, set at ingest
+	// by ServicePort: the known service port of the two, else the lower
+	// one; 0 for protocols without ports. Reports group by it, and the
+	// hourly rollup keeps it instead of both ports.
+	ServicePort uint16
 }
