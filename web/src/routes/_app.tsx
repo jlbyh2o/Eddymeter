@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
 import { SetupBanner } from "@/components/setup/setup-banner";
@@ -12,11 +13,8 @@ export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
     const user = await context.queryClient.ensureQueryData(meQueryOptions);
     if (user) {
-      if (user.role === "admin") {
-        const progress = await context.queryClient.ensureQueryData(setupProgressQueryOptions);
-        if (!progress.completed) {
-          throw redirect({ to: "/setup" });
-        }
+      if (user.role === "admin" && !(await setupCompleted(context.queryClient))) {
+        throw redirect({ to: "/setup" });
       }
       // Pages show times in the organization's time zone (see useTimeZone).
       // Load it in the background; until then, the browser's zone is used.
@@ -31,6 +29,19 @@ export const Route = createFileRoute("/_app")({
   },
   component: AppLayout,
 });
+
+/**
+ * Reports whether the setup wizard is finished. If its state can't be
+ * loaded, the app is shown anyway rather than locking admins out of every
+ * page.
+ */
+async function setupCompleted(queryClient: QueryClient): Promise<boolean> {
+  try {
+    return (await queryClient.ensureQueryData(setupProgressQueryOptions)).completed;
+  } catch {
+    return true;
+  }
+}
 
 function AppLayout() {
   const { user } = Route.useRouteContext();

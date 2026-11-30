@@ -138,3 +138,34 @@ func TestLoadIgnoresBadState(t *testing.T) {
 		}
 	}
 }
+
+func TestCompleteExistingInstall(t *testing.T) {
+	ctx := context.Background()
+
+	// A new install has no accounts: the wizard runs.
+	svc := newService(t, settingstest.NewStore())
+	if done, err := svc.CompleteExistingInstall(ctx, false); err != nil || done || svc.State().Completed() {
+		t.Errorf("new install: done %v, err %v, state %+v", done, err, svc.State())
+	}
+
+	// An install that had accounts before the wizard existed is done.
+	store := settingstest.NewStore()
+	svc = newService(t, store)
+	if done, err := svc.CompleteExistingInstall(ctx, true); err != nil || !done || !svc.State().Completed() {
+		t.Errorf("existing install: done %v, err %v, state %+v", done, err, svc.State())
+	}
+	if !newService(t, store).State().Completed() {
+		t.Error("the completion was not saved")
+	}
+
+	// An install in the middle of the wizard stays there.
+	store = settingstest.NewStore()
+	svc = newService(t, store)
+	if _, err := svc.Progress(ctx, StepCollection, nil); err != nil {
+		t.Fatal(err)
+	}
+	svc = newService(t, store)
+	if done, err := svc.CompleteExistingInstall(ctx, true); err != nil || done || svc.State().Completed() {
+		t.Errorf("wizard in progress: done %v, err %v, state %+v", done, err, svc.State())
+	}
+}

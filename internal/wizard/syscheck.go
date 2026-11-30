@@ -196,6 +196,11 @@ func memoryStatus(total uint64) (string, string) {
 
 func (c *SystemChecker) checkDisk() DiskCheck {
 	out := DiskCheck{Path: c.DataDir, MinFreeBytes: MinFreeDisk, RecommendedFreeBytes: RecommendedFreeDisk}
+	if c.DataDir == "" {
+		out.Status = CheckUnknown
+		out.Message = "The free disk space could not be read."
+		return out
+	}
 	statfs := c.StatFS
 	if statfs == nil {
 		statfs = osStatFS

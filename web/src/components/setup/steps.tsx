@@ -93,7 +93,9 @@ function CheckRow({
 export function WelcomeStep({ onNext }: StepProps) {
   const check = useQuery(systemCheckQueryOptions);
   const data = check.data;
-  const blocked = data ? databasesDown(data) : true;
+  // A failed check doesn't block the wizard: the error is shown, and the
+  // databases are checked again by every later step.
+  const blocked = check.isPending || (data !== undefined && databasesDown(data));
 
   return (
     <div className="space-y-6">

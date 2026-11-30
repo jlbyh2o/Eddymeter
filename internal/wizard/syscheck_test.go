@@ -139,6 +139,13 @@ func TestSystemCheckUnknowns(t *testing.T) {
 	}
 }
 
+func TestDiskCheckWithoutDataDir(t *testing.T) {
+	checker := &SystemChecker{StatFS: fixedDisk(100*gib, 50*gib)}
+	if res := checker.Run(context.Background()); res.Disk.Status != CheckUnknown {
+		t.Errorf("disk = %+v", res.Disk)
+	}
+}
+
 func TestDiskCheckWalksUpToAnExistingDirectory(t *testing.T) {
 	var asked []string
 	checker := &SystemChecker{

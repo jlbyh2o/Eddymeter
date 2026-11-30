@@ -104,6 +104,9 @@ func serve() error {
 		return err
 	}
 	go authn.Run(ctx)
+	if err := completeExistingInstall(ctx, logger, authn, setupWizard); err != nil {
+		return err
+	}
 
 	subnetLabels := labels.NewService(labels.NewPostgresStore(pg), labels.Options{Logger: logger})
 	if err := subnetLabels.Load(ctx); err != nil {
@@ -303,6 +306,24 @@ func openClickHouse(ctx context.Context, logger *slog.Logger, url string) (*sql.
 	}
 	logMigrations(logger, "ClickHouse", applied)
 	return db, nil
+}
+
+// completeExistingInstall marks the setup wizard as finished on an install
+// that already had accounts before the wizard existed, so its admins are not
+// sent through it again.
+func completeExistingInstall(ctx context.Context, logger *slog.Logger, authn *auth.Service, setupWizard *wizard.Service) error {
+	needed, err := authn.SetupNeeded(ctx)
+	if err != nil {
+		return err
+	}
+	done, err := setupWizard.CompleteExistingInstall(ctx, !needed)
+	if err != nil {
+		return err
+	}
+	if done {
+		logger.Info("marked setup as completed for an existing install")
+	}
+	return nil
 }
 
 // applyFlowRetention sets the flows table TTL to keep raw flows for days.

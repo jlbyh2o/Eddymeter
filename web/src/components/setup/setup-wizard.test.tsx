@@ -201,6 +201,16 @@ describe("SetupWizard", () => {
     expect(screen.getByRole("button", { name: "Get started" })).toBeDisabled();
   });
 
+  it("lets the admin go on when the check itself fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "internal error" }, { status: 500 })),
+    );
+    renderWizard("welcome", { user: null });
+    expect(await screen.findByText("internal error")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get started" })).toBeEnabled();
+  });
+
   it("creates the admin account and moves on signed in", async () => {
     const fetchMock = fakeServer();
     vi.stubGlobal("fetch", fetchMock);
@@ -218,6 +228,12 @@ describe("SetupWizard", () => {
     await waitFor(() => expect(onStepChange).toHaveBeenCalledWith("organization"));
     expect(client.getQueryData(["auth", "me"])).toEqual(admin);
     expect(client.getQueryData(["setup", "status"])).toEqual({ needs_setup: false });
+    // Progress is saved as soon as the admin is signed in.
+    await waitFor(() =>
+      expect(requests(fetchMock, "PUT", "/api/setup/progress")).toEqual([
+        { step: "organization", skipped: [] },
+      ]),
+    );
   });
 
   it("saves progress and won't move on with unsaved settings", async () => {

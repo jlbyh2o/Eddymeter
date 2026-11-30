@@ -60,7 +60,12 @@ export function SetupWizard({ step, user, progress, onStepChange, onFinished }: 
   const save = useMutation({
     mutationFn: ({ to, skipped }: { to: StepId; skipped: StepId[] }) =>
       saveSetupProgress(to, skipped),
-    onSuccess: (next) => queryClient.setQueryData(setupProgressQueryKey, next),
+    // A save that was still in flight when setup was finished must not
+    // overwrite the completed state; the server never un-completes it.
+    onSuccess: (next) =>
+      queryClient.setQueryData<SetupProgress>(setupProgressQueryKey, (old) =>
+        old?.completed && !next.completed ? old : next,
+      ),
   });
   const finish = useMutation({
     mutationFn: completeSetup,
@@ -70,9 +75,9 @@ export function SetupWizard({ step, user, progress, onStepChange, onFinished }: 
     },
   });
 
-  const goTo = (to: StepId, nextSkipped: StepId[] = skipped) => {
+  const goTo = (to: StepId, nextSkipped: StepId[] = skipped, signedIn = user !== null) => {
     setSkipped(nextSkipped);
-    if (user) {
+    if (signedIn) {
       save.mutate({ to, skipped: nextSkipped });
     }
     onStepChange(to);
@@ -120,7 +125,8 @@ export function SetupWizard({ step, user, progress, onStepChange, onFinished }: 
           onCreated={(created) => {
             queryClient.setQueryData(meQueryKey, created);
             queryClient.setQueryData(setupStatusQueryOptions.queryKey, { needs_setup: false });
-            goTo(FIRST_SIGNED_IN_STEP);
+            // The new admin is signed in now, so progress can be saved.
+            goTo(FIRST_SIGNED_IN_STEP, skipped, true);
           }}
         />
       );

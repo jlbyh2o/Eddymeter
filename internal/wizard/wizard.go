@@ -102,6 +102,8 @@ type Service struct {
 
 	mu    sync.Mutex
 	state State
+	// saved is whether any state has been saved, now or by an earlier run.
+	saved bool
 }
 
 // New returns a Service. Call Load to read the saved state.
@@ -121,7 +123,8 @@ func (s *Service) Load(ctx context.Context) error {
 		return fmt.Errorf("load setup wizard state: %w", err)
 	}
 	st := State{}
-	if raw, ok := values[SettingKey]; ok {
+	raw, saved := values[SettingKey]
+	if saved {
 		if err := json.Unmarshal(raw, &st); err != nil {
 			st = State{}
 		}
@@ -129,8 +132,26 @@ func (s *Service) Load(ctx context.Context) error {
 	st = normalize(st)
 	s.mu.Lock()
 	s.state = st
+	s.saved = saved
 	s.mu.Unlock()
 	return nil
+}
+
+// CompleteExistingInstall marks setup as finished on an install that was set
+// up before the wizard existed: one with accounts but no saved wizard state.
+// Call it at startup, after Load, with whether any account exists. It
+// reports whether it marked setup as finished.
+func (s *Service) CompleteExistingInstall(ctx context.Context, accountsExist bool) (bool, error) {
+	s.mu.Lock()
+	upgrade := accountsExist && !s.saved
+	s.mu.Unlock()
+	if !upgrade {
+		return false, nil
+	}
+	if _, err := s.Complete(ctx); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // normalize drops unknown steps, so state saved by another version cannot
@@ -200,5 +221,6 @@ func (s *Service) update(ctx context.Context, change func(*State)) (State, error
 		return s.state.clone(), fmt.Errorf("save setup wizard state: %w", err)
 	}
 	s.state = next
+	s.saved = true
 	return next.clone(), nil
 }
