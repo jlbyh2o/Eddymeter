@@ -53,8 +53,13 @@ components:
     network.
 - **Enricher:** adds facts that are true at the time of the flow: AS number
   and country for each address, and scaling by sampling rate.
-- **Batch writer:** bulk-inserts flows into ClickHouse, with backpressure so
-  memory use stays bounded if the database falls behind.
+- **Batch writer:** bulk-inserts flows into ClickHouse about once a second,
+  or sooner when a batch fills up. Memory use stays bounded if the database
+  falls behind: the writer holds a limited number of records, briefly slows
+  the collector when that limit is reached, and then drops and counts records
+  rather than buffering without limit. Failed inserts are retried with
+  backoff, without ever storing a batch twice, and pending records are
+  written on shutdown.
 - **SNMP poller (optional):** reads interface names, descriptions, and speeds
   from devices. SNMP is never required; names can be entered by hand.
 - **Reference data updater:** downloads AS and country databases and the IANA
@@ -84,7 +89,14 @@ rollups. Users never need to write ClickHouse SQL.
 
 Retention is set in the UI. The defaults are 30 days of individual flow
 records and 1 year of hourly rollups; ClickHouse removes expired data
-automatically.
+automatically, a whole day at a time.
+
+Individual flow records live in the `flows` table, partitioned by day and
+sorted by device, time, and interface pair, which suits reports over a time
+range broken down by device and traffic direction. Addresses are stored as
+IPv6, with IPv4 addresses IPv4-mapped (`::ffff:192.0.2.1`), and `::` means
+"not present" (for example, when an exporter sends no post-NAT addresses).
+Byte and packet counts are stored already scaled by the sampling rate.
 
 ## Names are resolved at query time
 
@@ -184,6 +196,19 @@ run automatically on startup.
 
 Host requirements: x86_64 Linux with Docker, 4 GB RAM minimum (8 GB
 recommended), and disk sized for flow volume and retention.
+
+ClickHouse's defaults assume a large, dedicated server, so the Compose setup
+mounts settings for a small host from `deploy/clickhouse/` (keep that
+directory next to `compose.yaml`):
+
+- ClickHouse uses at most half of the host's RAM; large queries spill to
+  disk or fail rather than pushing the host into swap.
+- Caches and background merge threads are sized for a few GB of RAM and a
+  handful of users.
+- Its own server log records only warnings and errors, in a few hundred MB
+  of files at most.
+- The query, part, and error log tables keep 7 days; the metric, trace, and
+  profiling log tables, which grow by gigabytes a month, are turned off.
 
 ## Technology
 

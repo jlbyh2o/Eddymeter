@@ -55,6 +55,11 @@ func serve() error {
 	}
 	defer func() { _ = ch.Close() }()
 
+	if err := applyFlowRetention(ctx, logger, pg, ch); err != nil {
+		// Not fatal: the flows table keeps its previous retention.
+		logger.Error("could not apply the flow retention setting", slog.Any("error", err))
+	}
+
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.HTTPAddr, err)
@@ -132,6 +137,20 @@ func openClickHouse(ctx context.Context, logger *slog.Logger, url string) (*sql.
 	}
 	logMigrations(logger, "ClickHouse", applied)
 	return db, nil
+}
+
+// applyFlowRetention sets the flows table TTL from the retention setting, or
+// to the default if the setting has never been saved.
+func applyFlowRetention(ctx context.Context, logger *slog.Logger, pg *pgxpool.Pool, ch *sql.DB) error {
+	days := clickhouse.DefaultFlowRetentionDays
+	if _, err := postgres.LoadSetting(ctx, pg, postgres.SettingFlowRetentionDays, &days); err != nil {
+		return err
+	}
+	if err := clickhouse.SetFlowRetention(ctx, ch, days); err != nil {
+		return err
+	}
+	logger.Info("flow retention", slog.Int("days", days))
+	return nil
 }
 
 func logMigrations(logger *slog.Logger, database string, applied []int64) {

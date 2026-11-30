@@ -1,0 +1,91 @@
+<!--
+  ClickHouse server settings for Flowalyzer.
+
+  The defaults assume a dedicated server with lots of memory. Flowalyzer runs
+  ClickHouse next to PostgreSQL and the Flowalyzer service on a host with 4 to
+  8 GB of RAM, so these overrides cap memory, shrink caches and background
+  pools, and keep the server's own logs from filling the disk.
+-->
+<clickhouse>
+    <!--
+      Memory. ClickHouse may use at most half of the host's RAM (or of the
+      container's memory limit, if one is set): 2 GB on a 4 GB host, 4 GB on
+      an 8 GB host. Queries that would exceed this fail instead of pushing the
+      host into swap; large GROUP BY and ORDER BY spill to disk first.
+    -->
+    <max_server_memory_usage_to_ram_ratio>0.5</max_server_memory_usage_to_ram_ratio>
+
+    <!-- Caches. The defaults allow several GB each. -->
+    <mark_cache_size>268435456</mark_cache_size>                     <!-- 256 MiB -->
+    <index_mark_cache_size>67108864</index_mark_cache_size>          <!-- 64 MiB -->
+    <primary_index_cache_size>134217728</primary_index_cache_size>   <!-- 128 MiB -->
+    <!-- Only used by queries that opt in, which Flowalyzer doesn't. -->
+    <uncompressed_cache_size>0</uncompressed_cache_size>
+    <query_cache>
+        <max_size_in_bytes>67108864</max_size_in_bytes>              <!-- 64 MiB -->
+    </query_cache>
+
+    <!--
+      Concurrency. A handful of people use Flowalyzer at once, and its writer
+      sends one insert at a time, so a few merge threads keep up easily.
+    -->
+    <max_concurrent_queries>50</max_concurrent_queries>
+    <background_pool_size>4</background_pool_size>
+    <background_common_pool_size>4</background_common_pool_size>
+    <background_move_pool_size>2</background_move_pool_size>
+    <background_fetches_pool_size>2</background_fetches_pool_size>
+    <background_schedule_pool_size>64</background_schedule_pool_size>
+    <!--
+      The merge pool now has 4 x 2 = 8 slots (background_pool_size times
+      background_merges_mutations_concurrency_ratio). Scale these thresholds,
+      which assume the default 32 slots, to match; ClickHouse refuses to start
+      if they exceed the pool size.
+    -->
+    <merge_tree>
+        <number_of_free_entries_in_pool_to_lower_max_size_of_merge>2</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
+        <number_of_free_entries_in_pool_to_execute_mutation>4</number_of_free_entries_in_pool_to_execute_mutation>
+        <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>4</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
+    </merge_tree>
+
+    <!--
+      Server log files live inside the container. Log warnings and errors
+      only, and keep at most 3 files of 100 MB each (the default keeps
+      10 x 1 GB of trace-level messages).
+    -->
+    <logger>
+        <level>warning</level>
+        <size>100M</size>
+        <count>3</count>
+    </logger>
+
+    <!--
+      System log tables. Keep the query, part, and error logs for a week,
+      which is enough for troubleshooting, and turn off the rest: they record
+      metrics and profiling data every second and grow by gigabytes a month.
+    -->
+    <query_log>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </query_log>
+    <part_log>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </part_log>
+    <error_log>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </error_log>
+
+    <asynchronous_insert_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <background_schedule_pool_log remove="1"/>
+    <blob_storage_log remove="1"/>
+    <delta_lake_metadata_log remove="1"/>
+    <iceberg_metadata_log remove="1"/>
+    <instrumentation_trace_log remove="1"/>
+    <metric_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <query_metric_log remove="1"/>
+    <query_thread_log remove="1"/>
+    <query_views_log remove="1"/>
+    <text_log remove="1"/>
+    <trace_log remove="1"/>
+</clickhouse>
