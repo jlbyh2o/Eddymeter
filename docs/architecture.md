@@ -131,6 +131,17 @@ AS number and country are stored with each flow because they record a
 historical fact: who held an address at the time. AS names are looked up at
 query time like everything else.
 
+Things people name (devices, interfaces, and subnet labels) have stable IDs,
+and saved filters refer to those IDs, so renaming something changes how a
+filter is shown but not what it matches.
+
+[Subnet labels](subnet-labels.md) are an example. Each label owns one or more
+IPv4 or IPv6 networks, and an address gets the label of the most specific
+network that contains it. The service keeps every label in memory, with a
+longest-prefix-match index for lookups, and replaces that copy after each
+change. A copy in ClickHouse, as an `IP_TRIE` dictionary, is planned so that
+reports can label addresses inside a query.
+
 ## Reference data
 
 Flowalyzer uses public reference data to describe addresses and ports:

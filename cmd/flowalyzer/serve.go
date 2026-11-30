@@ -20,6 +20,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/api"
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
+	"github.com/jlbyh2o/Flowalyzer/internal/labels"
 	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
@@ -89,6 +90,12 @@ func serve() error {
 	}
 	go authn.Run(ctx)
 
+	subnetLabels := labels.NewService(labels.NewPostgresStore(pg), labels.Options{Logger: logger})
+	if err := subnetLabels.Load(ctx); err != nil {
+		return err
+	}
+	go subnetLabels.Run(ctx)
+
 	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg), logger)
 	if err := certs.Init(ctx); err != nil {
 		return err
@@ -116,7 +123,8 @@ func serve() error {
 	// have shut down, so in-flight requests can finish during a graceful
 	// shutdown.
 	requestCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
-	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn, api.WithReferenceData(refs)))
+	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn,
+		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels)))
 	httpsServer.TLSConfig = certs.TLSConfig()
 	servers := []*http.Server{httpsServer}
 

@@ -73,6 +73,7 @@ Installation instructions will be published with the first release.
 ## Documentation
 
 - [Architecture](docs/architecture.md): how Flowalyzer works
+- [Subnet labels](docs/subnet-labels.md): naming your networks
 - [Roadmap](ROADMAP.md): what's planned and in what order
 
 ## Contributing
