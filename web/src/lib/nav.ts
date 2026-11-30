@@ -15,6 +15,7 @@ export interface NavItem {
  */
 export const navItems: NavItem[] = [
   { to: "/", label: "Home" },
+  { to: "/subnet-labels", label: "Subnet labels" },
   { to: "/users", label: "Users", roles: ["admin"] },
 ];
 

@@ -18,4 +18,8 @@ describe("visibleNavItems", () => {
   it("keeps user management admin-only in the real navigation", () => {
     expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/users")).toBe(false);
   });
+
+  it("shows subnet labels to viewers, who can read them", () => {
+    expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/subnet-labels")).toBe(true);
+  });
 });

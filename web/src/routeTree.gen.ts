@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppSubnetLabelsRouteImport } from './routes/_app/subnet-labels'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 
 const AppRoute = AppRouteImport.update({
@@ -40,6 +41,11 @@ const AppAccountRoute = AppAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSubnetLabelsRoute = AppSubnetLabelsRouteImport.update({
+  id: '/subnet-labels',
+  path: '/subnet-labels',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppUsersRoute = AppUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -51,12 +57,14 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/account': typeof AppAccountRoute
+  '/subnet-labels': typeof AppSubnetLabelsRoute
   '/users': typeof AppUsersRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/account': typeof AppAccountRoute
+  '/subnet-labels': typeof AppSubnetLabelsRoute
   '/users': typeof AppUsersRoute
   '/': typeof AppIndexRoute
 }
@@ -66,20 +74,23 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/_app/account': typeof AppAccountRoute
+  '/_app/subnet-labels': typeof AppSubnetLabelsRoute
   '/_app/users': typeof AppUsersRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/setup' | '/account' | '/users'
+  fullPaths:
+    '/' | '/login' | '/setup' | '/account' | '/subnet-labels' | '/users'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/setup' | '/account' | '/users' | '/'
+  to: '/login' | '/setup' | '/account' | '/subnet-labels' | '/users' | '/'
   id:
     | '__root__'
     | '/_app'
     | '/login'
     | '/setup'
     | '/_app/account'
+    | '/_app/subnet-labels'
     | '/_app/users'
     | '/_app/'
   fileRoutesById: FileRoutesById
@@ -127,6 +138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/subnet-labels': {
+      id: '/_app/subnet-labels'
+      path: '/subnet-labels'
+      fullPath: '/subnet-labels'
+      preLoaderRoute: typeof AppSubnetLabelsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/users': {
       id: '/_app/users'
       path: '/users'
@@ -139,12 +157,14 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
+  AppSubnetLabelsRoute: typeof AppSubnetLabelsRoute
   AppUsersRoute: typeof AppUsersRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
+  AppSubnetLabelsRoute: AppSubnetLabelsRoute,
   AppUsersRoute: AppUsersRoute,
   AppIndexRoute: AppIndexRoute,
 }
