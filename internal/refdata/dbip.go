@@ -114,6 +114,13 @@ func (m *Manager) install(ds dbipDataset, db *geoDB) {
 	st.Loaded = true
 	st.Version = db.version
 	m.mu.Unlock()
+
+	if ds.kind == kindASN {
+		m.asnMu.Lock()
+		close(m.asnChanged)
+		m.asnChanged = make(chan struct{})
+		m.asnMu.Unlock()
+	}
 }
 
 // dbipDue reports whether a database should be downloaded now. DB-IP

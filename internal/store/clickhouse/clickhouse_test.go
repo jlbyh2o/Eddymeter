@@ -36,3 +36,19 @@ func TestMigrateIsIdempotent(t *testing.T) {
 		t.Errorf("second Migrate applied %v, want nothing", applied)
 	}
 }
+
+func TestCredentials(t *testing.T) {
+	tests := []struct{ url, user, password string }{
+		{"clickhouse://flows:s3cret@127.0.0.1:9000/flowalyzer", "flows", "s3cret"},
+		{"clickhouse://127.0.0.1:9000/flowalyzer", "default", ""},
+	}
+	for _, tc := range tests {
+		user, password, err := Credentials(tc.url)
+		if err != nil || user != tc.user || password != tc.password {
+			t.Errorf("Credentials(%s) = %q, %q, %v; want %q, %q", tc.url, user, password, err, tc.user, tc.password)
+		}
+	}
+	if _, _, err := Credentials("://bad"); err == nil {
+		t.Error("Credentials accepted a bad URL")
+	}
+}

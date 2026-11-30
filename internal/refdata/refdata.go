@@ -95,6 +95,11 @@ type Manager struct {
 	checkPending bool
 	checkRunning bool
 
+	// asnChanged is closed and replaced when a new AS database is
+	// installed; asnMu guards it.
+	asnMu      sync.Mutex
+	asnChanged chan struct{}
+
 	mu     sync.Mutex
 	status map[string]*Status
 	// checked records which datasets this process has tried to download.
@@ -138,6 +143,8 @@ func New(opts Options) *Manager {
 		status:    make(map[string]*Status, len(datasetInfo)),
 		checked:   make(map[string]bool, len(datasetInfo)),
 		checkReq:  make(chan struct{}, 1),
+
+		asnChanged: make(chan struct{}),
 	}
 	for _, info := range datasetInfo {
 		st := info
@@ -343,6 +350,15 @@ func (m *Manager) ASNames() iter.Seq2[uint32, string] {
 		return func(func(uint32, string) bool) {}
 	}
 	return maps.All(db.asNames)
+}
+
+// ASNamesChanged returns a channel that is closed when a new AS database
+// replaces the AS names, such as after the monthly download. Get the channel
+// before reading ASNames, so a change in between isn't missed.
+func (m *Manager) ASNamesChanged() <-chan struct{} {
+	m.asnMu.Lock()
+	defer m.asnMu.Unlock()
+	return m.asnChanged
 }
 
 // LookupASName returns the AS numbers whose organization name equals name,

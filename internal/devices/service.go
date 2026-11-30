@@ -60,6 +60,8 @@ type Service struct {
 	// whole whenever it changes. tableMu serializes the replacements.
 	table   atomic.Pointer[map[netip.Addr]tableEntry]
 	tableMu sync.Mutex
+	// names are the approved devices' names, published with the table.
+	names atomic.Pointer[NameSnapshot]
 
 	stats atomic.Pointer[StatsSource]
 
@@ -77,6 +79,7 @@ type Service struct {
 type tableEntry struct {
 	id     uint32
 	status ingest.ExporterStatus
+	name   string
 }
 
 type recordCount struct {
@@ -112,6 +115,7 @@ func New(opts Options) *Service {
 		wake:         make(chan struct{}, 1),
 	}
 	s.table.Store(&map[netip.Addr]tableEntry{})
+	s.names.Store(newNameSnapshot(0, nil))
 	return s
 }
 
@@ -143,25 +147,26 @@ func (s *Service) Load(ctx context.Context) error {
 		table[d.Addr] = entryFor(d)
 	}
 	s.table.Store(&table)
+	s.publishNamesLocked(table)
 	return nil
 }
 
 func entryFor(d Device) tableEntry {
 	switch d.Status {
 	case StatusApproved:
-		return tableEntry{id: d.ID, status: ingest.ExporterApproved}
+		return tableEntry{id: d.ID, status: ingest.ExporterApproved, name: d.Name}
 	case StatusIgnored:
-		return tableEntry{id: d.ID, status: ingest.ExporterIgnored}
+		return tableEntry{id: d.ID, status: ingest.ExporterIgnored, name: d.Name}
 	default:
-		return tableEntry{id: d.ID, status: ingest.ExporterPending}
+		return tableEntry{id: d.ID, status: ingest.ExporterPending, name: d.Name}
 	}
 }
 
-// patchTable applies one device's change to the in-memory table, so the gate
-// sees it right away. A deleted device is passed with deleted set.
-func (s *Service) patchTable(d Device, deleted bool) {
-	s.tableMu.Lock()
-	defer s.tableMu.Unlock()
+// patchTableLocked applies one device's change to the in-memory table, so
+// the gate sees it right away. A deleted device is passed with deleted set.
+// The caller holds tableMu, and held it while writing the change to the
+// store, so concurrent changes are applied in the order they were stored.
+func (s *Service) patchTableLocked(d Device, deleted bool) {
 	table := maps.Clone(*s.table.Load())
 	if deleted {
 		// The address may already belong to a newer device, if the exporter
@@ -173,6 +178,7 @@ func (s *Service) patchTable(d Device, deleted bool) {
 		table[d.Addr] = entryFor(d)
 	}
 	s.table.Store(&table)
+	s.publishNamesLocked(table)
 }
 
 // LookupExporter implements ingest.DeviceTable.
