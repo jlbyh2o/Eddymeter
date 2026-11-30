@@ -30,6 +30,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
 	"github.com/jlbyh2o/Flowalyzer/internal/version"
 	"github.com/jlbyh2o/Flowalyzer/internal/webui"
+	"github.com/jlbyh2o/Flowalyzer/internal/wizard"
 )
 
 const (
@@ -75,6 +76,11 @@ func serve() error {
 		return applyFlowRetention(ctx, logger, ch, days)
 	}))
 
+	setupWizard := wizard.New(wizard.Options{Store: settings.NewPostgresStore(pg)})
+	if err := setupWizard.Load(ctx); err != nil {
+		return err
+	}
+
 	// Reference data (AS, country, and service names) is downloaded in the
 	// background; without internet access, lookups return "unknown".
 	refs := refdata.New(refdata.Options{
@@ -98,6 +104,9 @@ func serve() error {
 		return err
 	}
 	go authn.Run(ctx)
+	if err := completeExistingInstall(ctx, logger, authn, setupWizard); err != nil {
+		return err
+	}
 
 	subnetLabels := labels.NewService(labels.NewPostgresStore(pg), labels.Options{Logger: logger})
 	if err := subnetLabels.Load(ctx); err != nil {
@@ -182,6 +191,19 @@ func serve() error {
 			FlowAddrsOverride:  ingestPipeline.ListenOverride(),
 			FlowListening:      ingestPipeline.Listening,
 			FlowListenProblems: ingestPipeline.ListenProblems,
+		}),
+		api.WithSetupWizard(logger, setupWizard, &wizard.SystemChecker{
+			PostgresVersion: func(ctx context.Context) (string, error) {
+				var v string
+				err := pg.QueryRow(ctx, "SHOW server_version").Scan(&v)
+				return v, err
+			},
+			ClickHouseVersion: func(ctx context.Context) (string, error) {
+				var v string
+				err := ch.QueryRowContext(ctx, "SELECT version()").Scan(&v)
+				return v, err
+			},
+			DataDir: cfg.DataDir,
 		})))
 	httpsServer.TLSConfig = certs.TLSConfig()
 	servers := []*http.Server{httpsServer}
@@ -284,6 +306,24 @@ func openClickHouse(ctx context.Context, logger *slog.Logger, url string) (*sql.
 	}
 	logMigrations(logger, "ClickHouse", applied)
 	return db, nil
+}
+
+// completeExistingInstall marks the setup wizard as finished on an install
+// that already had accounts before the wizard existed, so its admins are not
+// sent through it again.
+func completeExistingInstall(ctx context.Context, logger *slog.Logger, authn *auth.Service, setupWizard *wizard.Service) error {
+	needed, err := authn.SetupNeeded(ctx)
+	if err != nil {
+		return err
+	}
+	done, err := setupWizard.CompleteExistingInstall(ctx, !needed)
+	if err != nil {
+		return err
+	}
+	if done {
+		logger.Info("marked setup as completed for an existing install")
+	}
+	return nil
 }
 
 // applyFlowRetention sets the flows table TTL to keep raw flows for days.

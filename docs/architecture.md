@@ -380,6 +380,10 @@ directory next to `compose.yaml`):
   username, or from that client address, are delayed, doubling up to 15
   minutes. Failed sign-ins take the same time whether or not the account
   exists.
+- **First run:** until the first admin account exists, the web UI shows only
+  the [setup wizard](setup-wizard.md), and the only account that can be
+  created is that admin. The wizard's progress is stored in PostgreSQL, and
+  admins are sent back to it until they finish.
 - **TLS:** on first run Flowalyzer generates a self-signed ECDSA P-256
   certificate for the host's name and addresses and stores it in PostgreSQL.
   It is valid for 397 days and is renewed automatically 30 days before it
