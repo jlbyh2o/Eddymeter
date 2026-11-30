@@ -142,8 +142,8 @@ rollups. Users never need to write ClickHouse SQL.
 
 Retention is set in the UI ([Settings](settings.md#data-retention)). The
 defaults are 30 days of individual flow records, up to a maximum of 365, and
-1 year of hourly rollups; ClickHouse removes expired data automatically, a
-whole day at a time.
+1 year of hourly rollups, up to 10 years; ClickHouse removes expired data
+automatically, a whole day (flow records) or month (rollups) at a time.
 
 Individual flow records live in the `flows` table, partitioned by day and
 sorted by device, time, and interface pair, which suits reports over a time
@@ -154,6 +154,26 @@ Byte and packet counts are stored already scaled by the sampling rate.
 Each record also stores its service port, the service side of the
 conversation (the port with a registered service, else the lower port), so
 raw and hourly reports group by service the same way.
+
+The hourly rollup lives in the `flows_hourly` table, a `SummingMergeTree`
+that a materialized view fills from every insert into `flows`, so it is as
+current as the raw records. It keeps the hour, device, input and output
+interface, addresses as received and post-NAT, service port, protocol, AS
+numbers, countries, and VLANs, and sums bytes, packets, and the number of
+flow records. It drops client and post-NAT ports, TCP flags, MAC addresses,
+per-flow timing, the sampling rate, and the exporter address; most rows of a
+busy network differ only in the client port, so this cuts the row count by
+an order of magnitude while still answering "which hosts" over long ranges.
+The kept columns have the same names as in `flows`, so derived fields
+(direction, interface roles, internal and remote host, subnet labels) are
+computed from them at query time exactly as on raw records. When the rollup
+is first created, a migration fills it from the flow records already
+stored.
+
+Reports choose a resolution per request: the rollup for ranges longer than
+48 hours or starting before the oldest raw record kept, unless the filter or
+grouping uses a field the rollup lacks, in which case they read raw records
+(see [Explore](explore.md#resolution)).
 
 ## Names are resolved at query time
 

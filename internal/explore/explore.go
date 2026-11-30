@@ -1,6 +1,11 @@
 // Package explore runs the Explore page's reports: traffic over time and a
 // top-N table for a time range, a filter, and group-by dimensions, read from
-// the raw flows table in ClickHouse.
+// ClickHouse.
+//
+// Each report reads either the raw flows table or its hourly rollup
+// (flows_hourly), chosen per request; see Resolution. The two tables have
+// the same column names, so the filter and group-by SQL is the same for
+// both.
 //
 // Filters and group-by expressions come from the query package, so user
 // input reaches SQL only as typed query parameters. Every query runs with
@@ -49,6 +54,25 @@ func (m Metric) Valid() bool {
 	}
 	return false
 }
+
+// Resolution is the data a report reads.
+type Resolution string
+
+// Resolutions.
+const (
+	// ResolutionRaw reads individual flow records (the flows table).
+	ResolutionRaw Resolution = "raw"
+	// ResolutionHourly reads hourly totals (the flows_hourly rollup). A
+	// report reads them when its range is longer than RollupAfter or
+	// starts before the oldest raw record kept, and every field it filters
+	// or groups by is in the rollup (query.Field.Rollup). Its range is
+	// widened to whole hours and its buckets are at least an hour.
+	ResolutionHourly Resolution = "hourly"
+)
+
+// RollupAfter is the longest time range read from raw flow records when
+// the hourly rollup could answer it.
+const RollupAfter = 48 * time.Hour
 
 // Request limits.
 const (
@@ -112,10 +136,15 @@ type Options struct {
 	// names. Nil means the embedded copy.
 	IANA func() *iana.Registry
 	// RetentionDays returns how many days raw flow records are kept. A
-	// report can't start earlier than that. Nil means 30.
+	// report on raw records can't start earlier than that. Nil means 30.
 	RetentionDays func(ctx context.Context) (int, error)
+	// HourlyRetentionDays returns how many days the hourly rollup is kept.
+	// No report can start earlier than that. Nil means 365.
+	HourlyRetentionDays func(ctx context.Context) (int, error)
 	// Table is the flows table; "" means "flows".
 	Table string
+	// HourlyTable is the hourly rollup; "" means "flows_hourly".
+	HourlyTable string
 	// Limits bound each query; zero fields use DefaultLimits.
 	Limits Limits
 	// ExportLimits bound each raw record query (see Records); zero fields
@@ -138,6 +167,9 @@ type Service struct {
 func New(opts Options) *Service {
 	if opts.Table == "" {
 		opts.Table = "flows"
+	}
+	if opts.HourlyTable == "" {
+		opts.HourlyTable = "flows_hourly"
 	}
 	if opts.Now == nil {
 		opts.Now = time.Now
@@ -230,6 +262,8 @@ type Result struct {
 	To     time.Time `json:"to"`
 	Step   int64     `json:"step"` // seconds
 	Metric Metric    `json:"metric"`
+	// Resolution is the data the report read: raw records or hourly totals.
+	Resolution Resolution `json:"resolution"`
 	// GroupBy are the dimensions of each row's Values.
 	GroupBy []Dimension `json:"group_by"`
 	// Times are the bucket starts, in Unix milliseconds.
@@ -303,15 +337,20 @@ func (s *Service) dictionaries(ctx context.Context) (map[string]bool, error) {
 type plan struct {
 	from, to time.Time
 	step     time.Duration
-	dims     []query.Field
-	exprs    []string
-	where    string
-	params   map[string]string
-	roles    bool // the interface dictionary exists
-	notices  []Notice
-	limit    int
-	metric   Metric
-	direct   string // the direction expression
+	// resolution, table, and timeCol say which table the plan reads and
+	// its time column.
+	resolution Resolution
+	table      string
+	timeCol    string
+	dims       []query.Field
+	exprs      []string
+	where      string
+	params     map[string]string
+	roles      bool // the interface dictionary exists
+	notices    []Notice
+	limit      int
+	metric     Metric
+	direct     string // the direction expression
 	// directOut is the direction expression that works without the
 	// interface dictionary, for output columns.
 	directOut string
@@ -320,12 +359,12 @@ type plan struct {
 
 // Run runs a report.
 func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
-	p, err := s.plan(ctx, req)
+	p, err := s.plan(ctx, req, false)
 	if err != nil {
 		return nil, err
 	}
 	res := &Result{
-		From: p.from, To: p.to, Step: int64(p.step / time.Second), Metric: p.metric,
+		From: p.from, To: p.to, Step: int64(p.step / time.Second), Metric: p.metric, Resolution: p.resolution,
 		GroupBy: make([]Dimension, len(p.dims)), Rows: []Row{}, UnknownDevices: []DeviceRef{},
 		IncludeIgnored: req.IncludeIgnored, Notices: append([]Notice{}, p.notices...), Times: []int64{},
 	}
@@ -426,7 +465,9 @@ func (s *Service) Run(ctx context.Context, req Request) (*Result, error) {
 // numbers, addresses, codes, and fixed words, which never contain it.
 const keySep = "\x1f"
 
-func (s *Service) plan(ctx context.Context, req Request) (*plan, error) {
+// plan validates a request and chooses what to read. With rawOnly, it
+// always reads raw flow records.
+func (s *Service) plan(ctx context.Context, req Request, rawOnly bool) (*plan, error) {
 	p := &plan{metric: req.Metric, limit: req.Limit}
 	if p.metric == "" {
 		p.metric = MetricBPS
@@ -440,40 +481,6 @@ func (s *Service) plan(ctx context.Context, req Request) (*plan, error) {
 	if p.limit < 1 || p.limit > MaxLimit {
 		return nil, badRequest("The number of top groups must be between 1 and %d.", MaxLimit)
 	}
-
-	// Time range: at most the raw retention, ending no later than now.
-	now := s.opts.Now().UTC().Truncate(time.Second)
-	from, to := req.From.UTC().Truncate(time.Second), req.To.UTC().Truncate(time.Second)
-	if from.IsZero() || to.IsZero() || !from.Before(to) {
-		return nil, badRequest("The time range must end after it starts.")
-	}
-	if to.After(now) {
-		to = now
-		if !from.Before(to) {
-			return nil, badRequest("The time range is in the future.")
-		}
-	}
-	days := 30
-	if s.opts.RetentionDays != nil {
-		d, err := s.opts.RetentionDays(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("load retention: %w", err)
-		}
-		if d > 0 {
-			days = d
-		}
-	}
-	oldest := now.Add(-time.Duration(days) * 24 * time.Hour)
-	if from.Before(oldest) {
-		if !to.After(oldest) {
-			return nil, badRequest("Flow records are kept for %d days; the time range is older than that.", days)
-		}
-		from = oldest
-		p.notices = append(p.notices, Notice{Code: NoticeRangeClamped,
-			Message: fmt.Sprintf("Flow records are kept for %d days, so the report starts with the oldest records kept.", days)})
-	}
-	p.from, p.to = from, to
-	p.step = StepFor(to.Sub(from))
 
 	// Group-by dimensions.
 	if len(req.GroupBy) > MaxGroupBy {
@@ -497,6 +504,88 @@ func (s *Service) plan(ctx context.Context, req Request) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	// Time range: ending no later than now, and starting no earlier than
+	// the oldest data kept at the chosen resolution.
+	now := s.opts.Now().UTC().Truncate(time.Second)
+	from, to := req.From.UTC().Truncate(time.Second), req.To.UTC().Truncate(time.Second)
+	if from.IsZero() || to.IsZero() || !from.Before(to) {
+		return nil, badRequest("The time range must end after it starts.")
+	}
+	if to.After(now) {
+		to = now
+		if !from.Before(to) {
+			return nil, badRequest("The time range is in the future.")
+		}
+	}
+	rawDays, err := retention(ctx, s.opts.RetentionDays, 30)
+	if err != nil {
+		return nil, err
+	}
+	rawOldest := now.Add(-time.Duration(rawDays) * 24 * time.Hour)
+	wantHourly := !rawOnly && (to.Sub(from) > RollupAfter || from.Before(rawOldest))
+	// rawField is a field the rollup doesn't have, if the request uses one.
+	var rawField string
+	for _, d := range p.dims {
+		if !d.Rollup && rawField == "" {
+			rawField = d.Label
+		}
+	}
+	for _, name := range compiled.FieldsUsed {
+		if f, ok := query.LookupField(name); ok && !f.Rollup && rawField == "" {
+			rawField = f.Label
+		}
+	}
+
+	if wantHourly && rawField == "" {
+		hourlyDays, err := retention(ctx, s.opts.HourlyRetentionDays, 365)
+		if err != nil {
+			return nil, err
+		}
+		// The oldest whole hour kept.
+		oldest := now.Add(-time.Duration(hourlyDays) * 24 * time.Hour)
+		if t := oldest.Truncate(time.Hour); t.Before(oldest) {
+			oldest = t.Add(time.Hour)
+		}
+		if from.Before(oldest) {
+			if !to.After(oldest) {
+				return nil, badRequest("Hourly traffic totals are kept for %d days; the time range is older than that.", hourlyDays)
+			}
+			from = oldest
+			p.notices = append(p.notices, Notice{Code: NoticeRangeClamped,
+				Message: fmt.Sprintf("Hourly traffic totals are kept for %d days, so the report starts with the oldest totals kept.", hourlyDays)})
+		}
+		// Hourly totals can't be split, so the range covers whole hours,
+		// up to now.
+		from = from.Truncate(time.Hour)
+		if t := to.Truncate(time.Hour); t.Before(to) {
+			to = t.Add(time.Hour)
+			if to.After(now) {
+				to = now
+			}
+		}
+		p.resolution, p.table, p.timeCol = ResolutionHourly, s.opts.HourlyTable, "hour"
+		p.step = max(StepFor(to.Sub(from)), time.Hour)
+	} else {
+		if from.Before(rawOldest) {
+			if !to.After(rawOldest) {
+				if rawField != "" {
+					return nil, badRequest("This report uses %s, which only individual flow records have, and they are kept for %d days; the time range is older than that.", rawField, rawDays)
+				}
+				return nil, badRequest("Flow records are kept for %d days; the time range is older than that.", rawDays)
+			}
+			from = rawOldest
+			msg := fmt.Sprintf("Flow records are kept for %d days, so the report starts with the oldest records kept.", rawDays)
+			if rawField != "" {
+				msg = fmt.Sprintf("This report uses %s, which only individual flow records have. They are kept for %d days, so the report starts with the oldest records kept.", rawField, rawDays)
+			}
+			p.notices = append(p.notices, Notice{Code: NoticeRangeClamped, Message: msg})
+		}
+		p.resolution, p.table, p.timeCol = ResolutionRaw, s.opts.Table, "time_received"
+		p.step = StepFor(to.Sub(from))
+	}
+	p.from, p.to = from, to
+
 	for _, n := range compiled.Notices {
 		p.notices = append(p.notices, Notice{Code: NoticeFilter, Message: n.Message})
 	}
@@ -508,8 +597,8 @@ func (s *Service) plan(ctx context.Context, req Request) (*plan, error) {
 	p.params["t_to"] = to.Format(time.DateTime)
 	p.params["t_step"] = fmt.Sprint(int64(p.step / time.Second))
 	conds := []string{
-		"time_received >= {t_from:DateTime('UTC')}",
-		"time_received < {t_to:DateTime('UTC')}",
+		p.timeCol + " >= {t_from:DateTime('UTC')}",
+		p.timeCol + " < {t_to:DateTime('UTC')}",
 	}
 	// Name dictionaries that don't exist yet read as empty.
 	dicts, err := s.dictionaries(ctx)
@@ -560,6 +649,38 @@ func (s *Service) plan(ctx context.Context, req Request) (*plan, error) {
 		"readonly":               2,
 	}
 	return p, nil
+}
+
+// retention returns a retention in days from fn, or def if fn is nil or
+// returns 0.
+func retention(ctx context.Context, fn func(context.Context) (int, error), def int) (int, error) {
+	if fn == nil {
+		return def, nil
+	}
+	d, err := fn(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("load retention: %w", err)
+	}
+	if d <= 0 {
+		return def, nil
+	}
+	return d, nil
+}
+
+// flows returns the SQL that counts flow records: count() on raw records,
+// the sum of the flows column on hourly totals. With a condition, it counts
+// only the records that match it.
+func (p *plan) flows(cond string) string {
+	if p.resolution == ResolutionHourly {
+		if cond == "" {
+			return "sum(flows)"
+		}
+		return "sumIf(flows, " + cond + ")"
+	}
+	if cond == "" {
+		return "count()"
+	}
+	return "countIf(" + cond + ")"
 }
 
 // metricValue returns the metric for totals over a range of seconds.
@@ -615,9 +736,10 @@ func sumSeries(series [][]bucket) []bucket {
 func (s *Service) totals(ctx context.Context, p *plan) (Row, []uint32, error) {
 	unknown := "toUInt64(0), CAST([] AS Array(UInt32))"
 	if p.roles {
-		unknown = fmt.Sprintf("countIf(%[1]s = 'unknown'), groupUniqArrayIf(20)(device_id, %[1]s = 'unknown')", p.direct)
+		cond := p.direct + " = 'unknown'"
+		unknown = p.flows(cond) + ", groupUniqArrayIf(20)(device_id, " + cond + ")"
 	}
-	q := "SELECT sum(bytes), sum(packets), count(), " + unknown + " FROM " + s.opts.Table + " WHERE " + p.where
+	q := "SELECT sum(bytes), sum(packets), " + p.flows("") + ", " + unknown + " FROM " + p.table + " WHERE " + p.where
 	var (
 		row     Row
 		nUnk    uint64
@@ -655,8 +777,8 @@ func (s *Service) top(ctx context.Context, p *plan) ([]group, error) {
 	for i := range keyNames {
 		keyNames[i] = fmt.Sprintf("k%d", i)
 	}
-	q := "SELECT " + strings.Join(cols, ", ") + ", sum(bytes) AS b, sum(packets) AS p, count() AS f" +
-		" FROM " + s.opts.Table + " WHERE " + p.where +
+	q := "SELECT " + strings.Join(cols, ", ") + ", sum(bytes) AS b, sum(packets) AS p, " + p.flows("") + " AS f" +
+		" FROM " + p.table + " WHERE " + p.where +
 		" GROUP BY " + strings.Join(keyNames, ", ") +
 		" ORDER BY " + p.orderColumn() + " DESC, " + strings.Join(keyNames, ", ") +
 		fmt.Sprintf(" LIMIT %d", p.limit)
@@ -701,9 +823,9 @@ func (s *Service) series(ctx context.Context, p *plan, keys []string, n int, sta
 		p.params["t_keys"] = stringArray(keys)
 		ctx = clickhouse.Context(ctx, clickhouse.WithParameters(p.params), clickhouse.WithSettings(p.settings))
 	}
-	q := "SELECT toUnixTimestamp(toStartOfInterval(time_received, toIntervalSecond({t_step:UInt32}))) AS t, " +
-		group + " AS g, sum(bytes), sum(packets), count()" +
-		" FROM " + s.opts.Table + " WHERE " + p.where + " GROUP BY t, g"
+	q := "SELECT toUnixTimestamp(toStartOfInterval(" + p.timeCol + ", toIntervalSecond({t_step:UInt32}))) AS t, " +
+		group + " AS g, sum(bytes), sum(packets), " + p.flows("") +
+		" FROM " + p.table + " WHERE " + p.where + " GROUP BY t, g"
 	rows, err := s.opts.Conn.Query(ctx, q)
 	if err != nil {
 		return nil, queryError(err)

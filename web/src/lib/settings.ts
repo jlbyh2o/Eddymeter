@@ -8,7 +8,7 @@ export interface Settings {
     /** IANA time zone name; empty when not set. */
     time_zone: string;
   };
-  retention: { flow_days: number };
+  retention: { flow_days: number; hourly_days: number };
   collection: {
     /** UDP listen addresses, such as ":2055" or "192.0.2.1:4739". */
     listen_addrs: string[];
@@ -28,6 +28,9 @@ export interface SettingsLimits {
   max_organization_name: number;
   min_flow_retention_days: number;
   max_flow_retention_days: number;
+  /** Hourly retention must also be at least the flow retention. */
+  min_hourly_retention_days: number;
+  max_hourly_retention_days: number;
   max_listen_addrs: number;
   max_raw_row_cap: number;
   geo_sources: GeoSource[];

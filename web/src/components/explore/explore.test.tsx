@@ -24,6 +24,7 @@ function result(rows: ResultRow[], other?: ResultRow): ExploreResult {
     from: "2026-11-30T10:00:00Z",
     to: "2026-11-30T10:02:00Z",
     step: 60,
+    resolution: "raw",
     metric: "bytes",
     group_by: [{ field: "internal.host", label: "Internal host" }],
     times: [0, 60_000],

@@ -32,7 +32,7 @@ func fieldErrors(t *testing.T, err error) map[string]string {
 func TestDefaults(t *testing.T) {
 	got := newService(t, settingstest.NewStore()).Get()
 	want := settings.Settings{
-		Retention:     settings.Retention{FlowDays: 30},
+		Retention:     settings.Retention{FlowDays: 30, HourlyDays: 365},
 		Collection:    settings.Collection{ListenAddrs: []string{":2055", ":4739"}},
 		ReferenceData: settings.ReferenceData{GeoSource: settings.GeoSourceDBIPLite},
 		Export:        settings.Export{RawRowCap: 1_000_000},
@@ -318,5 +318,57 @@ func TestLoadReplacesATooShortRetentionWithTheDefault(t *testing.T) {
 	store.Set(settings.KeyFlowRetentionDays, `0`)
 	if got := newService(t, store).Get().Retention.FlowDays; got != 30 {
 		t.Errorf("retention = %d, want the default", got)
+	}
+}
+
+func TestHourlyRetention(t *testing.T) {
+	store := settingstest.NewStore()
+	svc := newService(t, store)
+	ctx := context.Background()
+
+	got, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 14, HourlyDays: 730})
+	if err != nil || got.Retention != (settings.Retention{FlowDays: 14, HourlyDays: 730}) {
+		t.Fatalf("SetRetention = %+v, %v", got.Retention, err)
+	}
+	if v := store.Values()[settings.KeyHourlyRetentionDays]; v != "730" {
+		t.Errorf("saved %q", v)
+	}
+	// Without hourly_days, the hourly retention is kept.
+	if got, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 20}); err != nil || got.Retention.HourlyDays != 730 {
+		t.Errorf("SetRetention(flow only) = %+v, %v", got.Retention, err)
+	}
+	if _, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 20, HourlyDays: 30}); err != nil {
+		t.Fatal(err)
+	}
+	// ... raised to the flow retention if that is longer.
+	if got, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 60}); err != nil || got.Retention.HourlyDays != 60 {
+		t.Errorf("SetRetention(flow only, longer) = %+v, %v", got.Retention, err)
+	}
+	if _, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 20, HourlyDays: 730}); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []settings.Retention{
+		{FlowDays: 30, HourlyDays: settings.MinHourlyRetentionDays - 1},
+		{FlowDays: 30, HourlyDays: settings.MaxHourlyRetentionDays + 1},
+		{FlowDays: 60, HourlyDays: 59}, // shorter than flow retention
+	} {
+		if _, err := svc.SetRetention(ctx, r); fieldErrors(t, err)["hourly_days"] == "" {
+			t.Errorf("SetRetention(%+v) accepted", r)
+		}
+	}
+	if got := svc.Get().Retention; got != (settings.Retention{FlowDays: 20, HourlyDays: 730}) {
+		t.Errorf("retention = %+v after rejected changes", got)
+	}
+	if _, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 60, HourlyDays: 60}); err != nil {
+		t.Errorf("equal retentions: %v", err)
+	}
+}
+
+func TestLoadRepairsAnHourlyRetentionShorterThanFlowRetention(t *testing.T) {
+	store := settingstest.NewStore()
+	store.Set(settings.KeyFlowRetentionDays, `90`)
+	store.Set(settings.KeyHourlyRetentionDays, `30`)
+	if got := newService(t, store).Get().Retention; got != (settings.Retention{FlowDays: 90, HourlyDays: 90}) {
+		t.Errorf("retention = %+v, want hourly raised to 90", got)
 	}
 }

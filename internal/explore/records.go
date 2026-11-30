@@ -95,7 +95,7 @@ func (s *Service) Records(ctx context.Context, req RecordsRequest) (*Records, er
 	if req.Limit < 1 {
 		return nil, badRequest("The row limit must be at least 1.")
 	}
-	p, err := s.plan(ctx, Request{From: req.From, To: req.To, Filter: req.Filter, IncludeIgnored: req.IncludeIgnored})
+	p, err := s.plan(ctx, Request{From: req.From, To: req.To, Filter: req.Filter, IncludeIgnored: req.IncludeIgnored}, true)
 	if err != nil {
 		return nil, err
 	}

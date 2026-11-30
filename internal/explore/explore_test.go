@@ -125,7 +125,7 @@ func setup(t *testing.T, suffix string, dicts bool) (driver.Conn, time.Time) {
 	if _, err := chstore.Migrate(ctx, db); err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
-	exec(t, db, "TRUNCATE TABLE flows")
+	exec(t, db, "TRUNCATE TABLE flows", "TRUNCATE TABLE flows_hourly")
 	conn, err := chstore.OpenConn(ctx, u)
 	if err != nil {
 		t.Fatal(err)
@@ -430,11 +430,14 @@ func TestRequestValidation(t *testing.T) {
 	svc := newService(conn, base)
 	ok := explore.Request{From: base, To: base.Add(time.Hour)}
 	for name, mod := range map[string]func(*explore.Request){
-		"metric":    func(r *explore.Request) { r.Metric = "watts" },
-		"limit":     func(r *explore.Request) { r.Limit = explore.MaxLimit + 1 },
-		"range":     func(r *explore.Request) { r.From, r.To = r.To, r.From },
-		"future":    func(r *explore.Request) { r.From, r.To = base.Add(3*time.Hour), base.Add(4*time.Hour) },
-		"too old":   func(r *explore.Request) { r.From, r.To = base.Add(-100*24*time.Hour), base.Add(-90*24*time.Hour) },
+		"metric":  func(r *explore.Request) { r.Metric = "watts" },
+		"limit":   func(r *explore.Request) { r.Limit = explore.MaxLimit + 1 },
+		"range":   func(r *explore.Request) { r.From, r.To = r.To, r.From },
+		"future":  func(r *explore.Request) { r.From, r.To = base.Add(3*time.Hour), base.Add(4*time.Hour) },
+		"too old": func(r *explore.Request) { r.From, r.To = base.Add(-400*24*time.Hour), base.Add(-390*24*time.Hour) },
+		"too old for raw fields": func(r *explore.Request) {
+			r.From, r.To, r.GroupBy = base.Add(-100*24*time.Hour), base.Add(-90*24*time.Hour), []string{"src.port"}
+		},
 		"group":     func(r *explore.Request) { r.GroupBy = []string{"bytes"} },
 		"either":    func(r *explore.Request) { r.GroupBy = []string{"addr"} },
 		"twice":     func(r *explore.Request) { r.GroupBy = []string{"service", "SERVICE"} },
@@ -463,12 +466,14 @@ func TestRequestValidation(t *testing.T) {
 		}
 	})
 
-	t.Run("a range older than retention is clamped", func(t *testing.T) {
+	t.Run("a range older than raw retention is clamped for raw-only fields", func(t *testing.T) {
 		req := ok
 		req.From = base.Add(-40 * 24 * time.Hour)
+		req.GroupBy = []string{"src.port"}
 		res := run(t, svc, req)
-		if res.Notices[0].Code != explore.NoticeRangeClamped || !res.From.Equal(base.Add(2*time.Hour-30*24*time.Hour)) {
-			t.Fatalf("from %v, notices %v", res.From, res.Notices)
+		if res.Notices[0].Code != explore.NoticeRangeClamped || !res.From.Equal(base.Add(2*time.Hour-30*24*time.Hour)) ||
+			res.Resolution != explore.ResolutionRaw || !strings.Contains(res.Notices[0].Message, "Source port") {
+			t.Fatalf("from %v, resolution %s, notices %v", res.From, res.Resolution, res.Notices)
 		}
 		if res.Step != 3*3600 {
 			t.Fatalf("step %d", res.Step)

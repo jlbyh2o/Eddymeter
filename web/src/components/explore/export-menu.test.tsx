@@ -12,6 +12,7 @@ function result(flows: number): ExploreResult {
     from: "2026-11-30T11:00:00Z",
     to: "2026-11-30T12:00:00Z",
     step: 60,
+    resolution: "raw",
     metric: "bps",
     group_by: [{ field: "direction", label: "Direction" }],
     times: [],

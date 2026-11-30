@@ -165,6 +165,8 @@ export interface ExploreResult {
   to: string;
   step: number;
   metric: Metric;
+  /** The data the report read: raw flow records or hourly totals. */
+  resolution: "raw" | "hourly";
   group_by: { field: string; label: string }[];
   times: number[];
   rows: ResultRow[];

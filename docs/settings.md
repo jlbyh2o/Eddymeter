@@ -22,6 +22,7 @@ shown.
 | Setting | Default | Range |
 |---|---|---|
 | Keep flow records for | 30 days | 1 to 365 days |
+| Keep hourly totals for | 365 days | 7 to 3,650 days, and at least as long as flow records |
 
 Flow records older than this are deleted automatically, a whole day at a
 time. Shortening the period deletes the older records in the background,
@@ -29,6 +30,13 @@ usually within a day. Longer retention needs more disk space.
 
 Individual flow records are kept for at most a year: ClickHouse stores them
 in one partition per day and slows down with many more partitions than that.
+
+Hourly totals sum traffic per hour without client ports and a few other
+details, so they take far less space than flow records and keep long
+history; reports over long or old time ranges read them (see
+[Explore](explore.md#resolution)). They are stored one partition per month
+and deleted a whole month at a time, once the month's last hour is past the
+retention period.
 
 ## Flow collection
 
@@ -110,7 +118,7 @@ The settings page uses these endpoints:
 |---|---|---|
 | `GET /api/settings` | anyone signed in | Every setting, its limits, and server details such as the ports in use |
 | `PUT /api/settings/organization` | admins | `{"name": "Example Co", "time_zone": "America/Denver"}` |
-| `PUT /api/settings/retention` | admins | `{"flow_days": 30}` |
+| `PUT /api/settings/retention` | admins | `{"flow_days": 30, "hourly_days": 365}`; without `hourly_days`, the hourly retention is kept |
 | `PUT /api/settings/collection` | admins | `{"listen_addrs": ["2055", "192.0.2.1:4739"]}` |
 | `PUT /api/settings/reference-data` | admins | `{"geo_source": "dbip-lite"}` |
 | `PUT /api/settings/export` | admins | `{"raw_row_cap": 1000000}` |

@@ -57,6 +57,26 @@ func TestRetentionApplier(t *testing.T) {
 	}
 }
 
+func TestHourlyRetentionApplier(t *testing.T) {
+	svc := newSettings(t)
+	var applied []int
+	svc.AddApplier(hourlyRetentionApplier(func(_ context.Context, days int) error {
+		applied = append(applied, days)
+		return nil
+	}))
+	ctx := context.Background()
+	if _, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 14, HourlyDays: 500}); err != nil {
+		t.Fatal(err)
+	}
+	// A change to flow retention alone doesn't touch the rollup.
+	if _, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 20, HourlyDays: 500}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(applied, []int{500}) {
+		t.Errorf("applied = %v, want [500]", applied)
+	}
+}
+
 func TestPipelineAppliesListenAddrs(t *testing.T) {
 	c, err := collector.New(collector.Config{Listen: []string{"127.0.0.1:0"}},
 		flow.SinkFunc(func([]flow.Record) {}), slog.New(slog.NewTextHandler(io.Discard, nil)))

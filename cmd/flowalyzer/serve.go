@@ -77,6 +77,13 @@ func serve() error {
 	appSettings.AddApplier(retentionApplier(func(ctx context.Context, days int) error {
 		return applyFlowRetention(ctx, logger, ch, days)
 	}))
+	if err := applyHourlyRetention(ctx, logger, ch, appSettings.Get().Retention.HourlyDays); err != nil {
+		// Not fatal: the hourly rollup keeps its previous retention.
+		logger.Error("could not apply the hourly retention setting", slog.Any("error", err))
+	}
+	appSettings.AddApplier(hourlyRetentionApplier(func(ctx context.Context, days int) error {
+		return applyHourlyRetention(ctx, logger, ch, days)
+	}))
 
 	setupWizard := wizard.New(wizard.Options{Store: settings.NewPostgresStore(pg)})
 	if err := setupWizard.Load(ctx); err != nil {
@@ -171,6 +178,9 @@ func serve() error {
 		Conn: reportConn, Engine: engine, Sources: sources, IANA: refs.IANA,
 		RetentionDays: func(context.Context) (int, error) {
 			return appSettings.Get().Retention.FlowDays, nil
+		},
+		HourlyRetentionDays: func(context.Context) (int, error) {
+			return appSettings.Get().Retention.HourlyDays, nil
 		},
 	})
 
@@ -370,6 +380,27 @@ func retentionApplier(set func(ctx context.Context, days int) error) settings.Ap
 			return nil
 		}
 		return set(ctx, next.Retention.FlowDays)
+	}
+}
+
+// applyHourlyRetention sets the flows_hourly table TTL to keep hourly totals
+// for days.
+func applyHourlyRetention(ctx context.Context, logger *slog.Logger, ch *sql.DB, days int) error {
+	if err := clickhouse.SetHourlyRetention(ctx, ch, days); err != nil {
+		return err
+	}
+	logger.Info("hourly retention", slog.Int("days", days))
+	return nil
+}
+
+// hourlyRetentionApplier returns a settings.Applier that calls set when the
+// hourly retention changes.
+func hourlyRetentionApplier(set func(ctx context.Context, days int) error) settings.Applier {
+	return func(ctx context.Context, old, next settings.Settings) error {
+		if old.Retention.HourlyDays == next.Retention.HourlyDays {
+			return nil
+		}
+		return set(ctx, next.Retention.HourlyDays)
 	}
 }
 

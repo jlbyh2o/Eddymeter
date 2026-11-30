@@ -67,6 +67,9 @@ func (o Organization) Location() *time.Location {
 type Retention struct {
 	// FlowDays is how many days raw flow records are kept.
 	FlowDays int `json:"flow_days"`
+	// HourlyDays is how many days hourly traffic totals are kept. It is at
+	// least FlowDays.
+	HourlyDays int `json:"hourly_days"`
 }
 
 // Collection configures flow collection.
@@ -116,12 +119,19 @@ const (
 	// MinFlowRetentionDays and MaxFlowRetentionDays bound flow retention.
 	MinFlowRetentionDays = 1
 	MaxFlowRetentionDays = clickhouse.MaxFlowRetentionDays
+	// MinHourlyRetentionDays and MaxHourlyRetentionDays bound hourly
+	// retention, which also can't be shorter than flow retention.
+	MinHourlyRetentionDays = 7
+	MaxHourlyRetentionDays = clickhouse.MaxHourlyRetentionDays
 )
 
 // Defaults returns the settings used for values that were never saved.
 func Defaults() Settings {
 	return Settings{
-		Retention:     Retention{FlowDays: clickhouse.DefaultFlowRetentionDays},
+		Retention: Retention{
+			FlowDays:   clickhouse.DefaultFlowRetentionDays,
+			HourlyDays: clickhouse.DefaultHourlyRetentionDays,
+		},
 		Collection:    Collection{ListenAddrs: slices.Clone(config.DefaultFlowAddrs)},
 		ReferenceData: ReferenceData{GeoSource: GeoSourceDBIPLite},
 		Export:        Export{RawRowCap: DefaultRawRowCap},
@@ -188,12 +198,13 @@ type field struct {
 
 // Setting keys in the settings table.
 const (
-	KeyOrganizationName  = "organization_name"
-	KeyTimeZone          = "time_zone"
-	KeyFlowRetentionDays = postgres.SettingFlowRetentionDays
-	KeyFlowListenAddrs   = "flow_listen_addrs"
-	KeyGeoSource         = "geo_source"
-	KeyRawExportRowCap   = "raw_export_row_cap"
+	KeyOrganizationName    = "organization_name"
+	KeyTimeZone            = "time_zone"
+	KeyFlowRetentionDays   = postgres.SettingFlowRetentionDays
+	KeyHourlyRetentionDays = "hourly_retention_days"
+	KeyFlowListenAddrs     = "flow_listen_addrs"
+	KeyGeoSource           = "geo_source"
+	KeyRawExportRowCap     = "raw_export_row_cap"
 )
 
 // Fields by section.
@@ -225,6 +236,25 @@ var (
 			repair: func(s *Settings) bool {
 				if s.Retention.FlowDays > MaxFlowRetentionDays {
 					s.Retention.FlowDays = MaxFlowRetentionDays
+					return true
+				}
+				return false
+			}},
+		// After flow_days: it is checked against the flow retention.
+		{key: KeyHourlyRetentionDays, name: "hourly_days",
+			ptr: func(s *Settings) any { return &s.Retention.HourlyDays },
+			normalize: func(s *Settings) string {
+				if msg := checkRange(s.Retention.HourlyDays, MinHourlyRetentionDays, MaxHourlyRetentionDays, "days"); msg != "" {
+					return msg
+				}
+				if s.Retention.HourlyDays < s.Retention.FlowDays {
+					return fmt.Sprintf("Keep hourly totals at least as long as flow records (%s days).", formatInt(s.Retention.FlowDays))
+				}
+				return ""
+			},
+			repair: func(s *Settings) bool {
+				if s.Retention.HourlyDays < s.Retention.FlowDays {
+					s.Retention.HourlyDays = s.Retention.FlowDays
 					return true
 				}
 				return false

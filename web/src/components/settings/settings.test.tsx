@@ -23,7 +23,7 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
   return {
     settings: {
       organization: { name: "", time_zone: "" },
-      retention: { flow_days: 30 },
+      retention: { flow_days: 30, hourly_days: 365 },
       collection: { listen_addrs: [":2055", ":4739"] },
       reference_data: { geo_source: "dbip-lite" },
       export: { raw_row_cap: 1_000_000 },
@@ -32,6 +32,8 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
       max_organization_name: 100,
       min_flow_retention_days: 1,
       max_flow_retention_days: 365,
+      min_hourly_retention_days: 7,
+      max_hourly_retention_days: 3650,
       max_listen_addrs: 16,
       max_raw_row_cap: 100_000_000,
       geo_sources: [{ id: "dbip-lite", name: "DB-IP Lite" }],
@@ -127,6 +129,44 @@ describe("RetentionSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText("Enter a whole number from 1 to 365.")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps hourly totals at least as long as flow records", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<RetentionSettings data={response()} canEdit />);
+    fireEvent.change(screen.getByLabelText("Keep flow records for (days)"), {
+      target: { value: "90" },
+    });
+    fireEvent.change(screen.getByLabelText("Keep hourly totals for (days)"), {
+      target: { value: "60" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      screen.getByText("Keep hourly totals at least as long as flow records."),
+    ).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("saves both retentions", async () => {
+    const saved = response();
+    saved.settings.retention = { flow_days: 14, hourly_days: 730 };
+    const fetchMock = vi.fn(async () => Response.json(saved));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<RetentionSettings data={response()} canEdit />);
+    fireEvent.change(screen.getByLabelText("Keep flow records for (days)"), {
+      target: { value: "14" },
+    });
+    fireEvent.change(screen.getByLabelText("Keep hourly totals for (days)"), {
+      target: { value: "730" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(requestOf(fetchMock)).toEqual({
+      path: "/api/settings/retention",
+      method: "PUT",
+      body: { flow_days: 14, hourly_days: 730 },
+    });
   });
 });
 

@@ -2,6 +2,7 @@ package query
 
 import (
 	"net/netip"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -196,4 +197,44 @@ func countEither() int {
 		}
 	}
 	return n
+}
+
+// flowsColumns are the columns of the raw flows table.
+var flowsColumns = []string{
+	"time_received", "flow_start", "flow_end", "exporter_addr", "observation_domain",
+	"device_id", "in_if", "out_if", "src_addr", "dst_addr", "src_port", "dst_port", "protocol", "tcp_flags",
+	"nat_src_addr", "nat_dst_addr", "nat_src_port", "nat_dst_port", "src_vlan", "dst_vlan", "src_mac", "dst_mac",
+	"src_as", "dst_as", "src_country", "dst_country", "bytes", "packets", "sampling_rate", "service_port",
+}
+
+// Every field's Rollup flag says whether its SQL reads only the rollup's
+// columns.
+func TestRollupFlagsMatchColumns(t *testing.T) {
+	for _, f := range catalog {
+		names := []string{f.Name}
+		if f.EitherSide {
+			names = f.sides
+		}
+		var missing []string
+		for _, n := range names {
+			c, ok := fieldSQL[n]
+			if !ok {
+				t.Fatalf("%s has no SQL", n)
+			}
+			for _, col := range flowsColumns {
+				used := regexp.MustCompile(`\b` + col + `\b`).MatchString(c.expr)
+				if used && !slices.Contains(hourlyColumns, col) {
+					missing = append(missing, col)
+				}
+			}
+		}
+		if want := len(missing) == 0; f.Rollup != want {
+			t.Errorf("%s: Rollup = %v, but it reads %v, which the rollup lacks", f.Name, f.Rollup, missing)
+		}
+	}
+	for _, col := range hourlyColumns {
+		if !slices.Contains(flowsColumns, col) {
+			t.Errorf("rollup column %s is not a flows column", col)
+		}
+	}
 }

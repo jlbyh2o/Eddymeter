@@ -61,7 +61,7 @@ function systemCheck(overrides: Partial<SystemCheck> = {}): SystemCheck {
 const settings: SettingsResponse = {
   settings: {
     organization: { name: "", time_zone: "" },
-    retention: { flow_days: 30 },
+    retention: { flow_days: 30, hourly_days: 365 },
     collection: { listen_addrs: [":2055", ":4739"] },
     reference_data: { geo_source: "dbip-lite" },
     export: { raw_row_cap: 1_000_000 },
@@ -70,6 +70,8 @@ const settings: SettingsResponse = {
     max_organization_name: 100,
     min_flow_retention_days: 1,
     max_flow_retention_days: 365,
+    min_hourly_retention_days: 7,
+    max_hourly_retention_days: 3650,
     max_listen_addrs: 16,
     max_raw_row_cap: 100_000_000,
     geo_sources: [{ id: "dbip-lite", name: "DB-IP Lite" }],

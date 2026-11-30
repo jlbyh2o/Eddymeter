@@ -542,6 +542,8 @@ export function DoneStep({
           </dd>
           <dt className="text-muted-foreground">Flow records kept</dt>
           <dd>{s.retention.flow_days} days</dd>
+          <dt className="text-muted-foreground">Hourly totals kept</dt>
+          <dd>{s.retention.hourly_days.toLocaleString("en-US")} days</dd>
           <dt className="text-muted-foreground">Devices</dt>
           <dd>
             {approved.length > 0 ? approved.map((d) => deviceLabel(d)).join(", ") : "None yet"}

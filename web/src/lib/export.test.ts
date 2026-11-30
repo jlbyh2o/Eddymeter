@@ -15,6 +15,7 @@ function result(flows: number, over: Partial<ExploreResult> = {}): ExploreResult
     from: "2026-11-30T11:00:00Z",
     to: "2026-11-30T12:00:00Z",
     step: 60,
+    resolution: "raw",
     metric: "bytes",
     group_by: [
       { field: "remote.as", label: "Remote AS" },

@@ -35,10 +35,12 @@ type ServerInfo struct {
 //
 //	GET /api/settings                  every setting, limits, and server info
 //	PUT /api/settings/organization     {"name": "...", "time_zone": "America/Denver"}
-//	PUT /api/settings/retention        {"flow_days": 30}
+//	PUT /api/settings/retention        {"flow_days": 30, "hourly_days": 365}
 //	PUT /api/settings/collection       {"listen_addrs": ["2055", ":4739"]}
 //	PUT /api/settings/reference-data   {"geo_source": "dbip-lite"}
 //	PUT /api/settings/export           {"raw_row_cap": 1000000}
+//
+// A retention change without hourly_days keeps the current hourly retention.
 //
 // Invalid input gets 400 with a message per field:
 //
@@ -69,12 +71,15 @@ type settingsResponse struct {
 }
 
 type settingsLimits struct {
-	MaxOrganizationName  int                  `json:"max_organization_name"`
-	MinFlowRetentionDays int                  `json:"min_flow_retention_days"`
-	MaxFlowRetentionDays int                  `json:"max_flow_retention_days"`
-	MaxListenAddrs       int                  `json:"max_listen_addrs"`
-	MaxRawRowCap         int                  `json:"max_raw_row_cap"`
-	GeoSources           []settings.GeoSource `json:"geo_sources"`
+	MaxOrganizationName  int `json:"max_organization_name"`
+	MinFlowRetentionDays int `json:"min_flow_retention_days"`
+	MaxFlowRetentionDays int `json:"max_flow_retention_days"`
+	// Hourly retention must also be at least the flow retention.
+	MinHourlyRetentionDays int                  `json:"min_hourly_retention_days"`
+	MaxHourlyRetentionDays int                  `json:"max_hourly_retention_days"`
+	MaxListenAddrs         int                  `json:"max_listen_addrs"`
+	MaxRawRowCap           int                  `json:"max_raw_row_cap"`
+	GeoSources             []settings.GeoSource `json:"geo_sources"`
 }
 
 type serverJSON struct {
@@ -103,12 +108,14 @@ func settingsResponseFor(s settings.Settings, info ServerInfo) settingsResponse 
 	return settingsResponse{
 		Settings: s,
 		Limits: settingsLimits{
-			MaxOrganizationName:  settings.MaxOrganizationName,
-			MinFlowRetentionDays: settings.MinFlowRetentionDays,
-			MaxFlowRetentionDays: settings.MaxFlowRetentionDays,
-			MaxListenAddrs:       settings.MaxListenAddrs,
-			MaxRawRowCap:         settings.MaxRawRowCap,
-			GeoSources:           settings.GeoSources,
+			MaxOrganizationName:    settings.MaxOrganizationName,
+			MinFlowRetentionDays:   settings.MinFlowRetentionDays,
+			MaxFlowRetentionDays:   settings.MaxFlowRetentionDays,
+			MinHourlyRetentionDays: settings.MinHourlyRetentionDays,
+			MaxHourlyRetentionDays: settings.MaxHourlyRetentionDays,
+			MaxListenAddrs:         settings.MaxListenAddrs,
+			MaxRawRowCap:           settings.MaxRawRowCap,
+			GeoSources:             settings.GeoSources,
 		},
 		Server: serverJSON{
 			HTTPSAddr:          info.HTTPSAddr,
