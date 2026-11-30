@@ -1,0 +1,64 @@
+# Toolchain and development tasks for Flowalyzer.
+# Install everything with `mise install`, then list tasks with `mise tasks`.
+#
+# Machine-specific settings (ports, local overrides) belong in mise.local.toml,
+# which is git-ignored.
+
+[tools]
+go = "1.27.4"
+node = "26.13.1"
+pnpm = "12.23.0"
+golangci-lint = "2.15.0"
+
+[tasks."web:install"]
+description = "Install web UI dependencies"
+dir = "web"
+run = "pnpm install --frozen-lockfile"
+sources = ["package.json", "pnpm-lock.yaml"]
+outputs = ["node_modules/.pnpm/lock.yaml"]
+
+[tasks."web:build"]
+description = "Build the web UI into web/dist"
+depends = ["web:install"]
+dir = "web"
+run = "pnpm build"
+
+[tasks."web:dev"]
+description = "Run the Vite dev server (proxies /api to the Go service)"
+depends = ["web:install"]
+dir = "web"
+run = "pnpm dev"
+
+[tasks.build]
+description = "Build the flowalyzer binary with the web UI embedded"
+depends = ["web:build"]
+run = "go build -tags webui -o bin/flowalyzer ./cmd/flowalyzer"
+
+[tasks.dev]
+description = "Run the Go service in development mode (use with web:dev)"
+run = "go run ./cmd/flowalyzer"
+
+[tasks.test]
+description = "Run all tests"
+depends = ["web:install"]
+run = [
+  "go test -race ./...",
+  "pnpm --dir web test",
+]
+
+[tasks.lint]
+description = "Run all linters and type checks"
+depends = ["web:install"]
+run = [
+  "golangci-lint run",
+  "pnpm --dir web lint",
+  "pnpm --dir web typecheck",
+]
+
+[tasks.fmt]
+description = "Format all code"
+depends = ["web:install"]
+run = [
+  "golangci-lint fmt",
+  "pnpm --dir web format",
+]

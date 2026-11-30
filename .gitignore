@@ -1,0 +1,23 @@
+# Build output
+/bin/
+/internal/webui/dist/
+
+# Web UI
+/web/node_modules/
+/web/.vite/
+*.tsbuildinfo
+
+# Test and coverage output
+coverage.out
+/web/coverage/
+
+# Local settings and secrets
+mise.local.toml
+.env
+.env.*
+
+# Editors and OS files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
