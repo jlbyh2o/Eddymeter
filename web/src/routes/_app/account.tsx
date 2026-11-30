@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Field } from "@/components/field";
 import { errorText, FormError } from "@/components/form-error";
+import { TwoFactorCard } from "@/components/two-factor/two-factor-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { changePassword, MIN_PASSWORD_LENGTH, validateNewPassword } from "@/lib/auth";
@@ -85,6 +86,7 @@ function AccountPage() {
           </form>
         </CardContent>
       </Card>
+      <TwoFactorCard />
     </div>
   );
 }

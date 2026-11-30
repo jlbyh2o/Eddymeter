@@ -31,6 +31,9 @@ export const Route = createFileRoute("/setup")({
     if (!user) {
       throw redirect({ to: "/login" });
     }
+    if (user.two_factor_enrollment_required) {
+      throw redirect({ to: "/two-factor-setup" });
+    }
     if (user.role !== "admin") {
       throw redirect({ to: "/" });
     }

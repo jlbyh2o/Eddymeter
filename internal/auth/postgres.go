@@ -24,7 +24,7 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
 
 var _ Store = (*PostgresStore)(nil)
 
-const userColumns = "id, username, display_name, role, created_at, last_login_at"
+const userColumns = "id, username, display_name, role, created_at, last_login_at, totp_secret IS NOT NULL"
 
 // lockUsers serializes changes that must check the set of users, such as
 // creating the first admin or removing an admin. The lock mode conflicts
@@ -36,7 +36,7 @@ const uniqueViolation = "23505"
 func scanUser(row pgx.Row, extra ...any) (User, error) {
 	var u User
 	var role string
-	dest := append([]any{&u.ID, &u.Username, &u.DisplayName, &role, &u.CreatedAt, &u.LastLoginAt}, extra...)
+	dest := append([]any{&u.ID, &u.Username, &u.DisplayName, &role, &u.CreatedAt, &u.LastLoginAt, &u.TwoFactorEnabled}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return User{}, ErrNotFound
@@ -238,7 +238,7 @@ func (s *PostgresStore) SessionByHash(ctx context.Context, tokenHash []byte) (Se
 	sess := Session{TokenHash: tokenHash}
 	user, err := scanUser(s.pool.QueryRow(ctx,
 		`SELECT u.id, u.username, u.display_name, u.role, u.created_at, u.last_login_at,
-		        s.user_id, s.created_at, s.last_seen_at, s.expires_at
+		        u.totp_secret IS NOT NULL, s.user_id, s.created_at, s.last_seen_at, s.expires_at
 		 FROM sessions s JOIN users u ON u.id = s.user_id
 		 WHERE s.token_hash = $1`, tokenHash),
 		&sess.UserID, &sess.CreatedAt, &sess.LastSeenAt, &sess.ExpiresAt)

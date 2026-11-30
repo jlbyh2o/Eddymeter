@@ -87,6 +87,7 @@ Settings.
 - [Interfaces and roles](docs/interfaces.md): naming interfaces and marking them WAN or LAN
 - [Settings](docs/settings.md): retention, flow ports, time zone, and more
 - [Subnet labels](docs/subnet-labels.md): naming your networks
+- [Two-factor authentication](docs/two-factor.md): signing in with a code from your phone
 - [Roadmap](ROADMAP.md): what's planned and in what order
 
 ## Contributing

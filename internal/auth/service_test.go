@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"sync"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/auth/authtest"
+	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
 )
 
 const (
@@ -41,6 +43,19 @@ type fixture struct {
 	admin auth.User
 }
 
+func newBox(t *testing.T) *secrets.Box {
+	t.Helper()
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		t.Fatal(err)
+	}
+	box, err := secrets.NewBox(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return box
+}
+
 func newService(t *testing.T, store auth.Store, clock *fakeClock) *auth.Service {
 	t.Helper()
 	svc, err := auth.NewService(store, auth.Options{
@@ -48,6 +63,7 @@ func newService(t *testing.T, store auth.Store, clock *fakeClock) *auth.Service 
 		IdleTimeout:     time.Hour,
 		AbsoluteTimeout: 24 * time.Hour,
 		Now:             clock.Now,
+		Secrets:         newBox(t),
 	})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

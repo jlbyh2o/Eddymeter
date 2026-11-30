@@ -15,10 +15,12 @@ import {
 import {
   displayName,
   MIN_PASSWORD_LENGTH,
+  meQueryKey,
   type Role,
   type User,
   validateNewPassword,
 } from "@/lib/auth";
+import { resetTwoFactor, twoFactorQueryOptions } from "@/lib/two-factor";
 import { createUser, deleteUser, resetPassword, usersQueryOptions } from "@/lib/users";
 
 interface DialogProps {
@@ -246,6 +248,59 @@ export function DeleteUserDialog({ user, open, onOpenChange }: DialogProps & { u
             onClick={() => mutation.mutate()}
           >
             Delete user
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A dialog that confirms turning off two-factor for another user. */
+export function ResetTwoFactorDialog({ user, open, onOpenChange }: DialogProps & { user: User }) {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateUsers();
+  const mutation = useMutation({
+    mutationFn: () => resetTwoFactor(user.id),
+    onSuccess: async () => {
+      await invalidate();
+      // Admins may reset their own two-factor.
+      await queryClient.invalidateQueries({ queryKey: meQueryKey, refetchType: "all" });
+      await queryClient.invalidateQueries({ queryKey: twoFactorQueryOptions.queryKey });
+      onOpenChange(false);
+    },
+  });
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          mutation.reset();
+        }
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reset two-factor for {displayName(user)}?</DialogTitle>
+          <DialogDescription>
+            Their authenticator app and recovery codes stop working, and they sign in with only
+            their password until they set up two-factor again. If two-factor is required for all
+            users, they must set it up at their next sign-in.
+          </DialogDescription>
+        </DialogHeader>
+        <FormError message={errorText(mutation.error)} />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={mutation.isPending}
+            onClick={() => mutation.mutate()}
+          >
+            Reset two-factor
           </Button>
         </DialogFooter>
       </DialogContent>

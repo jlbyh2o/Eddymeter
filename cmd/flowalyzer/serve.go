@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -25,6 +26,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/namesync"
 	"github.com/jlbyh2o/Flowalyzer/internal/query"
 	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
+	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
@@ -108,7 +110,13 @@ func serve() error {
 		<-refsDone
 	}()
 
-	authn, err := auth.NewService(auth.NewPostgresStore(pg), auth.Options{Logger: logger})
+	// Secrets stored in PostgreSQL, such as TOTP keys, are encrypted with a
+	// key kept in the data directory.
+	box, err := secrets.LoadOrCreateBox(filepath.Join(cfg.DataDir, secrets.KeyFile))
+	if err != nil {
+		return fmt.Errorf("load the encryption key: %w", err)
+	}
+	authn, err := auth.NewService(auth.NewPostgresStore(pg), auth.Options{Logger: logger, Secrets: box})
 	if err != nil {
 		return err
 	}

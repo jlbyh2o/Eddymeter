@@ -74,7 +74,8 @@ func crossOriginProtection(next http.Handler) http.Handler {
 // Routes are registered with one of three access levels: public (no
 // sign-in), user (any signed-in user), or admin. Viewers can read, filter,
 // and export data, so read-only routes normally use user; anything that
-// changes configuration uses admin.
+// changes configuration uses admin. A fourth level, session, is only for the
+// routes a user needs while two-factor enrollment is required of them.
 type router struct {
 	mux     *http.ServeMux
 	authn   *auth.Service
@@ -88,6 +89,12 @@ func newRouter(authn *auth.Service) *router {
 // public registers a route that needs no sign-in.
 func (rt *router) public(method, path string, h http.HandlerFunc) {
 	rt.handle(method, path, h)
+}
+
+// session registers a route for any signed-in user, including one who must
+// turn on two-factor before using anything else.
+func (rt *router) session(method, path string, h http.HandlerFunc) {
+	rt.handle(method, path, rt.authn.RequireSession(h))
 }
 
 // user registers a route for any signed-in user.

@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/auth/authtest"
+	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
 	"github.com/jlbyh2o/Flowalyzer/internal/version"
 )
 
@@ -25,10 +27,20 @@ func newTestHandlerWithChecks(checks map[string]HealthCheck) http.Handler {
 }
 
 func newTestHandlerWithAuth(checks map[string]HealthCheck, opts ...Option) (http.Handler, *auth.Service) {
+	return newTestHandlerWithClock(time.Now, checks, opts...)
+}
+
+// newTestHandlerWithClock is newTestHandlerWithAuth with a clock for the
+// auth service, for tests of time-based codes.
+func newTestHandlerWithClock(now func() time.Time, checks map[string]HealthCheck, opts ...Option) (http.Handler, *auth.Service) {
 	ui := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "ui")
 	})
-	authn, err := auth.NewService(authtest.NewStore(), auth.Options{Params: authtest.FastParams})
+	box, err := secrets.NewBox(make([]byte, 32))
+	if err != nil {
+		panic(err)
+	}
+	authn, err := auth.NewService(authtest.NewStore(), auth.Options{Params: authtest.FastParams, Secrets: box, Now: now})
 	if err != nil {
 		panic(err)
 	}

@@ -1,5 +1,6 @@
 // Package secrets generates the database passwords used by a Docker Compose
-// installation, so nobody has to choose them by hand.
+// installation, so nobody has to choose them by hand, and encrypts secrets
+// that Flowalyzer stores in PostgreSQL (see Box).
 package secrets
 
 import (

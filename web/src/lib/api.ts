@@ -3,12 +3,15 @@ export class ApiError extends Error {
   readonly status: number;
   /** Messages for invalid fields, by field name, when the server sends them. */
   readonly fields: Record<string, string>;
+  /** A machine-readable reason, such as "two_factor_enrollment_required". */
+  readonly code: string;
 
-  constructor(status: number, message: string, fields: Record<string, string> = {}) {
+  constructor(status: number, message: string, fields: Record<string, string> = {}, code = "") {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.fields = fields;
+    this.code = code;
   }
 }
 
@@ -20,6 +23,18 @@ export function fieldError(error: unknown, field: string): string | undefined {
 /** Reports whether error means the session is missing or has expired. */
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
+}
+
+/**
+ * Reports whether error means the user must turn on two-factor
+ * authentication before doing anything else.
+ */
+export function isEnrollmentRequired(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 403 &&
+    error.code === "two_factor_enrollment_required"
+  );
 }
 
 interface RequestOptions {
@@ -48,8 +63,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   });
 
   if (!response.ok) {
-    const { message, fields } = await errorBody(response);
-    throw new ApiError(response.status, message, fields);
+    const { message, fields, code } = await errorBody(response);
+    throw new ApiError(response.status, message, fields, code);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -59,10 +74,10 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
 async function errorBody(
   response: Response,
-): Promise<{ message: string; fields: Record<string, string> }> {
+): Promise<{ message: string; fields: Record<string, string>; code: string }> {
   const fallback = `Request failed: HTTP ${response.status}`;
   try {
-    const body = (await response.json()) as { error?: unknown; fields?: unknown };
+    const body = (await response.json()) as { error?: unknown; fields?: unknown; code?: unknown };
     const fields: Record<string, string> = {};
     if (body.fields && typeof body.fields === "object") {
       for (const [key, value] of Object.entries(body.fields)) {
@@ -72,10 +87,11 @@ async function errorBody(
       }
     }
     const message = typeof body.error === "string" && body.error !== "" ? body.error : fallback;
-    return { message, fields };
+    const code = typeof body.code === "string" ? body.code : "";
+    return { message, fields, code };
   } catch {
     // Not JSON; use the generic message.
-    return { message: fallback, fields: {} };
+    return { message: fallback, fields: {}, code: "" };
   }
 }
 

@@ -36,6 +36,9 @@ type User struct {
 	Role        Role       `json:"role"`
 	CreatedAt   time.Time  `json:"created_at"`
 	LastLoginAt *time.Time `json:"last_login_at"`
+	// TwoFactorEnabled reports whether the user signs in with a TOTP code
+	// after the password.
+	TwoFactorEnabled bool `json:"two_factor_enabled"`
 }
 
 // IsAdmin reports whether u has the admin role.
@@ -95,6 +98,53 @@ type Store interface {
 	// DeleteExpiredSessions deletes sessions that expired at or before now,
 	// or were last used at or before idleSince.
 	DeleteExpiredSessions(ctx context.Context, now, idleSince time.Time) (int64, error)
+
+	TwoFactorStore
+}
+
+// TwoFactor is a user's stored two-factor state. Secrets are sealed with the
+// service's SecretBox.
+type TwoFactor struct {
+	// Secret is the sealed TOTP key, or nil if two-factor is off.
+	Secret []byte
+	// PendingSecret is the sealed TOTP key of an enrollment that has not
+	// been confirmed with a code yet, or nil.
+	PendingSecret []byte
+	// LastStep is the last TOTP time step whose code was accepted, so it
+	// cannot be used again.
+	LastStep int64
+	// RecoveryCodesLeft is the number of unused recovery codes.
+	RecoveryCodesLeft int
+}
+
+// TwoFactorStore persists two-factor state and the two-factor policy.
+type TwoFactorStore interface {
+	// TwoFactor returns a user's two-factor state, or ErrNotFound.
+	TwoFactor(ctx context.Context, userID int64) (TwoFactor, error)
+	// SetPendingTOTP stores the sealed key of a new enrollment.
+	SetPendingTOTP(ctx context.Context, userID int64, sealed []byte) error
+	// EnableTOTP turns two-factor on with the sealed key, records step as
+	// used, clears the pending key, and replaces the user's recovery codes
+	// with codeHashes. It returns ErrTwoFactorEnabled if two-factor is
+	// already on.
+	EnableTOTP(ctx context.Context, userID int64, sealed []byte, step int64, codeHashes [][]byte) error
+	// DisableTOTP turns two-factor off and deletes the key, any pending
+	// key, and the recovery codes.
+	DisableTOTP(ctx context.Context, userID int64) error
+	// UseTOTPStep records step as used and reports whether it was later
+	// than the last used step. It is atomic, so a code accepted by two
+	// concurrent requests is used only once.
+	UseTOTPStep(ctx context.Context, userID int64, step int64) (bool, error)
+	// ReplaceRecoveryCodes replaces the user's recovery codes. It returns
+	// ErrTwoFactorNotEnabled if two-factor is off.
+	ReplaceRecoveryCodes(ctx context.Context, userID int64, codeHashes [][]byte) error
+	// UseRecoveryCode marks an unused recovery code as used and reports
+	// whether one matched.
+	UseRecoveryCode(ctx context.Context, userID int64, codeHash []byte, at time.Time) (bool, error)
+	// RequireTwoFactor reports whether every user must use two-factor.
+	RequireTwoFactor(ctx context.Context) (bool, error)
+	// SetRequireTwoFactor changes whether every user must use two-factor.
+	SetRequireTwoFactor(ctx context.Context, required bool) error
 }
 
 // Errors returned by the store and the service.
@@ -107,7 +157,26 @@ var (
 	ErrWrongPassword      = errors.New("current password is incorrect")
 	ErrNoSession          = errors.New("not signed in")
 	ErrDeleteSelf         = errors.New("you cannot delete your own account")
+
+	ErrInvalidCode          = errors.New("invalid code")
+	ErrChallengeExpired     = errors.New("the sign-in attempt expired; enter your password again")
+	ErrTwoFactorEnabled     = errors.New("two-factor authentication is already on")
+	ErrTwoFactorNotEnabled  = errors.New("two-factor authentication is off")
+	ErrNoEnrollment         = errors.New("start two-factor setup first")
+	ErrTwoFactorRequired    = errors.New("two-factor authentication is required for all users")
+	ErrEnrollFirst          = errors.New("turn on two-factor authentication for your own account before requiring it")
+	ErrTwoFactorUnavailable = errors.New("two-factor authentication is not available: no encryption key is configured")
 )
+
+// TwoFactorRequiredError is returned by Login when the password is correct
+// and the account uses two-factor authentication. Pass Challenge to
+// LoginTwoFactor with a code to finish signing in.
+type TwoFactorRequiredError struct {
+	Challenge string
+	ExpiresAt time.Time
+}
+
+func (e *TwoFactorRequiredError) Error() string { return "a two-factor code is required" }
 
 // ValidationError reports invalid input, such as a password that is too
 // short. Its message is safe to show to the user.

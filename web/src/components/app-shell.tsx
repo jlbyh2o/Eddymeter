@@ -90,7 +90,7 @@ function UserMenu({ user }: { user: User }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate({ to: "/account" })}>
           <KeyRoundIcon />
-          Change password
+          Account and security
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => signOut.mutate()} disabled={signOut.isPending}>
           <LogOutIcon />
