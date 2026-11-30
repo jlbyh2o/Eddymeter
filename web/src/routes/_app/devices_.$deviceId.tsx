@@ -4,8 +4,9 @@ import { ArrowLeftIcon } from "lucide-react";
 import type * as React from "react";
 import { DeviceSetup } from "@/components/device-setup";
 import { errorText, FormError } from "@/components/form-error";
+import { InterfaceRoles } from "@/components/interface-roles";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type Device, deviceLabel, deviceQueryOptions, formatAgo, formatRate } from "@/lib/devices";
 
 export const Route = createFileRoute("/_app/devices_/$deviceId")({
@@ -33,6 +34,7 @@ function DevicePage() {
       {device.data && (
         <>
           <DeviceSummary device={device.data} />
+          <DeviceInterfaces device={device.data} canManage={user.role === "admin"} />
           <DeviceSetup device={device.data} canManage={user.role === "admin"} />
         </>
       )}
@@ -74,6 +76,30 @@ function DeviceSummary({ device }: { device: Device }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function DeviceInterfaces({ device, canManage }: { device: Device; canManage: boolean }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Interfaces</CardTitle>
+        <CardDescription>
+          Each interface's role tells Flowalyzer which way traffic goes: from a LAN to a WAN
+          interface is outbound, from a WAN to a LAN interface is inbound. WAN faces the internet,
+          LAN faces your internal networks, and Ignore leaves an interface's traffic out. Flowalyzer
+          suggests roles from interface names and traffic; a suggestion counts until{" "}
+          {canManage ? "you change" : "an admin changes"} it, and is marked until confirmed.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <InterfaceRoles
+          deviceId={device.id}
+          canManage={canManage}
+          warn={device.status === "approved"}
+        />
+      </CardContent>
+    </Card>
   );
 }
 

@@ -13,26 +13,30 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/devices"
 	"github.com/jlbyh2o/Flowalyzer/internal/flow"
 	"github.com/jlbyh2o/Flowalyzer/internal/ingest"
+	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 )
 
 // pipeline is the flow ingest path:
 //
-//	collector → device gate → enricher → batch writer → ClickHouse
+//	collector → device gate → enricher → interface discovery → batch writer → ClickHouse
 //
-// plus the device service, which feeds the gate and records new exporters.
+// plus the device service, which feeds the gate and records new exporters,
+// and the interface service, which records the interfaces seen in flows and
+// suggests their roles.
 type pipeline struct {
-	log       *slog.Logger
-	devices   *devices.Service
-	collector *collector.Collector
-	gate      *ingest.Gate
-	writer    *ingest.Writer
-	conn      driver.Conn
+	log        *slog.Logger
+	devices    *devices.Service
+	interfaces *interfaces.Service
+	collector  *collector.Collector
+	gate       *ingest.Gate
+	writer     *ingest.Writer
+	conn       driver.Conn
 
 	// Each stage runs until its own context is canceled, so stop can shut
 	// them down in order rather than all at once.
-	stopCollector, stopDevices, stopWriter context.CancelFunc
-	collectorDone, devicesDone, writerDone chan struct{}
+	stopCollector, stopDevices, stopInterfaces, stopWriter context.CancelFunc
+	collectorDone, devicesDone, interfacesDone, writerDone chan struct{}
 }
 
 // startPipeline starts receiving flows. ctx bounds startup only; call stop
@@ -45,6 +49,10 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 	p.devices = devices.New(devices.Options{Store: devices.NewPostgresStore(pg), Logger: logger})
 	if err := p.devices.Load(ctx); err != nil {
 		return nil, fmt.Errorf("load devices: %w", err)
+	}
+	p.interfaces = interfaces.New(interfaces.Options{Store: interfaces.NewPostgresStore(pg), Logger: logger})
+	if err := p.interfaces.Load(ctx); err != nil {
+		return nil, fmt.Errorf("load interfaces: %w", err)
 	}
 
 	conn, err := clickhouse.OpenConn(ctx, cfg.ClickHouseURL)
@@ -60,6 +68,7 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 	enricher := ingest.NewEnricher(geo, ingest.WithKnownPorts(knownPort))
 	p.gate = ingest.NewGate(p.devices, flow.SinkFunc(func(records []flow.Record) {
 		enricher.Enrich(records)
+		p.interfaces.Observe(records)
 		p.writer.Push(records)
 	}))
 
@@ -81,6 +90,7 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 
 	p.devices.SetStatsSource(p.collector)
 	p.stopDevices, p.devicesDone = goRun(p.devices.Run)
+	p.stopInterfaces, p.interfacesDone = goRun(p.interfaces.Run)
 	p.stopCollector, p.collectorDone = goRun(func(ctx context.Context) {
 		if err := p.collector.Run(ctx); err != nil {
 			logger.Error("flow collector stopped", slog.Any("error", err))
@@ -102,14 +112,16 @@ func goRun(fn func(context.Context)) (context.CancelFunc, chan struct{}) {
 }
 
 // stop shuts the pipeline down: the collector first, which passes on the
-// records it has already received; then the device service, which saves
-// the latest exporter activity; then the writer, which inserts the records
+// records it has already received; then the device and interface services,
+// which save the latest exporter and interface activity; then the writer, which inserts the records
 // it holds; and finally the ClickHouse connection.
 func (p *pipeline) stop() {
 	p.stopCollector()
 	<-p.collectorDone
 	p.stopDevices()
 	<-p.devicesDone
+	p.stopInterfaces()
+	<-p.interfacesDone
 	p.stopWriter()
 	<-p.writerDone
 	if err := p.conn.Close(); err != nil {

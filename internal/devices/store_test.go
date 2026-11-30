@@ -43,7 +43,7 @@ func openTestPool(t *testing.T) *pgxpool.Pool {
 
 func truncate(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	if _, err := pool.Exec(context.Background(), "TRUNCATE devices RESTART IDENTITY"); err != nil {
+	if _, err := pool.Exec(context.Background(), "TRUNCATE devices RESTART IDENTITY CASCADE"); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 }

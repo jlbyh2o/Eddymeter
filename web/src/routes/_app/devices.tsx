@@ -43,6 +43,12 @@ import {
   partitionDevices,
   unignoreDevice,
 } from "@/lib/devices";
+import {
+  allInterfacesQueryOptions,
+  type RoleSummary,
+  roleAttention,
+  summarizeRolesByDevice,
+} from "@/lib/interfaces";
 
 export const Route = createFileRoute("/_app/devices")({
   loader: ({ context }) => context.queryClient.ensureQueryData(devicesQueryOptions),
@@ -136,6 +142,8 @@ function DevicesPage() {
 function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boolean }) {
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<DialogState>(null);
+  const interfaces = useQuery(allInterfacesQueryOptions);
+  const roleSummaries = summarizeRolesByDevice(interfaces.data ?? []);
   const statusChange = useMutation({
     mutationFn: ({ device, action }: { device: Device; action: "ignore" | "unignore" }) =>
       action === "ignore" ? ignoreDevice(device.id) : unignoreDevice(device.id),
@@ -156,6 +164,7 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
             <TableHead>Name</TableHead>
             <TableHead>Address</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead>Interfaces</TableHead>
             <TableHead>Last seen</TableHead>
             <TableHead className="text-right">Flow rate</TableHead>
             <TableHead className="text-right">Decode errors</TableHead>
@@ -183,6 +192,9 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
                 <Badge variant={device.status === "approved" ? "default" : "secondary"}>
                   {statusLabels[device.status]}
                 </Badge>
+              </TableCell>
+              <TableCell>
+                <InterfaceSummary device={device} summary={roleSummaries.get(device.id)} />
               </TableCell>
               <TableCell
                 className="text-muted-foreground"
@@ -261,5 +273,38 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
         />
       )}
     </div>
+  );
+}
+
+/** The number of a device's interfaces, or how many of them need attention. */
+function InterfaceSummary({ device, summary }: { device: Device; summary?: RoleSummary }) {
+  if (!summary) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  const attention = device.status === "approved" ? roleAttention(summary) : null;
+  if (attention) {
+    return (
+      <Link to="/devices/$deviceId" params={{ deviceId: String(device.id) }}>
+        <Badge
+          variant={attention.severity === "missing" ? "destructive" : "outline"}
+          className={
+            attention.severity === "unconfirmed"
+              ? "border-amber-500/60 text-amber-700 dark:text-amber-400"
+              : undefined
+          }
+        >
+          {attention.text}
+        </Badge>
+      </Link>
+    );
+  }
+  return (
+    <Link
+      to="/devices/$deviceId"
+      params={{ deviceId: String(device.id) }}
+      className="text-muted-foreground hover:underline"
+    >
+      {summary.total}
+    </Link>
   );
 }
