@@ -332,13 +332,23 @@ func TestSFlowSkipsOtherStructures(t *testing.T) {
 	}
 }
 
-func TestSFlowIPv6Agent(t *testing.T) {
-	header := cat(ipv4Header(17, 0, lanHost, server), udpHeader(1, 2))
-	packet := put(nil, uint32(5), uint32(2), netip.MustParseAddr("2001:db8::200"), uint32(0), uint32(1), uint32(1), uint32(1),
-		flowSample(1, 1, 2, rawHeader(sflowHeaderIPv4, 100, header)))
-	records, _ := decode(t, NewSession(exporterAddr, Limits{}), packet)
-	if len(records) != 1 {
-		t.Errorf("%d records", len(records))
+func TestSFlowAgentAddressTypes(t *testing.T) {
+	sample := flowSample(1, 1, 2, rawHeader(sflowHeaderIPv4, 100, cat(ipv4Header(17, 0, lanHost, server), udpHeader(1, 2))))
+	tests := []struct {
+		name  string
+		agent []byte
+	}{
+		{"IPv6", put(nil, uint32(2), netip.MustParseAddr("2001:db8::200"))},
+		{"unknown", put(nil, uint32(0))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			packet := put(nil, uint32(5), tt.agent, uint32(0), uint32(1), uint32(1), uint32(1), sample)
+			records, _ := decode(t, NewSession(exporterAddr, Limits{}), packet)
+			if len(records) != 1 {
+				t.Errorf("%d records", len(records))
+			}
+		})
 	}
 }
 

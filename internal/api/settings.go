@@ -36,11 +36,12 @@ type ServerInfo struct {
 //	GET /api/settings                  every setting, limits, and server info
 //	PUT /api/settings/organization     {"name": "...", "time_zone": "America/Denver"}
 //	PUT /api/settings/retention        {"flow_days": 30, "hourly_days": 365}
-//	PUT /api/settings/collection       {"listen_addrs": ["2055", ":4739"]}
+//	PUT /api/settings/collection       {"listen_addrs": ["2055", ":4739"], "sflow_listen_addrs": ["6343"]}
 //	PUT /api/settings/reference-data   {"geo_source": "dbip-lite"}
 //	PUT /api/settings/export           {"raw_row_cap": 1000000}
 //
-// A retention change without hourly_days keeps the current hourly retention.
+// A retention change without hourly_days keeps the current hourly retention,
+// and a collection change without sflow_listen_addrs the current sFlow ports.
 //
 // Invalid input gets 400 with a message per field:
 //

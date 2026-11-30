@@ -93,6 +93,16 @@ func TestSettingsAPI(t *testing.T) {
 		t.Errorf("viewer sees organization %+v", got)
 	}
 
+	// The sFlow ports are set with the others; leaving them out keeps them.
+	rec = admin.do(http.MethodPut, "/api/settings/collection", `{"listen_addrs":["2055"],"sflow_listen_addrs":["6400"]}`)
+	expectStatus(t, rec, http.StatusOK)
+	rec = admin.do(http.MethodPut, "/api/settings/collection", `{"listen_addrs":["2056"]}`)
+	expectStatus(t, rec, http.StatusOK)
+	if got := decode[settingsResponse](t, rec).Settings.Collection; !slices.Equal(got.ListenAddrs, []string{":2056"}) ||
+		!slices.Equal(got.SFlowListenAddrs, []string{":6400"}) {
+		t.Errorf("collection = %+v", got)
+	}
+
 	// Invalid input gets a message per field.
 	rec = admin.do(http.MethodPut, "/api/settings/organization", `{"name":"Example","time_zone":"Nowhere"}`)
 	expectStatus(t, rec, http.StatusBadRequest)

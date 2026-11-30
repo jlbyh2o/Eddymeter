@@ -89,6 +89,13 @@ type Collection struct {
 	SFlowListenAddrs []string `json:"sflow_listen_addrs"`
 }
 
+// Clone returns a deep copy.
+func (c Collection) Clone() Collection {
+	c.ListenAddrs = slices.Clone(c.ListenAddrs)
+	c.SFlowListenAddrs = slices.Clone(c.SFlowListenAddrs)
+	return c
+}
+
 // AllListenAddrs returns every flow listen address: ListenAddrs, then
 // SFlowListenAddrs.
 func (c Collection) AllListenAddrs() []string {
@@ -158,8 +165,7 @@ func Defaults() Settings {
 
 // Clone returns a deep copy.
 func (s Settings) Clone() Settings {
-	s.Collection.ListenAddrs = slices.Clone(s.Collection.ListenAddrs)
-	s.Collection.SFlowListenAddrs = slices.Clone(s.Collection.SFlowListenAddrs)
+	s.Collection = s.Collection.Clone()
 	return s
 }
 

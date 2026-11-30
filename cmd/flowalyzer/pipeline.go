@@ -44,9 +44,9 @@ type pipeline struct {
 	// addresses, so the settings don't.
 	listenOverridden bool
 
-	// sflowAddrs are the configured sFlow listen addresses, for SFlowPorts.
-	sflowMu    sync.Mutex
-	sflowAddrs []string
+	// collection holds the configured listen addresses, for SFlowPorts.
+	collectionMu sync.Mutex
+	collection   settings.Collection
 
 	// Each stage runs until its own context is canceled, so stop can shut
 	// them down in order rather than all at once.
@@ -63,7 +63,7 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 ) (*pipeline, error) {
 	p := &pipeline{log: logger, listenOverridden: len(cfg.FlowAddrs) > 0}
 	if !p.listenOverridden {
-		p.sflowAddrs = slices.Clone(collection.SFlowListenAddrs)
+		p.collection = collection.Clone()
 	}
 
 	p.devices = devices.New(devices.Options{Store: devices.NewPostgresStore(pg), Logger: logger})
@@ -149,29 +149,42 @@ func (p *pipeline) applySettings(_ context.Context, old, next settings.Settings)
 			return err
 		}
 	}
-	p.sflowMu.Lock()
-	p.sflowAddrs = slices.Clone(next.Collection.SFlowListenAddrs)
-	p.sflowMu.Unlock()
+	p.collectionMu.Lock()
+	p.collection = next.Collection.Clone()
+	p.collectionMu.Unlock()
 	return nil
 }
 
 // SFlowPorts returns the ports of the configured sFlow listen addresses
 // that the collector is listening on. Every port accepts sFlow; these are
-// the ones meant for it. It returns nil when FLOWALYZER_FLOW_ADDRS sets the
-// listen addresses, since that list doesn't say which port is for what.
+// the ones meant for it. A port that is also a NetFlow and IPFIX port (on
+// another address) is left out. It returns nil when FLOWALYZER_FLOW_ADDRS
+// sets the listen addresses, since that list doesn't say which port is for
+// what.
 func (p *pipeline) SFlowPorts() []uint16 {
-	p.sflowMu.Lock()
-	addrs := p.sflowAddrs
-	p.sflowMu.Unlock()
+	p.collectionMu.Lock()
+	c := p.collection
+	p.collectionMu.Unlock()
+	netflow := listenPorts(c.ListenAddrs)
 	listening := setuphelp.ListenPorts(p.collector.Addrs())
+	var out []uint16
+	for _, port := range listenPorts(c.SFlowListenAddrs) {
+		if slices.Contains(listening, port) && !slices.Contains(netflow, port) {
+			out = append(out, port)
+		}
+	}
+	return out
+}
+
+// listenPorts returns the sorted, distinct ports of listen addresses.
+func listenPorts(addrs []string) []uint16 {
 	var out []uint16
 	for _, a := range addrs {
 		_, portText, err := net.SplitHostPort(a)
 		if err != nil {
 			continue
 		}
-		port, err := strconv.ParseUint(portText, 10, 16)
-		if err == nil && slices.Contains(listening, uint16(port)) && !slices.Contains(out, uint16(port)) {
+		if port, err := strconv.ParseUint(portText, 10, 16); err == nil && !slices.Contains(out, uint16(port)) {
 			out = append(out, uint16(port))
 		}
 	}

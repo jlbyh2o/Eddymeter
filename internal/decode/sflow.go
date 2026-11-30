@@ -106,6 +106,8 @@ func (s *Session) decodeSFlow(dst []flow.Record, packet []byte, received time.Ti
 		return dst, fmt.Errorf("%w: sFlow version %d isn't supported", ErrUnsupported, v)
 	}
 	switch addrType := x.u32(); addrType {
+	case 0:
+		// Unknown: the agent has no address, and none follows.
 	case 1:
 		x.skip(4)
 	case 2:

@@ -196,8 +196,15 @@ func TestSFlowListenAddrs(t *testing.T) {
 		t.Errorf("AllListenAddrs() = %v", all)
 	}
 
+	// Without the sFlow list, as from a client that predates it, the
+	// current one is kept.
+	got, err = svc.SetCollection(ctx, settings.Collection{ListenAddrs: []string{"2056"}})
+	if err != nil || !slices.Equal(got.Collection.SFlowListenAddrs, []string{":6343", "192.0.2.1:6400"}) {
+		t.Errorf("sFlow ports left out = %#v, %v", got.Collection.SFlowListenAddrs, err)
+	}
+
 	// The sFlow list may be empty; the NetFlow and IPFIX list may not.
-	got, err = svc.SetCollection(ctx, settings.Collection{ListenAddrs: []string{"2055"}})
+	got, err = svc.SetCollection(ctx, settings.Collection{ListenAddrs: []string{"2055"}, SFlowListenAddrs: []string{}})
 	if err != nil || got.Collection.SFlowListenAddrs == nil || len(got.Collection.SFlowListenAddrs) != 0 {
 		t.Errorf("no sFlow ports = %#v, %v", got.Collection.SFlowListenAddrs, err)
 	}
