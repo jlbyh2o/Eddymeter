@@ -21,6 +21,7 @@ import (
 //	POST   /api/devices/{id}/approve    approve and name: {"name": "..."}
 //	POST   /api/devices/{id}/ignore     ignore (discard its flows)
 //	POST   /api/devices/{id}/unignore   move an ignored device back to pending
+//	PUT    /api/devices/{id}/vendor     set the vendor hint: {"vendor_hint": "MikroTik"}
 func WithDevices(logger *slog.Logger, svc *devices.Service) Option {
 	return func(rt *router) {
 		rt.user(http.MethodGet, "/api/devices", handleListDevices(logger, svc))
@@ -30,6 +31,7 @@ func WithDevices(logger *slog.Logger, svc *devices.Service) Option {
 		rt.admin(http.MethodPost, "/api/devices/{id}/approve", handleNamedDeviceAction(logger, svc.Approve))
 		rt.admin(http.MethodPost, "/api/devices/{id}/ignore", handleDeviceAction(logger, svc.Ignore))
 		rt.admin(http.MethodPost, "/api/devices/{id}/unignore", handleDeviceAction(logger, svc.Unignore))
+		rt.admin(http.MethodPut, "/api/devices/{id}/vendor", handleSetVendorHint(logger, svc))
 	}
 }
 
@@ -162,6 +164,29 @@ func handleDeviceAction(logger *slog.Logger,
 			return
 		}
 		v, err := action(r.Context(), id)
+		if err != nil {
+			writeDeviceError(w, logger, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, deviceResponse(v))
+	}
+}
+
+type deviceVendorRequest struct {
+	VendorHint string `json:"vendor_hint"`
+}
+
+func handleSetVendorHint(logger *slog.Logger, svc *devices.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := deviceID(w, r)
+		if !ok {
+			return
+		}
+		var req deviceVendorRequest
+		if !decodeJSON(w, r, &req) {
+			return
+		}
+		v, err := svc.SetVendorHint(r.Context(), id, req.VendorHint)
 		if err != nil {
 			writeDeviceError(w, logger, err)
 			return

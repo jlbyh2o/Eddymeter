@@ -133,7 +133,8 @@ func serve() error {
 	requestCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
 	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn,
 		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels),
-		api.WithDevices(logger, ingestPipeline.devices)))
+		api.WithDevices(logger, ingestPipeline.devices),
+		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs)))
 	httpsServer.TLSConfig = certs.TLSConfig()
 	servers := []*http.Server{httpsServer}
 

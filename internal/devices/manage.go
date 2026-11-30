@@ -124,6 +124,17 @@ func (s *Service) Rename(ctx context.Context, id uint32, name string) (View, err
 	return s.update(ctx, id, Update{Name: &name})
 }
 
+// SetVendorHint records a device's vendor, such as VendorMikroTik, which
+// decides which setup helper Flowalyzer offers for it. An empty hint clears
+// it.
+func (s *Service) SetVendorHint(ctx context.Context, id uint32, hint string) (View, error) {
+	hint, err := NormalizeVendorHint(hint)
+	if err != nil {
+		return View{}, err
+	}
+	return s.update(ctx, id, Update{VendorHint: &hint})
+}
+
 // Ignore stops collecting flows from a device. It keeps its name, so it can
 // be approved again later.
 func (s *Service) Ignore(ctx context.Context, id uint32) (View, error) {

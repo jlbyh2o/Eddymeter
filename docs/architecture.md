@@ -81,6 +81,14 @@ components:
     new pending device.
   - This keeps setup simple without accepting data from anything on the
     network.
+  - **Setup helpers.** The Devices page shows what to point an exporter at:
+    this server's addresses (from its network interfaces, best guess first)
+    and the UDP ports the collector actually listens on. For MikroTik
+    RouterOS v7, it shows ready-to-paste commands to set up Traffic Flow
+    (IPFIX), check it, and undo it; the same helper appears on the page of
+    any device an admin marks as MikroTik. Other exporters get general
+    guidance. Flowalyzer doesn't detect the vendor from flow data, because
+    IPFIX carries nothing that reliably identifies it.
 - **Enricher:** adds facts that are true at the time of the flow: AS number
   and country for each address, and scaling by sampling rate (a record
   sampled 1 in 100 is stored with 100 times its bytes and packets).

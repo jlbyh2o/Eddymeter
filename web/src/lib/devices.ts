@@ -50,6 +50,14 @@ export const devicesQueryOptions = queryOptions({
   refetchInterval: DEVICES_REFRESH_MS,
 });
 
+export function deviceQueryOptions(id: number) {
+  return queryOptions({
+    queryKey: [...devicesQueryKey, id],
+    queryFn: ({ signal }) => apiFetch<Device>(`/api/devices/${id}`, { signal }),
+    refetchInterval: DEVICES_REFRESH_MS,
+  });
+}
+
 export function approveDevice(id: number, name: string): Promise<Device> {
   return apiFetch<Device>(`/api/devices/${id}/approve`, { method: "POST", body: { name } });
 }

@@ -186,6 +186,21 @@ func testStore(t *testing.T, newStore func(*testing.T) devices.Store) {
 			t.Errorf("updated %+v", d)
 		}
 
+		vendor := devices.VendorMikroTik
+		d, err = s.Update(ctx, a.ID, devices.Update{VendorHint: &vendor}, later)
+		if err != nil {
+			t.Fatalf("Update vendor hint: %v", err)
+		}
+		if d.VendorHint != devices.VendorMikroTik || d.Name != "Core" || d.Status != devices.StatusApproved {
+			t.Errorf("after setting the vendor hint: %+v", d)
+		}
+		if got, _ := s.Get(ctx, a.ID); got.VendorHint != devices.VendorMikroTik {
+			t.Errorf("stored vendor hint = %q", got.VendorHint)
+		}
+		if d, _ = s.Update(ctx, a.ID, devices.Update{Name: &name}, later); d.VendorHint != devices.VendorMikroTik {
+			t.Errorf("renaming cleared the vendor hint: %+v", d)
+		}
+
 		dup := "core"
 		if _, err := s.Update(ctx, b.ID, devices.Update{Name: &dup}, later); !errors.Is(err, devices.ErrNameTaken) {
 			t.Errorf("duplicate name: %v, want ErrNameTaken", err)

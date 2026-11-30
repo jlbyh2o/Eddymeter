@@ -167,10 +167,11 @@ func (s *PostgresStore) Update(ctx context.Context, id uint32, update Update, no
 	d, err := scanDevice(s.pool.QueryRow(ctx, `UPDATE devices SET
 			name = COALESCE($2, name),
 			status = COALESCE($3, status),
+			vendor_hint = COALESCE($6, vendor_hint),
 			updated_at = $4
 		WHERE id = $1 AND ($5::text IS NULL OR status = $5)
 		RETURNING `+deviceColumns,
-		int64(id), update.Name, status, now, ifStatus))
+		int64(id), update.Name, status, now, ifStatus, update.VendorHint))
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
 		return Device{}, ErrNameTaken
 	}

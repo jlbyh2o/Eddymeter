@@ -19,7 +19,8 @@ type Store interface {
 	// changes FirstSeen of a stored device. It returns the number of devices
 	// added.
 	Record(ctx context.Context, sightings []Sighting, now time.Time) (int, error)
-	// Update changes a device's name or status and sets UpdatedAt to now.
+	// Update changes a device's name, status, or vendor hint and sets
+	// UpdatedAt to now.
 	Update(ctx context.Context, id uint32, update Update, now time.Time) (Device, error)
 	// Delete removes a device.
 	Delete(ctx context.Context, id uint32) error
@@ -27,8 +28,9 @@ type Store interface {
 
 // Update is a change to a device. Nil fields are left unchanged.
 type Update struct {
-	Name   *string
-	Status *Status
+	Name       *string
+	Status     *Status
+	VendorHint *string
 	// IfStatus, when set, makes the update fail with ErrWrongStatus unless
 	// the device currently has this status.
 	IfStatus *Status
