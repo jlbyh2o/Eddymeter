@@ -162,11 +162,11 @@ func entryFor(d Device) tableEntry {
 	}
 }
 
-// patchTable applies one device's change to the in-memory table, so the gate
-// sees it right away. A deleted device is passed with deleted set.
-func (s *Service) patchTable(d Device, deleted bool) {
-	s.tableMu.Lock()
-	defer s.tableMu.Unlock()
+// patchTableLocked applies one device's change to the in-memory table, so
+// the gate sees it right away. A deleted device is passed with deleted set.
+// The caller holds tableMu, and held it while writing the change to the
+// store, so concurrent changes are applied in the order they were stored.
+func (s *Service) patchTableLocked(d Device, deleted bool) {
 	table := maps.Clone(*s.table.Load())
 	if deleted {
 		// The address may already belong to a newer device, if the exporter

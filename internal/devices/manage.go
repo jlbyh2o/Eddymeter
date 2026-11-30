@@ -156,6 +156,8 @@ func (s *Service) Unignore(ctx context.Context, id uint32) (View, error) {
 // Delete removes a device. If the exporter is still sending, it is recorded
 // again as a new pending device, with a new ID.
 func (s *Service) Delete(ctx context.Context, id uint32) error {
+	s.tableMu.Lock()
+	defer s.tableMu.Unlock()
 	d, err := s.store.Get(ctx, id)
 	if err != nil {
 		return err
@@ -163,15 +165,19 @@ func (s *Service) Delete(ctx context.Context, id uint32) error {
 	if err := s.store.Delete(ctx, id); err != nil {
 		return err
 	}
-	s.patchTable(d, true)
+	s.patchTableLocked(d, true)
 	return nil
 }
 
 func (s *Service) update(ctx context.Context, id uint32, u Update) (View, error) {
+	s.tableMu.Lock()
 	d, err := s.store.Update(ctx, id, u, s.now().UTC().Truncate(time.Microsecond))
+	if err == nil {
+		s.patchTableLocked(d, false)
+	}
+	s.tableMu.Unlock()
 	if err != nil {
 		return View{}, err
 	}
-	s.patchTable(d, false)
 	return s.view(d, s.liveStats()), nil
 }

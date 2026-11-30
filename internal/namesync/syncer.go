@@ -83,6 +83,9 @@ type feed struct {
 	// load returns the current rows as one slice per column, the number of
 	// rows, and a channel closed when they change.
 	load func() (columns []any, rows int, changed <-chan struct{})
+	// loggedAt is when a failure was last logged above debug level. It is
+	// guarded by Syncer.mu.
+	loggedAt time.Time
 }
 
 // New returns a Syncer. It doesn't connect to ClickHouse until Run.
@@ -253,18 +256,26 @@ func (s *Syncer) synced(f *feed, rows int) {
 	}
 }
 
+// failureLogInterval is how often a dictionary that keeps failing logs a
+// warning; the retries in between are logged at debug level.
+const failureLogInterval = 10 * time.Minute
+
 func (s *Syncer) failed(f *feed, err error) {
+	now := s.now()
 	s.mu.Lock()
 	st := s.status[f.dict.name]
 	first := st.Error == ""
-	st.Error, st.FailedAt = err.Error(), s.now()
-	s.mu.Unlock()
-	// Log the first failure; repeats while ClickHouse stays down are debug
-	// messages, so the log isn't flooded.
+	st.Error, st.FailedAt = err.Error(), now
 	level := slog.LevelDebug
-	if first {
+	switch {
+	case first:
 		level = slog.LevelError
+		f.loggedAt = now
+	case now.Sub(f.loggedAt) >= failureLogInterval:
+		level = slog.LevelWarn
+		f.loggedAt = now
 	}
+	s.mu.Unlock()
 	s.log.Log(context.Background(), level, "could not sync name dictionary; retrying",
 		slog.String("dictionary", f.dict.name), slog.Any("error", err))
 }

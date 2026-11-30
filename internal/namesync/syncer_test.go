@@ -268,12 +268,14 @@ func TestRetriesUntilClickHouseIsBack(t *testing.T) {
 	}
 	// The source changes while ClickHouse is down; the retry copies the
 	// latest rows.
+	// (A retry that read the rows before the change may land first; the
+	// change then triggers another sync.)
 	devices.set(Device{1, "Core"})
 	w.setFail(nil)
-	w.waitSync(t, query.DictDevices, 1)
-	if got := w.replaces(query.DictDevices)[0][1].([]string); !slices.Equal(got, []string{"Core"}) {
-		t.Errorf("names %v", got)
-	}
+	waitFor(t, func() bool {
+		syncs := w.replaces(query.DictDevices)
+		return len(syncs) > 0 && slices.Equal(syncs[len(syncs)-1][1].([]string), []string{"Core"})
+	})
 	waitFor(t, func() bool {
 		st := s.Status()[0]
 		return st.Error == "" && st.FailedAt.IsZero() && !st.SyncedAt.IsZero() && st.Rows == 1

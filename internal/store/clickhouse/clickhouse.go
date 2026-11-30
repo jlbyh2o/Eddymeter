@@ -51,11 +51,16 @@ func Migrate(ctx context.Context, db *sql.DB) ([]int64, error) {
 	return applied, nil
 }
 
-// Credentials returns the user name and password in a ClickHouse URL.
+// Credentials returns the user name and password a ClickHouse URL connects
+// with. Like the driver, it uses the "default" user when the URL names none.
 func Credentials(url string) (username, password string, err error) {
 	opts, err := clickhouse.ParseDSN(url)
 	if err != nil {
 		return "", "", fmt.Errorf("parse ClickHouse URL: %w", err)
 	}
-	return opts.Auth.Username, opts.Auth.Password, nil
+	username = opts.Auth.Username
+	if username == "" {
+		username = "default"
+	}
+	return username, opts.Auth.Password, nil
 }
