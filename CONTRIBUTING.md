@@ -114,6 +114,17 @@ Flowalyzer starts. Add a new file with the next number (for example
 `00002_devices.sql`) using [goose](https://github.com/pressly/goose)
 annotations. Never edit a migration that has been released.
 
+### Reference data
+
+When it runs, Flowalyzer downloads the DB-IP Lite AS and country databases
+into `FLOWALYZER_DATA_DIR`. In development, mise sets this to the git-ignored
+`.data/` directory. Never commit these files; tests build small databases
+of their own.
+
+A snapshot of the IANA service-name and protocol-number registries is
+embedded in the binary from `internal/refdata/iana/data/`. To refresh it,
+run `mise exec -- go generate ./internal/refdata/iana` and commit the result.
+
 ### Recording and replaying flows
 
 `flowreplay` records flow export packets from a real router to a pcap file and

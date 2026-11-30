@@ -24,7 +24,7 @@ func newTestHandlerWithChecks(checks map[string]HealthCheck) http.Handler {
 	return h
 }
 
-func newTestHandlerWithAuth(checks map[string]HealthCheck) (http.Handler, *auth.Service) {
+func newTestHandlerWithAuth(checks map[string]HealthCheck, opts ...Option) (http.Handler, *auth.Service) {
 	ui := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "ui")
 	})
@@ -32,7 +32,7 @@ func newTestHandlerWithAuth(checks map[string]HealthCheck) (http.Handler, *auth.
 	if err != nil {
 		panic(err)
 	}
-	return NewHandler(slog.New(slog.DiscardHandler), ui, checks, authn), authn
+	return NewHandler(slog.New(slog.DiscardHandler), ui, checks, authn, opts...), authn
 }
 
 func do(h http.Handler, method, target string) *httptest.ResponseRecorder {

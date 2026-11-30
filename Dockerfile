@@ -22,7 +22,8 @@ COPY --from=web /src/internal/webui/dist internal/webui/dist
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -tags webui \
       -ldflags "-s -w -X github.com/jlbyh2o/Flowalyzer/internal/version.Version=${VERSION}" \
-      -o /out/flowalyzer ./cmd/flowalyzer
+      -o /out/flowalyzer ./cmd/flowalyzer \
+ && mkdir -p /out/data
 
 # Minimal runtime image: no shell or package manager, runs as a non-root user.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
@@ -31,6 +32,9 @@ LABEL org.opencontainers.image.title="Flowalyzer" \
       org.opencontainers.image.source="https://github.com/jlbyh2o/Flowalyzer" \
       org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=go /out/flowalyzer /flowalyzer
+# Downloaded reference data (AS and country databases). Compose mounts a
+# volume here; a new volume takes this directory's owner.
+COPY --from=go --chown=nonroot:nonroot /out/data /var/lib/flowalyzer
 USER nonroot:nonroot
 # HTTPS for the web UI and API, and plain HTTP that redirects to it.
 EXPOSE 8443 8080

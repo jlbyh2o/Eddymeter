@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { ReferenceDataNotice } from "@/components/reference-data-notice";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { fetchHealth } from "@/lib/api";
@@ -23,6 +24,7 @@ function HomePage() {
           Flow collection and reporting are under construction.
         </p>
       </div>
+      <ReferenceDataNotice />
       <Card className="max-w-md">
         <CardHeader>
           <CardTitle>Service status</CardTitle>

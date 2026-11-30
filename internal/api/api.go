@@ -33,12 +33,16 @@ type HealthCheck func(ctx context.Context) error
 
 // NewHandler returns the root HTTP handler. Requests under /api/ are handled
 // by the API; everything else is passed to ui. checks are run by the health
-// endpoint, keyed by component name. authn checks sessions and roles.
-func NewHandler(logger *slog.Logger, ui http.Handler, checks map[string]HealthCheck, authn *auth.Service) http.Handler {
+// endpoint, keyed by component name. authn checks sessions and roles; opts add
+// optional endpoints.
+func NewHandler(logger *slog.Logger, ui http.Handler, checks map[string]HealthCheck, authn *auth.Service, opts ...Option) http.Handler {
 	rt := newRouter(authn)
 	rt.public(http.MethodGet, "/api/health", healthHandler(logger, checks))
 	registerAuthRoutes(rt, logger, authn)
 	registerUserRoutes(rt, logger, authn)
+	for _, opt := range opts {
+		opt(rt)
+	}
 	rt.mux.HandleFunc("/api/", handleNotFound)
 	rt.mux.Handle("/", ui)
 

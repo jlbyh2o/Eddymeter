@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
 import type * as React from "react";
+import { DbipAttribution } from "@/components/dbip-attribution";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,6 +41,9 @@ export function AppShell({ user, children }: { user: User; children: React.React
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+      <footer className="mx-auto max-w-6xl px-4 pb-6">
+        <DbipAttribution />
+      </footer>
     </div>
   );
 }

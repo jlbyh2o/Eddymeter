@@ -73,3 +73,41 @@ export async function fetchHealth(signal?: AbortSignal): Promise<Health> {
   }
   return (await response.json()) as Health;
 }
+
+/** The status of one reference dataset, such as the AS or country database. */
+export interface ReferenceDataset {
+  name: "dbip-asn" | "dbip-country" | "iana";
+  description: string;
+  source: string;
+  version: string;
+  loaded: boolean;
+  state: "pending" | "ok" | "offline" | "error";
+  message?: string;
+  updatedAt?: string;
+  checkedAt?: string;
+}
+
+export interface ReferenceData {
+  datasets: ReferenceDataset[];
+}
+
+/** Fetches the status of the reference datasets. */
+export async function fetchReferenceData(signal?: AbortSignal): Promise<ReferenceData> {
+  const response = await fetch("/api/reference-data", { signal });
+  if (!response.ok) {
+    throw new Error(`Reference data status failed: HTTP ${response.status}`);
+  }
+  return (await response.json()) as ReferenceData;
+}
+
+/**
+ * Reports whether AS or country lookups are unavailable because their data
+ * could not be downloaded. Besides a missing connection, this covers
+ * failures such as a proxy or firewall rejecting the download.
+ */
+export function geoDataOffline(data: ReferenceData): boolean {
+  return data.datasets.some(
+    (d) =>
+      d.name.startsWith("dbip-") && !d.loaded && (d.state === "offline" || d.state === "error"),
+  );
+}
