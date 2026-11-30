@@ -59,12 +59,7 @@ function SetupPage() {
       user={user}
       progress={progress}
       onStepChange={(next) => void navigate({ to: "/setup", search: { step: next } })}
-      onFinished={() => {
-        // The Explore page is where flows are analyzed; until it exists,
-        // the home page is shown.
-        const target = "/explore" in router.routesByPath ? "/explore" : "/";
-        void router.navigate({ to: target as "/" });
-      }}
+      onFinished={() => void router.navigate({ to: "/" })}
     />
   );
 }

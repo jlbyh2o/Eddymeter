@@ -15,6 +15,10 @@ describe("visibleNavItems", () => {
     expect(visibleNavItems(items, "viewer").map((i) => i.label)).toEqual(["Home"]);
   });
 
+  it("starts with the dashboard, the home page", () => {
+    expect(navItems[0]).toEqual({ to: "/", label: "Dashboard" });
+  });
+
   it("keeps user management admin-only in the real navigation", () => {
     expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/users")).toBe(false);
   });

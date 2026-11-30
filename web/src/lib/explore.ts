@@ -181,7 +181,10 @@ export interface ExploreRequest {
   range?: string;
   from?: string;
   to?: string;
+  /** The filter's JSON form; null for none (or to use filter). */
   ast: unknown;
+  /** The filter as text, used when ast is null. */
+  filter?: string;
   group_by: string[];
   metric: Metric;
   limit: number;
@@ -208,6 +211,7 @@ export const CHART_TYPES: { value: ChartType; label: string }[] = [
 export const RANGE_PRESETS = [
   { value: "15m", label: "Last 15 minutes" },
   { value: "1h", label: "Last hour" },
+  { value: "6h", label: "Last 6 hours" },
   { value: "24h", label: "Last 24 hours" },
   { value: "7d", label: "Last 7 days" },
   { value: "30d", label: "Last 30 days" },

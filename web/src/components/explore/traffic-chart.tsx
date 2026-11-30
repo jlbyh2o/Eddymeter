@@ -33,6 +33,12 @@ export const COLORS = {
 export const OTHER_COLOR = { light: "#a3a3a3", dark: "#6b6b6b" };
 export const MAX_SERIES = COLORS.light.length;
 
+/** The color of the i-th top row's series (i < MAX_SERIES). */
+export function seriesColor(i: number, dark = false): string {
+  const palette = dark ? COLORS.dark : COLORS.light;
+  return palette[i % palette.length] ?? "#257de0";
+}
+
 export interface ChartSeries {
   name: string;
   color: string;
@@ -129,18 +135,38 @@ interface TrafficChartProps {
   timeZone: string;
   /** Called with a time range (Unix ms) when the user brushes the chart. */
   onZoom: (from: number, to: number) => void;
+  /**
+   * Called with the index of a top row (result.rows) when its series is
+   * clicked; series are clickable only if this is set.
+   */
+  onSeriesClick?: (row: number) => void;
+  /** Classes for the chart's box; the default is h-80. */
+  className?: string;
 }
 
 /**
  * Traffic over time: a stacked area or line chart of the top groups and
  * Other. Dragging across the chart zooms the time range.
  */
-export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartProps) {
+export function TrafficChart({
+  result,
+  chart,
+  timeZone,
+  onZoom,
+  onSeriesClick,
+  className = "h-80",
+}: TrafficChartProps) {
   const dark = useResolvedTheme() === "dark";
   const el = useRef<HTMLDivElement>(null);
   const inst = useRef<echarts.ECharts | null>(null);
   const zoom = useRef(onZoom);
   zoom.current = onZoom;
+  const seriesClick = useRef(onSeriesClick);
+  seriesClick.current = onSeriesClick;
+  const clickable = onSeriesClick !== undefined;
+  // The number of series that are top rows; the rest is "Other".
+  const rowSeries = useRef(0);
+  rowSeries.current = Math.min(result.rows.length, MAX_SERIES);
 
   useEffect(() => {
     if (!el.current) {
@@ -154,6 +180,20 @@ export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartPr
       c.dispatchAction({ type: "brush", areas: [] });
       if (range && range[1] - range[0] >= 60_000) {
         zoom.current(Math.round(range[0]), Math.round(range[1]));
+      }
+    });
+    c.on("click", (params: unknown) => {
+      const { componentType, seriesIndex } = params as {
+        componentType?: string;
+        seriesIndex?: number;
+      };
+      // The series after the top rows is "Other", which has no row.
+      if (
+        componentType === "series" &&
+        seriesIndex !== undefined &&
+        seriesIndex < rowSeries.current
+      ) {
+        seriesClick.current?.(seriesIndex);
       }
     });
     const resize = new ResizeObserver(() => c.resize());
@@ -231,7 +271,7 @@ export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartPr
           brushStyle: { color: "rgba(37,125,224,0.12)", borderColor: "rgba(37,125,224,0.6)" },
         },
         toolbox: { show: false },
-        series: series.map((s) => ({
+        series: series.map((s, i) => ({
           name: s.name,
           type: "line",
           stack: chart === "area" ? "total" : undefined,
@@ -241,6 +281,11 @@ export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartPr
           itemStyle: { color: s.color, borderColor: surface },
           areaStyle: chart === "area" ? { color: s.color, opacity: 0.85 } : undefined,
           emphasis: { focus: "series" },
+          // Only clickable charts change ECharts' default cursor.
+          ...(clickable && {
+            triggerLineEvent: true,
+            cursor: i < rowSeries.current ? "pointer" : "default",
+          }),
           data: result.times.map((t, i) => [t, s.data[i] ?? 0]),
         })),
       },
@@ -251,12 +296,12 @@ export function TrafficChart({ result, chart, timeZone, onZoom }: TrafficChartPr
       key: "brush",
       brushOption: { brushType: "lineX", brushMode: "single" },
     });
-  }, [result, chart, timeZone, dark]);
+  }, [result, chart, timeZone, dark, clickable]);
 
   return (
     <div
       ref={el}
-      className="h-80 w-full"
+      className={`${className} w-full`}
       role="img"
       aria-label={`Traffic over time from ${formatTime(Date.parse(result.from), timeZone)} to ${formatTime(Date.parse(result.to), timeZone)}. Drag across the chart to zoom in.`}
     />
