@@ -53,6 +53,8 @@ func (e *Enricher) Enrich(records []flow.Record) {
 			r.DstAS = e.geo.LookupAS(r.DstAddr)
 			r.SrcCountry = e.geo.LookupCountry(r.SrcAddr)
 			r.DstCountry = e.geo.LookupCountry(r.DstAddr)
+		} else {
+			r.SrcAS, r.DstAS, r.SrcCountry, r.DstCountry = 0, 0, "", ""
 		}
 
 		switch {

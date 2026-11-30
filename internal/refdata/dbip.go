@@ -125,9 +125,10 @@ func (m *Manager) dbipDue(ds dbipDataset) bool {
 		return false
 	}
 	st := m.statusOf(ds.name)
-	if st.CheckedAt.IsZero() || (loaded == "" && st.State == StateOK) {
-		// Never checked, or the stored file disappeared since the last
-		// successful check.
+	if st.CheckedAt.IsZero() || (loaded == "" && !m.checkedSinceStart(ds.name)) {
+		// Never checked, or nothing is loaded in this process yet: try now
+		// rather than wait out a retry interval from before a restart,
+		// which may have been made for this very reason.
 		return true
 	}
 	wait := retryStale
@@ -144,14 +145,29 @@ func (m *Manager) refreshDBIP(ctx context.Context, ds dbipDataset) {
 	thisMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	candidates := []string{thisMonth.Format(monthLayout), thisMonth.AddDate(0, -1, 0).Format(monthLayout)}
 	loaded := m.loadedVersion(ds)
+	m.mu.Lock()
+	m.checked[ds.name] = true
+	m.mu.Unlock()
 
+	// err ends up nil on success, otherwise the most useful failure:
+	// errNotPublished only if no release could be found at all.
 	var err error
 	for _, version := range candidates {
 		if version <= loaded {
 			break
 		}
-		err = m.downloadDBIP(ctx, ds, version)
-		if !errors.Is(err, errNotPublished) {
+		e := m.downloadDBIP(ctx, ds, version)
+		if e == nil {
+			err = nil
+			break
+		}
+		if err == nil || errors.Is(err, errNotPublished) {
+			err = e
+		}
+		// Fall back to last month's release when this month's is not
+		// published yet, or when nothing is loaded and this month's is
+		// broken. A network failure would only fail again.
+		if !errors.Is(e, errNotPublished) && (loaded != "" || classify(e) == StateOffline) {
 			break
 		}
 	}
@@ -244,6 +260,20 @@ func (m *Manager) fetchGzip(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("download %s: larger than %d bytes", url, maxDatabaseSize)
 	}
 	return data, nil
+}
+
+// removeTempFiles deletes temporary files that an interrupted write left
+// in dir.
+func removeTempFiles(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if name := e.Name(); strings.HasPrefix(name, ".") && strings.HasSuffix(name, ".tmp") {
+			_ = os.Remove(filepath.Join(dir, name))
+		}
+	}
 }
 
 // removeOldFiles deletes stored releases other than keep.

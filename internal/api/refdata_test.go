@@ -44,14 +44,36 @@ func TestReferenceData(t *testing.T) {
 	}
 	asn := body.Datasets[0]
 	if asn["name"] != "dbip-asn" || asn["state"] != "offline" || asn["loaded"] != false ||
-		asn["checkedAt"] != "2026-11-15T12:00:00Z" || asn["message"] != "no route to host" {
+		asn["checkedAt"] != "2026-11-15T12:00:00Z" {
 		t.Errorf("dataset 0 = %v", asn)
+	}
+	if asn["message"] != "no route to host" {
+		t.Errorf("admin: dataset 0 message = %v, want the error", asn["message"])
 	}
 	if _, ok := asn["updatedAt"]; ok {
 		t.Errorf("zero updatedAt was not omitted: %v", asn)
 	}
 	if ianaStatus := body.Datasets[1]; ianaStatus["version"] != "2026-11-25" || ianaStatus["loaded"] != true {
 		t.Errorf("dataset 1 = %v", ianaStatus)
+	}
+
+	// Viewers get the same status without error messages, which can reveal
+	// internal network details.
+	expectStatus(t, c.do(http.MethodPost, "/api/users",
+		`{"username":"viewer","password":"`+viewerPassword+`","role":"viewer"}`), http.StatusCreated)
+	viewer := &client{t: t, h: h}
+	expectStatus(t, viewer.do(http.MethodPost, "/api/auth/login",
+		`{"username":"viewer","password":"`+viewerPassword+`"}`), http.StatusOK)
+	rec = viewer.do(http.MethodGet, "/api/reference-data", "")
+	expectStatus(t, rec, http.StatusOK)
+	viewerBody := decode[struct {
+		Datasets []map[string]any `json:"datasets"`
+	}](t, rec)
+	if len(viewerBody.Datasets) != 2 || viewerBody.Datasets[0]["state"] != "offline" {
+		t.Fatalf("viewer: datasets = %v", viewerBody.Datasets)
+	}
+	if _, ok := viewerBody.Datasets[0]["message"]; ok {
+		t.Errorf("viewer: error message was not withheld: %v", viewerBody.Datasets[0])
 	}
 
 	if rec := c.do(http.MethodPost, "/api/reference-data", "{}"); rec.Code != http.StatusMethodNotAllowed {

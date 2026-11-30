@@ -62,10 +62,10 @@ func TestEnrichAddresses(t *testing.T) {
 }
 
 func TestEnrichWithoutGeo(t *testing.T) {
-	records := []flow.Record{{SrcAddr: public4, DstAddr: public6, SrcAS: 1, Bytes: 10, Packets: 1}}
+	records := []flow.Record{{SrcAddr: public4, DstAddr: public6, SrcAS: 1, DstCountry: "US", Bytes: 10, Packets: 1}}
 	NewEnricher(nil).Enrich(records)
 	r := records[0]
-	if r.SrcAS != 1 || r.DstAS != 0 || r.Bytes != 10 || r.SamplingRate != 1 {
+	if r.SrcAS != 0 || r.DstCountry != "" || r.Bytes != 10 || r.SamplingRate != 1 {
 		t.Errorf("record = %+v", r)
 	}
 }

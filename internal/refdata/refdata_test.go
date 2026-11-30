@@ -565,3 +565,69 @@ func TestClassify(t *testing.T) {
 		t.Errorf("classify(EOF) = %s", got)
 	}
 }
+
+func TestBrokenReleaseFallsBackWhenNothingLoaded(t *testing.T) {
+	f := newFixture(t)
+	f.srv.publish("2026-10", buildASDB(t, defaultAS), buildCountryDB(t, defaultCountries))
+	f.srv.set("/dbip/dbip-asn-lite-2026-11.mmdb.gz", gzipBytes(t, []byte("half uploaded")))
+	m := f.manager(t)
+	m.CheckNow(context.Background())
+
+	st := statusOf(t, m, DatasetASN)
+	if !st.Loaded || st.Version != "2026-10" || st.State != StateOK {
+		t.Errorf("status = %+v", st)
+	}
+	if got := m.LookupAS(cloudflare); got != 13335 {
+		t.Errorf("LookupAS = %d", got)
+	}
+}
+
+func TestBrokenReleaseReportsItsError(t *testing.T) {
+	f := newFixture(t)
+	f.srv.set("/dbip/dbip-asn-lite-2026-11.mmdb.gz", gzipBytes(t, []byte("half uploaded")))
+	m := f.manager(t)
+	m.CheckNow(context.Background())
+
+	// Last month is not published either, but the broken file is the
+	// more useful explanation.
+	st := statusOf(t, m, DatasetASN)
+	if st.Loaded || st.State != StateError || !strings.Contains(st.Message, "2026-11.mmdb.gz") {
+		t.Errorf("status = %+v", st)
+	}
+}
+
+func TestRestartRetriesMissingDataAtOnce(t *testing.T) {
+	f := newFixture(t)
+	m := f.manager(t)
+	m.CheckNow(context.Background()) // Nothing is published: a failed check.
+
+	// Internet access is fixed and Flowalyzer restarted a few minutes
+	// later, well within the retry interval of the stored failure.
+	f.srv.publish("2026-11", buildASDB(t, defaultAS), buildCountryDB(t, defaultCountries))
+	f.clock.Advance(5 * time.Minute)
+	m = f.manager(t)
+	m.CheckNow(context.Background())
+	if got := m.LookupAS(cloudflare); got != 13335 {
+		t.Errorf("LookupAS after restart = %d", got)
+	}
+}
+
+func TestLoadRemovesTempFiles(t *testing.T) {
+	f := newFixture(t)
+	for _, name := range []string{".dbip-asn-lite-2026-11.mmdb.123.tmp", "iana/.VERSION.456.tmp", "keep.txt"} {
+		path := filepath.Join(f.dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("partial"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.manager(t)
+	if got := storedFiles(t, f.dir); !slices.Equal(got, []string{"iana", "keep.txt"}) {
+		t.Errorf("files = %v", got)
+	}
+	if got := storedFiles(t, filepath.Join(f.dir, "iana")); len(got) != 0 {
+		t.Errorf("iana files = %v", got)
+	}
+}

@@ -102,10 +102,12 @@ export async function fetchReferenceData(signal?: AbortSignal): Promise<Referenc
 
 /**
  * Reports whether AS or country lookups are unavailable because their data
- * could not be downloaded for lack of internet access.
+ * could not be downloaded. Besides a missing connection, this covers
+ * failures such as a proxy or firewall rejecting the download.
  */
 export function geoDataOffline(data: ReferenceData): boolean {
   return data.datasets.some(
-    (d) => d.name.startsWith("dbip-") && !d.loaded && d.state === "offline",
+    (d) =>
+      d.name.startsWith("dbip-") && !d.loaded && (d.state === "offline" || d.state === "error"),
   );
 }

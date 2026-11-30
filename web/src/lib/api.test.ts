@@ -114,7 +114,7 @@ describe("geoDataOffline", () => {
     version: "",
   } as const;
 
-  it("is true only when an IP database is missing for lack of internet access", () => {
+  it("is true only when an IP database could not be downloaded", () => {
     expect(
       geoDataOffline({
         datasets: [{ ...base, name: "dbip-country", loaded: false, state: "offline" }],
@@ -128,6 +128,11 @@ describe("geoDataOffline", () => {
     expect(
       geoDataOffline({
         datasets: [{ ...base, name: "dbip-asn", loaded: false, state: "error" }],
+      }),
+    ).toBe(true);
+    expect(
+      geoDataOffline({
+        datasets: [{ ...base, name: "dbip-asn", loaded: false, state: "pending" }],
       }),
     ).toBe(false);
     expect(

@@ -2,7 +2,9 @@ package api
 
 import (
 	"net/http"
+	"slices"
 
+	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
 )
 
@@ -23,10 +25,19 @@ type referenceDataResponse struct {
 // AS, country, and IANA datasets are loaded, their versions, and the outcome
 // of the last update check. The UI uses it to tell users when a feature
 // needs internet access. Any signed-in user can read it.
+//
+// Error messages are included for admins only, because they can reveal
+// internal network details such as a proxy address.
 func WithReferenceData(rd ReferenceData) Option {
 	return func(rt *router) {
-		rt.user(http.MethodGet, "/api/reference-data", func(w http.ResponseWriter, _ *http.Request) {
-			writeJSON(w, http.StatusOK, referenceDataResponse{Datasets: rd.Status()})
+		rt.user(http.MethodGet, "/api/reference-data", func(w http.ResponseWriter, r *http.Request) {
+			datasets := slices.Clone(rd.Status())
+			if user, ok := auth.UserFromContext(r.Context()); !ok || user.Role != auth.RoleAdmin {
+				for i := range datasets {
+					datasets[i].Message = ""
+				}
+			}
+			writeJSON(w, http.StatusOK, referenceDataResponse{Datasets: datasets})
 		})
 	}
 }

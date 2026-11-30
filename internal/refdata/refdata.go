@@ -21,6 +21,7 @@ import (
 	"maps"
 	"net/http"
 	"net/netip"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -88,6 +89,8 @@ type Manager struct {
 
 	mu     sync.Mutex
 	status map[string]*Status
+	// checked records which datasets this process has tried to download.
+	checked map[string]bool
 }
 
 // datasetInfo describes the datasets, in display order.
@@ -125,6 +128,7 @@ func New(opts Options) *Manager {
 		logger:    opts.Logger.With(slog.String("component", "refdata")),
 		userAgent: "Flowalyzer/" + version.Version + " (+https://github.com/jlbyh2o/Flowalyzer)",
 		status:    make(map[string]*Status, len(datasetInfo)),
+		checked:   make(map[string]bool, len(datasetInfo)),
 	}
 	for _, info := range datasetInfo {
 		st := info
@@ -145,7 +149,9 @@ func New(opts Options) *Manager {
 // downloaded again by Run.
 func (m *Manager) Load(ctx context.Context) {
 	if m.opts.Store != nil {
-		stored, err := m.opts.Store.LoadStatus(ctx)
+		loadCtx, cancel := context.WithTimeout(ctx, storeTimeout)
+		stored, err := m.opts.Store.LoadStatus(loadCtx)
+		cancel()
 		if err != nil {
 			m.logger.Warn("could not load reference data status", slog.Any("error", err))
 		}
@@ -159,6 +165,8 @@ func (m *Manager) Load(ctx context.Context) {
 		m.mu.Unlock()
 	}
 
+	removeTempFiles(m.opts.DataDir)
+	removeTempFiles(filepath.Join(m.opts.DataDir, ianaDir))
 	for _, ds := range dbipDatasets {
 		m.loadDBIPFile(ds)
 	}
@@ -230,6 +238,12 @@ func (m *Manager) statusOf(name string) Status {
 	return *m.status[name]
 }
 
+func (m *Manager) checkedSinceStart(name string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.checked[name]
+}
+
 // LookupAS returns the AS number that announces addr, or 0 if it is
 // unknown, private, or the AS database is not loaded.
 func (m *Manager) LookupAS(addr netip.Addr) uint32 {
@@ -278,33 +292,39 @@ func (m *Manager) ASNames() iter.Seq2[uint32, string] {
 // LookupASName returns the AS numbers whose organization name equals name,
 // ignoring letter case, in ascending order.
 func (m *Manager) LookupASName(name string) []uint32 {
-	return m.matchAS(func(org string) bool { return strings.EqualFold(org, name) })
-}
-
-// SearchAS returns up to limit ASes whose organization name contains query,
-// ignoring letter case, ordered by AS number. It is meant for autocomplete
-// and "contains" filters.
-func (m *Manager) SearchAS(query string, limit int) []AS {
-	query = strings.ToLower(query)
-	numbers := m.matchAS(func(org string) bool { return strings.Contains(strings.ToLower(org), query) })
-	if limit > 0 && len(numbers) > limit {
-		numbers = numbers[:limit]
-	}
-	out := make([]AS, len(numbers))
-	for i, n := range numbers {
-		out[i] = AS{Number: n, Name: m.ASName(n)}
+	var out []uint32
+	for _, as := range m.matchAS(func(org string) bool { return strings.EqualFold(org, name) }) {
+		out = append(out, as.Number)
 	}
 	return out
 }
 
-func (m *Manager) matchAS(match func(org string) bool) []uint32 {
-	var out []uint32
-	for n, org := range m.ASNames() {
+// SearchAS returns up to limit ASes (all if limit <= 0) whose organization
+// name contains query, ignoring letter case, ordered by AS number. It is
+// meant for autocomplete and "contains" filters.
+func (m *Manager) SearchAS(query string, limit int) []AS {
+	query = strings.ToLower(query)
+	out := m.matchAS(func(org string) bool { return strings.Contains(strings.ToLower(org), query) })
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out
+}
+
+// matchAS returns the ASes whose name matches, ordered by AS number, all
+// from the same database even if it is replaced meanwhile.
+func (m *Manager) matchAS(match func(org string) bool) []AS {
+	db := m.asn.Load()
+	if db == nil {
+		return nil
+	}
+	var out []AS
+	for n, org := range db.asNames {
 		if match(org) {
-			out = append(out, n)
+			out = append(out, AS{Number: n, Name: org})
 		}
 	}
-	slices.Sort(out)
+	slices.SortFunc(out, func(a, b AS) int { return cmp.Compare(a.Number, b.Number) })
 	return out
 }
 
