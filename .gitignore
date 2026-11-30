@@ -11,6 +11,10 @@
 coverage.out
 /web/coverage/
 
+# Packet captures hold real network addresses; keep them out of the repo.
+*.pcap
+*.pcapng
+
 # Local settings and secrets
 mise.local.toml
 .env

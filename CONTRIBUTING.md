@@ -107,6 +107,36 @@ Flowalyzer starts. Add a new file with the next number (for example
 `00002_devices.sql`) using [goose](https://github.com/pressly/goose)
 annotations. Never edit a migration that has been released.
 
+### Recording and replaying flows
+
+`flowreplay` records flow export packets from a real router to a pcap file and
+replays them to a collector, so you can work on collection and reporting
+without a live exporter:
+
+```sh
+# Record what an exporter sends to UDP port 2055 (Ctrl+C to stop).
+go run ./cmd/flowreplay record -listen :2055 flows.pcap
+
+# Summarize a capture: exporters, formats, and time span.
+go run ./cmd/flowreplay info flows.pcap
+
+# Replay it to a local collector at ten times real speed, three times over.
+go run ./cmd/flowreplay play -to 127.0.0.1:2055 -speed 10 -loop 3 flows.pcap
+```
+
+Captures made with tcpdump work too (`tcpdump -w flows.pcap udp port 2055`);
+pcapng files need converting first with `editcap -F pcap`.
+
+By default, `play` shifts the timestamps in NetFlow v5, NetFlow v9, and IPFIX
+packets so each one looks like it was exported as it's sent, which makes
+replayed traffic show up in "last 15 minutes" views. Use `-retime=false` to
+send packets unchanged. Flowalyzer identifies exporters by source address, so
+replays come from your machine's address; use `-from 127.0.0.2:0` to replay as
+a different exporter. Run `go run ./cmd/flowreplay play -h` for all flags.
+
+Captures contain your network's real addresses, so `*.pcap` files are
+git-ignored. Don't attach them to public issues.
+
 ### Building the container image
 
 ```sh
