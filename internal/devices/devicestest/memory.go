@@ -96,6 +96,9 @@ func (s *Store) Record(_ context.Context, sightings []devices.Sighting, now time
 			s.devices[d.ID] = d
 			continue
 		}
+		if !sg.New {
+			continue
+		}
 		s.nextID++
 		s.devices[s.nextID] = devices.Device{
 			ID:         s.nextID,

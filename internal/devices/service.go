@@ -151,9 +151,9 @@ func entryFor(d Device) tableEntry {
 	case StatusApproved:
 		return tableEntry{id: d.ID, status: ingest.ExporterApproved}
 	case StatusIgnored:
-		return tableEntry{status: ingest.ExporterIgnored}
+		return tableEntry{id: d.ID, status: ingest.ExporterIgnored}
 	default:
-		return tableEntry{status: ingest.ExporterPending}
+		return tableEntry{id: d.ID, status: ingest.ExporterPending}
 	}
 }
 
@@ -164,7 +164,11 @@ func (s *Service) patchTable(d Device, deleted bool) {
 	defer s.tableMu.Unlock()
 	table := maps.Clone(*s.table.Load())
 	if deleted {
-		delete(table, d.Addr)
+		// The address may already belong to a newer device, if the exporter
+		// was recorded again in the meantime.
+		if table[d.Addr].id == d.ID {
+			delete(table, d.Addr)
+		}
 	} else {
 		table[d.Addr] = entryFor(d)
 	}
@@ -174,8 +178,11 @@ func (s *Service) patchTable(d Device, deleted bool) {
 // LookupExporter implements ingest.DeviceTable.
 func (s *Service) LookupExporter(addr netip.Addr) (uint32, ingest.ExporterStatus) {
 	e, ok := (*s.table.Load())[normalizeAddr(addr)]
-	if !ok {
+	switch {
+	case !ok:
 		return 0, ingest.ExporterUnknown
+	case e.status != ingest.ExporterApproved:
+		return 0, e.status
 	}
 	return e.id, e.status
 }
@@ -241,7 +248,10 @@ func (s *Service) Sync(ctx context.Context) error {
 	sightings := s.sightings(discovered, now)
 	before := s.table.Load()
 	added, err := s.store.Record(ctx, sightings, now)
-	if err == nil && added > 0 {
+	// Reload whenever the gate reported unknown exporters, even if none was
+	// added: one may already be stored, for example if a device was deleted
+	// while this sync was recording it again.
+	if err == nil && (added > 0 || len(discovered) > 0) {
 		if err = s.Load(ctx); err == nil {
 			after := *s.table.Load()
 			for _, sg := range sightings {
@@ -281,8 +291,10 @@ func (s *Service) sightings(discovered map[netip.Addr]struct{}, now time.Time) [
 			continue
 		}
 		seen[addr] = struct{}{}
+		_, isNew := discovered[addr]
 		out = append(out, Sighting{
 			Addr:       addr,
+			New:        isNew,
 			Protocol:   protocolName(e),
 			FirstSeen:  e.FirstSeen,
 			LastSeen:   e.LastSeen,
@@ -299,7 +311,7 @@ func (s *Service) sightings(discovered map[netip.Addr]struct{}, now time.Time) [
 	}
 	for addr := range discovered {
 		if _, ok := seen[addr]; !ok {
-			out = append(out, Sighting{Addr: addr, FirstSeen: now, LastSeen: now})
+			out = append(out, Sighting{Addr: addr, New: true, FirstSeen: now, LastSeen: now})
 		}
 	}
 	return out
@@ -313,8 +325,10 @@ func (s *Service) updateFlowRateLocked(addr netip.Addr, records uint64, now time
 	last, ok := s.lastSync[addr]
 	switch {
 	case !ok || records < last.records:
-		// First sighting, or the collector restarted its counters.
+		// First sighting, or the collector restarted its counters: there is
+		// no measurement yet.
 		s.lastSync[addr] = recordCount{records: records, at: now}
+		delete(s.flowRates, addr)
 	case now.Sub(last.at) >= minRateInterval:
 		s.flowRates[addr] = float64(records-last.records) / now.Sub(last.at).Seconds()
 		s.lastSync[addr] = recordCount{records: records, at: now}

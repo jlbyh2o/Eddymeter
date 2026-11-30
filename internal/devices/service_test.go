@@ -227,9 +227,12 @@ func TestSyncSavesCollectorActivity(t *testing.T) {
 	stats.set(collector.ExporterStats{
 		Addr: exporterA, Version: decode.IPFIX, FirstSeen: start, LastSeen: start,
 		Packets: 10, Records: 1000, PacketRate: 2, DecodeErrors: 1,
+	}, collector.ExporterStats{
+		// Something that sends junk to the flow port: the gate never sees
+		// flows from it, so it isn't listed.
+		Addr: exporterB, FirstSeen: start, LastSeen: start, Packets: 5, DecodeErrors: 5,
 	})
-	// The collector reports exporters that have sent only templates, which
-	// the gate never sees; Sync records them too.
+	s.ExporterDiscovered(exporterA)
 	if err := s.Sync(ctx); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
@@ -247,7 +250,7 @@ func TestSyncSavesCollectorActivity(t *testing.T) {
 		t.Fatalf("stored %+v, %v; want one device", stored, err)
 	}
 	d := stored[0]
-	if d.Protocol != "IPFIX" || !d.LastSeen.Equal(clk.Now()) || d.PacketRate != 2 || d.FlowRate != 50 {
+	if d.Addr != exporterA || d.Protocol != "IPFIX" || !d.LastSeen.Equal(clk.Now()) || d.PacketRate != 2 || d.FlowRate != 50 {
 		t.Errorf("stored %+v, want IPFIX, last seen now, 2 packets/s and 50 flows/s", d)
 	}
 
@@ -269,6 +272,24 @@ func TestSyncSavesCollectorActivity(t *testing.T) {
 	views, _ = s.List(ctx)
 	if v := views[0]; v.Live != nil || v.PacketRate != 0 || v.FlowRate != 0 {
 		t.Errorf("idle device %+v, want no live stats and zero rates", v)
+	}
+}
+
+func TestSyncReloadsDevicesStoredElsewhere(t *testing.T) {
+	ctx := context.Background()
+	store := devicestest.NewStore()
+	s, _ := newService(t, store)
+	// The device is stored but missing from the service's table, as after
+	// a delete that raced with a sync.
+	if _, err := store.Record(ctx, []devices.Sighting{{Addr: exporterA, New: true, FirstSeen: start, LastSeen: start}}, start); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	s.ExporterDiscovered(exporterA)
+	if err := s.Sync(ctx); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	if _, status := s.LookupExporter(exporterA); status != ingest.ExporterPending {
+		t.Errorf("status %v, want pending", status)
 	}
 }
 

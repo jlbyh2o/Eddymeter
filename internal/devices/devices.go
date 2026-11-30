@@ -71,7 +71,12 @@ type Device struct {
 
 // Sighting reports traffic from an exporter, for Store.Record.
 type Sighting struct {
-	Addr       netip.Addr
+	Addr netip.Addr
+	// New marks an exporter whose flows reached the device gate, to be
+	// added as a pending device if it isn't stored. Other sightings only
+	// update stored devices, so a host that sends something other than
+	// flows to the collector's port is not listed.
+	New        bool
 	Protocol   string
 	FirstSeen  time.Time
 	LastSeen   time.Time

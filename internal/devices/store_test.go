@@ -78,6 +78,22 @@ func TestPostgresRecordDoesNotConsumeIDs(t *testing.T) {
 	}
 }
 
+func TestPostgresRejectsOutOfRangeIDs(t *testing.T) {
+	store := devices.NewPostgresStore(openTestPool(t))
+	ctx := context.Background()
+	const id = math.MaxInt32 + 1
+	if _, err := store.Get(ctx, id); !errors.Is(err, devices.ErrNotFound) {
+		t.Errorf("Get: %v, want ErrNotFound", err)
+	}
+	name := "x"
+	if _, err := store.Update(ctx, id, devices.Update{Name: &name}, start); !errors.Is(err, devices.ErrNotFound) {
+		t.Errorf("Update: %v, want ErrNotFound", err)
+	}
+	if err := store.Delete(ctx, id); !errors.Is(err, devices.ErrNotFound) {
+		t.Errorf("Delete: %v, want ErrNotFound", err)
+	}
+}
+
 func TestPostgresIDsFitClickHouse(t *testing.T) {
 	pool := openTestPool(t)
 	var maxValue int64
@@ -93,7 +109,7 @@ func TestPostgresIDsFitClickHouse(t *testing.T) {
 }
 
 func sighting(addr netip.Addr, at time.Time) devices.Sighting {
-	return devices.Sighting{Addr: addr, Protocol: "IPFIX", FirstSeen: at, LastSeen: at, PacketRate: 1.5, FlowRate: 20}
+	return devices.Sighting{Addr: addr, New: true, Protocol: "IPFIX", FirstSeen: at, LastSeen: at, PacketRate: 1.5, FlowRate: 20}
 }
 
 func testStore(t *testing.T, newStore func(*testing.T) devices.Store) {
@@ -136,6 +152,19 @@ func testStore(t *testing.T, newStore func(*testing.T) devices.Store) {
 		got, err := s.Get(ctx, a.ID)
 		if err != nil || got.Addr != exporterA {
 			t.Errorf("Get: %+v, %v", got, err)
+		}
+	})
+
+	t.Run("record adds only new sightings", func(t *testing.T) {
+		s := newStore(t)
+		other := sighting(exporterB, start)
+		other.New = false
+		added, err := s.Record(ctx, []devices.Sighting{other}, now)
+		if err != nil || added != 0 {
+			t.Fatalf("Record: %d, %v; want 0 added", added, err)
+		}
+		if list, _ := s.List(ctx); len(list) != 0 {
+			t.Errorf("devices %+v, want none", list)
 		}
 	})
 

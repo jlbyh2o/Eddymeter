@@ -78,8 +78,17 @@ func (s *PostgresStore) List(ctx context.Context) ([]Device, error) {
 	return out, rows.Err()
 }
 
+// validID reports whether id can be a stored device ID; the column is a
+// PostgreSQL integer, so larger values would fail to encode.
+func validID(id uint32) bool {
+	return id > 0 && id <= math.MaxInt32
+}
+
 // Get implements Store.
 func (s *PostgresStore) Get(ctx context.Context, id uint32) (Device, error) {
+	if !validID(id) {
+		return Device{}, ErrNotFound
+	}
 	return scanDevice(s.pool.QueryRow(ctx, "SELECT "+deviceColumns+" FROM devices WHERE id = $1", int64(id)))
 }
 
@@ -99,6 +108,7 @@ func (s *PostgresStore) Record(ctx context.Context, sightings []Sighting, now ti
 	last := make([]time.Time, n)
 	packetRates := make([]float64, n)
 	flowRates := make([]float64, n)
+	isNew := make([]bool, n)
 	for i, sg := range sightings {
 		addrs[i] = normalizeAddr(sg.Addr).String()
 		protocols[i] = sg.Protocol
@@ -106,13 +116,15 @@ func (s *PostgresStore) Record(ctx context.Context, sightings []Sighting, now ti
 		last[i] = sg.LastSeen
 		packetRates[i] = sg.PacketRate
 		flowRates[i] = sg.FlowRate
+		isNew[i] = sg.New
 	}
 
 	var added int
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		const sightingsTable = `unnest($1::text[], $2::text[], $3::timestamptz[], $4::timestamptz[],
-			$5::float8[], $6::float8[]) AS s (address, protocol, first_seen, last_seen, packet_rate, flow_rate)`
-		args := []any{addrs, protocols, first, last, packetRates, flowRates}
+			$5::float8[], $6::float8[], $7::bool[])
+			AS s (address, protocol, first_seen, last_seen, packet_rate, flow_rate, is_new)`
+		args := []any{addrs, protocols, first, last, packetRates, flowRates, isNew}
 		_, err := tx.Exec(ctx, `UPDATE devices d SET
 				protocol = CASE WHEN s.protocol <> '' THEN s.protocol ELSE d.protocol END,
 				last_seen = GREATEST(d.last_seen, s.last_seen),
@@ -125,9 +137,9 @@ func (s *PostgresStore) Record(ctx context.Context, sightings []Sighting, now ti
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO devices
 				(address, protocol, first_seen, last_seen, packet_rate, flow_rate, created_at, updated_at)
-			SELECT s.address::inet, s.protocol, s.first_seen, s.last_seen, s.packet_rate, s.flow_rate, $7, $7
+			SELECT s.address::inet, s.protocol, s.first_seen, s.last_seen, s.packet_rate, s.flow_rate, $8, $8
 			FROM `+sightingsTable+`
-			WHERE NOT EXISTS (SELECT 1 FROM devices d WHERE d.address = s.address::inet)
+			WHERE s.is_new AND NOT EXISTS (SELECT 1 FROM devices d WHERE d.address = s.address::inet)
 			ON CONFLICT (address) DO NOTHING`, append(args, now)...)
 		if err != nil {
 			return fmt.Errorf("add devices: %w", err)
@@ -140,6 +152,9 @@ func (s *PostgresStore) Record(ctx context.Context, sightings []Sighting, now ti
 
 // Update implements Store.
 func (s *PostgresStore) Update(ctx context.Context, id uint32, update Update, now time.Time) (Device, error) {
+	if !validID(id) {
+		return Device{}, ErrNotFound
+	}
 	var status, ifStatus *string
 	if update.Status != nil {
 		v := string(*update.Status)
@@ -161,8 +176,11 @@ func (s *PostgresStore) Update(ctx context.Context, id uint32, update Update, no
 	}
 	if errors.Is(err, ErrNotFound) && ifStatus != nil {
 		// Tell a missing device apart from one with another status.
-		if _, getErr := s.Get(ctx, id); getErr == nil {
+		switch _, getErr := s.Get(ctx, id); {
+		case getErr == nil:
 			return Device{}, ErrWrongStatus
+		case !errors.Is(getErr, ErrNotFound):
+			return Device{}, getErr
 		}
 	}
 	return d, err
@@ -170,6 +188,9 @@ func (s *PostgresStore) Update(ctx context.Context, id uint32, update Update, no
 
 // Delete implements Store.
 func (s *PostgresStore) Delete(ctx context.Context, id uint32) error {
+	if !validID(id) {
+		return ErrNotFound
+	}
 	tag, err := s.pool.Exec(ctx, "DELETE FROM devices WHERE id = $1", int64(id))
 	if err != nil {
 		return err

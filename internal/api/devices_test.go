@@ -36,6 +36,7 @@ func setupDevices(t *testing.T) (admin, viewer *client, svc *devices.Service, id
 		Addr: testExporter, Version: flowdecode.IPFIX, FirstSeen: now, LastSeen: now,
 		Packets: 12, Records: 340, PacketRate: 1.5, DecodeErrors: 2,
 	}}}})
+	svc.ExporterDiscovered(testExporter)
 	if err := svc.Sync(ctx); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
