@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,10 +14,14 @@ import (
 )
 
 func newTestHandler() http.Handler {
+	return newTestHandlerWithChecks(nil)
+}
+
+func newTestHandlerWithChecks(checks map[string]HealthCheck) http.Handler {
 	ui := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "ui")
 	})
-	return NewHandler(slog.New(slog.DiscardHandler), ui)
+	return NewHandler(slog.New(slog.DiscardHandler), ui, checks)
 }
 
 func do(h http.Handler, method, target string) *httptest.ResponseRecorder {
@@ -38,6 +44,30 @@ func TestHealth(t *testing.T) {
 	}
 	if body.Status != "ok" || body.Version != version.Version {
 		t.Errorf("body %+v, want status ok and version %q", body, version.Version)
+	}
+}
+
+func TestHealthReportsComponents(t *testing.T) {
+	ok := func(context.Context) error { return nil }
+	down := func(context.Context) error { return errors.New("connection refused") }
+
+	rec := do(newTestHandlerWithChecks(map[string]HealthCheck{"postgres": ok, "clickhouse": ok}),
+		http.MethodGet, "/api/health")
+	if rec.Code != http.StatusOK {
+		t.Errorf("all healthy: status %d, want 200", rec.Code)
+	}
+
+	rec = do(newTestHandlerWithChecks(map[string]HealthCheck{"postgres": ok, "clickhouse": down}),
+		http.MethodGet, "/api/health")
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("one down: status %d, want 503", rec.Code)
+	}
+	var body healthResponse
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Status != "unavailable" || body.Components["clickhouse"] != "unavailable" || body.Components["postgres"] != "ok" {
+		t.Errorf("body %+v, want clickhouse unavailable and postgres ok", body)
 	}
 }
 

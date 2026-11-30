@@ -11,6 +11,12 @@ pnpm = "12.23.0"
 golangci-lint = "2.15.0"
 "go:github.com/google/go-licenses/v2" = "2.0.1"
 
+# Development defaults. They match deploy/compose.dev.yaml with its default
+# ports; override them in mise.local.toml if you change those ports.
+[env]
+FLOWALYZER_POSTGRES_URL = "postgres://flowalyzer:flowalyzer@127.0.0.1:5432/flowalyzer?sslmode=disable"
+FLOWALYZER_CLICKHOUSE_URL = "clickhouse://flowalyzer:flowalyzer@127.0.0.1:9000/flowalyzer"
+
 [tasks."web:install"]
 description = "Install web UI dependencies"
 dir = "web"
@@ -33,17 +39,40 @@ description = "Build the flowalyzer binary with the web UI embedded"
 depends = ["web:build"]
 run = "go build -tags webui -o bin/flowalyzer ./cmd/flowalyzer"
 
+[tasks."db:up"]
+description = "Start the development databases (PostgreSQL and ClickHouse)"
+run = "docker compose -f deploy/compose.dev.yaml up -d --wait"
+
+[tasks."db:down"]
+description = "Stop the development databases, keeping their data"
+run = "docker compose -f deploy/compose.dev.yaml down"
+
+[tasks."db:reset"]
+description = "Delete the development databases' data and start them fresh"
+run = [
+  "docker compose -f deploy/compose.dev.yaml down --volumes",
+  "docker compose -f deploy/compose.dev.yaml up -d --wait",
+]
+
 [tasks.dev]
 description = "Run the Go service in development mode (use with web:dev)"
+depends = ["db:up"]
 run = "go run ./cmd/flowalyzer"
 
 [tasks.test]
 description = "Run all tests"
+depends = ["test:go", "test:web"]
+
+[tasks."test:go"]
+description = "Run Go tests, including database tests against the dev databases"
+depends = ["db:up"]
+env = { FLOWALYZER_TEST_POSTGRES_URL = "{{ env.FLOWALYZER_POSTGRES_URL }}", FLOWALYZER_TEST_CLICKHOUSE_URL = "{{ env.FLOWALYZER_CLICKHOUSE_URL }}" }
+run = "go test -race ./..."
+
+[tasks."test:web"]
+description = "Run web UI tests"
 depends = ["web:install"]
-run = [
-  "go test -race ./...",
-  "pnpm --dir web test",
-]
+run = "pnpm --dir web test"
 
 [tasks.lint]
 description = "Run all linters and type checks"
@@ -57,8 +86,10 @@ run = [
 [tasks.licenses]
 description = "Check that dependency licenses are compatible with Apache-2.0"
 depends = ["web:install"]
+# github.com/segmentio/asm is MIT-0 (MIT No Attribution), which go-licenses
+# cannot classify, so it is reviewed by hand and ignored here.
 run = [
-  "go-licenses check ./... --allowed_licenses=Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC",
+  "go-licenses check ./... --allowed_licenses=Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC --ignore github.com/segmentio/asm",
   "node scripts/check-npm-licenses.mjs",
 ]
 

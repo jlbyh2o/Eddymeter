@@ -18,6 +18,21 @@ updates:
       web-minor-and-patch:
         update-types: [minor, patch]
 
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+    ignore:
+      # A new PostgreSQL major version needs a data upgrade, so it is
+      # handled deliberately rather than by automatic updates.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
