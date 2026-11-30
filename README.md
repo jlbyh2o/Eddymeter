@@ -78,7 +78,8 @@ Installation instructions will be published with the first release.
 ## Contributing
 
 Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md)
-first. All commits require a DCO sign-off.
+first. All commits require a DCO sign-off. Everyone participating in the
+project is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

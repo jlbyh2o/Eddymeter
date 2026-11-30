@@ -3,6 +3,9 @@
 Thanks for your interest in contributing. Flowalyzer is in early development,
 so this guide will grow as the codebase does.
 
+Everyone participating in the project is expected to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## License
 
 Flowalyzer is licensed under the [Apache License 2.0](LICENSE). By
