@@ -2,6 +2,9 @@
 #
 #   docker compose up -d
 #
+# Keep the clickhouse/ directory next to this file: it holds ClickHouse
+# settings that are mounted into the clickhouse container.
+#
 # Then open http://<this-server>:8080 in a browser.
 #
 # Settings below can be changed with environment variables or a .env file
@@ -56,6 +59,10 @@ services:
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - secrets:/secrets:ro
+      # Settings for a small host: memory limits, smaller caches, and
+      # bounded system logs. See docs/architecture.md.
+      - ./clickhouse/config.d/flowalyzer.xml:/etc/clickhouse-server/config.d/flowalyzer.xml:ro
+      - ./clickhouse/users.d/flowalyzer.xml:/etc/clickhouse-server/users.d/flowalyzer.xml:ro
     depends_on:
       init:
         condition: service_completed_successfully
