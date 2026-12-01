@@ -43,9 +43,17 @@ hood.
 - [x] Audit log viewer
 - [x] Searchable user documentation site
 
+### Device guides
+
+- [x] Device-type picker with setup guides and a verification status for each
+- [x] Guides for MikroTik RouterOS, OPNsense, pfSense, OpenWrt, VyOS, Ubiquiti EdgeRouter, and TP-Link Omada switches
+- [x] Traffic direction from addresses for exporters without usable interfaces
+- [x] Vendor detection over SNMP that suggests the matching guide
+- [x] Device health hint for public LAN prefixes (such as delegated IPv6) in address mode
+
 ## In progress
 
-- [ ] Setup guides for additional router, firewall, and switch vendors
+- [ ] More device guides, prioritized by votes on the [`needs votes` issues](https://github.com/jlbyh2o/Eddymeter/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+votes%22)
 
 ## Ideas for later
 

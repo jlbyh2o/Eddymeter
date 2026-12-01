@@ -49,7 +49,8 @@ Most flow analyzers are complicated to deploy and hard to read. Eddymeter runs o
 
 - **Simple setup, managed in the UI:** Deploy with Docker Compose, complete the browser-based setup wizard, and configure everything from the web interface.
 - **Friendly names everywhere:** Automatic AS, country, service, and protocol names, optional SNMP interface discovery, and custom subnet labels—all applied retroactively to historical traffic.
-- **Accurate totals by design:** Interface roles (`WAN`, `LAN`, `Ignore`) classify traffic direction automatically and warn if traffic is being double-counted.
+- **Accurate totals by design:** Interface roles (`WAN`, `LAN`, `Ignore`) classify traffic direction automatically and warn if traffic is being double-counted. For exporters that can't report usable interfaces, direction can come from internal and external addresses instead.
+- **Guided device setup:** Pick your device type when adding a device and get step-by-step instructions or ready-to-paste commands with your server's address filled in. Eddymeter recognizes the vendor over SNMP and suggests the right guide.
 - **Approachable filtering:** Build filters visually with autocomplete chips, or switch to the text filter language at any time.
 - **Interactive charts & Sankey diagrams:** Time-series charts, top-talker tables, Sankey flow diagrams, saved views, and CSV exports (summary or raw flows).
 - **Built-in authentication & security:** Local Admin and Viewer accounts, optional TOTP two-factor authentication, TLS certificate upload, encrypted configuration backups, and an audit log.
@@ -96,9 +97,10 @@ Most flow analyzers are complicated to deploy and hard to read. Eddymeter runs o
 | **NetFlow v5** | `2055` | Supported |
 | **sFlow v5** | `6343` | Supported |
 
-Every listening port auto-detects the protocol per packet. Eddymeter works with any router, firewall, or switch that exports these standards, and includes a built-in setup helper for **MikroTik RouterOS v7**.
+Every listening port auto-detects the protocol per packet. Eddymeter works with any router, firewall, or switch that exports these standards, and includes setup guides for common devices. Each guide says whether it was tested on hardware, in a virtual machine, or written from vendor documentation; [report a problem](https://github.com/jlbyh2o/Eddymeter/issues/new?template=device-guide-problem.yml) if one doesn't work for you.
 
-- Setup guides: [MikroTik RouterOS](docs/exporters/mikrotik-routeros.md) · [sFlow switches](docs/exporters/sflow.md)
+- Setup guides: [MikroTik RouterOS](docs/exporters/mikrotik-routeros.md) · [OPNsense](docs/exporters/opnsense.md) · [pfSense](docs/exporters/pfsense.md) · [OpenWrt](docs/exporters/openwrt.md) · [VyOS](docs/exporters/vyos.md) · [Ubiquiti EdgeRouter](docs/exporters/ubiquiti-edgeos.md) · [TP-Link Omada switches](docs/exporters/tp-link-omada.md) · [sFlow switches](docs/exporters/sflow.md)
+- Want a guide for another device? Vote for it among the [`needs votes` issues](https://github.com/jlbyh2o/Eddymeter/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+votes%22), or [add one](docs/adding-a-device-guide.md).
 
 ## Quick start
 
@@ -130,7 +132,7 @@ Make sure your firewall allows **TCP `8443`** (HTTPS UI) and **UDP `2055`, `4739
 Full searchable documentation is available at **[jlbyh2o.github.io/Eddymeter](https://jlbyh2o.github.io/Eddymeter/)**, or directly in the [`docs/`](docs/README.md) folder:
 
 - **Getting started:** [Installation](docs/installation.md) · [Setup wizard](docs/setup-wizard.md) · [Upgrading](docs/upgrading.md)
-- **Devices:** [Devices](docs/devices.md) · [MikroTik RouterOS](docs/exporters/mikrotik-routeros.md) · [sFlow switches](docs/exporters/sflow.md) · [Interfaces & roles](docs/interfaces.md) · [SNMP polling](docs/snmp.md)
+- **Devices:** [Devices](docs/devices.md) · [Setup guides](docs/README.md#devices-and-exporters) · [Interfaces & roles](docs/interfaces.md) · [SNMP polling](docs/snmp.md)
 - **Using Eddymeter:** [Dashboard](docs/dashboard.md) · [Explore](docs/explore.md) · [Filter language](docs/filter-language.md) · [Subnet labels](docs/subnet-labels.md)
 - **Administration:** [Settings](docs/settings.md) · [Two-factor auth](docs/two-factor.md) · [Configuration backup](docs/backup.md) · [Troubleshooting](docs/troubleshooting.md)
 
