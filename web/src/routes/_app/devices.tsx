@@ -4,6 +4,7 @@ import { EllipsisIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { AddDevicePanel } from "@/components/add-device";
 import { DeleteDeviceDialog, DeviceNameDialog } from "@/components/device-dialogs";
+import { HealthIndicator } from "@/components/device-health";
 import { errorText, FormError } from "@/components/form-error";
 import { PendingDevices } from "@/components/pending-devices";
 import { Badge } from "@/components/ui/badge";
@@ -166,10 +167,10 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
             <TableHead>Name</TableHead>
             <TableHead>Address</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead>Health</TableHead>
             <TableHead>Interfaces</TableHead>
             <TableHead>Last seen</TableHead>
             <TableHead className="text-right">Flow rate</TableHead>
-            <TableHead className="text-right">Decode errors</TableHead>
             {canManage && (
               <TableHead className="w-12">
                 <span className="sr-only">Actions</span>
@@ -196,6 +197,9 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
                 </Badge>
               </TableCell>
               <TableCell>
+                <HealthIndicator health={device.health} />
+              </TableCell>
+              <TableCell>
                 <InterfaceSummary device={device} summary={roleSummaries.get(device.id)} />
               </TableCell>
               <TableCell
@@ -206,9 +210,6 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {formatRate(device.flow_rate)}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {device.live ? device.live.decode_errors.toLocaleString() : "—"}
               </TableCell>
               {canManage && (
                 <TableCell>
