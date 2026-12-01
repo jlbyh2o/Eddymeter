@@ -1,0 +1,11 @@
+# setup
+/snmp community remove [find name="monitor"]
+/snmp community add name="monitor" addresses=192.0.2.2/32 security=none read-access=yes write-access=no
+/snmp set enabled=yes
+# restrict
+/snmp community set [find default=yes] addresses=127.0.0.1/32 write-access=no
+# undo
+/snmp community remove [find name="monitor"]
+# verify
+/snmp print
+/snmp community print

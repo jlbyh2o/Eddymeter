@@ -1,0 +1,11 @@
+# setup
+/snmp community remove [find name="flowalyzer"]
+/snmp community add name="flowalyzer" addresses=192.0.2.2/32 security=authorized authentication-protocol=SHA512 authentication-password="CHANGE-ME-AUTH-KEY" read-access=yes write-access=no
+/snmp set enabled=yes
+# restrict
+/snmp community set [find default=yes] addresses=127.0.0.1/32 write-access=no
+# undo
+/snmp community remove [find name="flowalyzer"]
+# verify
+/snmp print
+/snmp community print

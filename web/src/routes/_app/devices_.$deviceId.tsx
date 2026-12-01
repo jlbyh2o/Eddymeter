@@ -5,6 +5,7 @@ import type * as React from "react";
 import { DeviceSetup } from "@/components/device-setup";
 import { errorText, FormError } from "@/components/form-error";
 import { InterfaceRoles } from "@/components/interface-roles";
+import { SNMPSettingsCard } from "@/components/snmp-settings";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type Device, deviceLabel, deviceQueryOptions, formatAgo, formatRate } from "@/lib/devices";
@@ -36,6 +37,7 @@ function DevicePage() {
         <>
           <DeviceSummary device={device.data} />
           <DeviceInterfaces device={device.data} canManage={user.role === "admin"} />
+          <SNMPSettingsCard device={device.data} canManage={user.role === "admin"} />
           <DeviceSetup device={device.data} canManage={user.role === "admin"} />
         </>
       )}
@@ -90,8 +92,9 @@ function DeviceInterfaces({ device, canManage }: { device: Device; canManage: bo
           Each interface's role tells Flowalyzer which way traffic goes: from a LAN to a WAN
           interface is outbound, from a WAN to a LAN interface is inbound. WAN faces the internet,
           LAN faces your internal networks, and Ignore leaves an interface's traffic out. Flowalyzer
-          suggests roles from interface names and traffic; a suggestion counts until{" "}
-          {canManage ? "you change" : "an admin changes"} it, and is marked until confirmed.
+          suggests roles from interface names (including names read over SNMP) and traffic; a
+          suggestion counts until {canManage ? "you change" : "an admin changes"} it, and is marked
+          until confirmed.
         </CardDescription>
       </CardHeader>
       <CardContent>

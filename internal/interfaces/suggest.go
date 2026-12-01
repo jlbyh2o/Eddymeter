@@ -44,8 +44,9 @@ var (
 
 // Suggest returns the role Flowalyzer suggests for an interface, if any:
 //
-//  1. From its names (the name an admin gave it, then its SNMP name and
-//     description): a name with a WAN keyword such as "wan", "isp",
+//  1. From its names (the name an admin gave it, then its SNMP
+//     description, ifAlias, which an admin wrote on the device, then its
+//     SNMP name, ifName): a name with a WAN keyword such as "wan", "isp",
 //     "uplink", or "pppoe" suggests WAN; one with a LAN keyword such as
 //     "lan", "bridge", "vlan", or "guest" suggests LAN.
 //  2. From its traffic, which works without names: if at least
@@ -57,9 +58,12 @@ var (
 //
 // Names win over traffic, because they are an admin's own words.
 func Suggest(in Interface) Suggestion {
-	for _, name := range []string{in.Name, in.SNMPName, in.SNMPDescription} {
-		if role, word := roleFromName(name); role != RoleUnassigned {
-			return Suggestion{Role: role, Reason: fmt.Sprintf("the name %q contains %q", name, word)}
+	names := []struct{ kind, text string }{
+		{"name", in.Name}, {"description", in.SNMPDescription}, {"name", in.SNMPName},
+	}
+	for _, n := range names {
+		if role, word := roleFromName(n.text); role != RoleUnassigned {
+			return Suggestion{Role: role, Reason: fmt.Sprintf("the %s %q contains %q", n.kind, n.text, word)}
 		}
 	}
 	return suggestFromTraffic(in.Stats, in.Suggestion.Role)

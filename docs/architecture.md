@@ -113,7 +113,12 @@ components:
   backoff, without ever storing a batch twice, and pending records are
   written on shutdown.
 - **SNMP poller (optional):** reads interface names, descriptions, and speeds
-  from devices. SNMP is never required; names can be entered by hand.
+  (`ifName`, `ifAlias`, and `ifHighSpeed` from IF-MIB) from devices that
+  have SNMP v2c or v3 settings, every 15 minutes and a few devices at a
+  time, using the gosnmp library (`internal/snmp`). Interfaces it finds are
+  added to the device's interfaces; names an admin gave always win, and
+  roles an admin set are never changed. SNMP is never required; names can
+  be entered by hand. See [SNMP polling](snmp.md).
 - **Reference data updater:** downloads AS and country databases and the IANA
   service-name and protocol registries when internet access is available
   (see [Reference data](#reference-data)).
@@ -437,11 +442,14 @@ own):
   for everyone; users without it are then limited to the two-factor setup
   endpoints until they enroll. See
   [Two-factor authentication](two-factor.md).
-- **Secrets at rest:** TOTP keys and the TLS private key are encrypted with
-  AES-256-GCM before they are stored in PostgreSQL, each bound to what it
-  is (and TOTP keys to their user), with a key that Flowalyzer generates on
-  first start in `secret.key` in the data directory. Recovery codes (80
-  random bits each) are stored as SHA-256 hashes.
+- **Secrets at rest:** TOTP keys, SNMP credentials (communities and SNMPv3
+  keys), and the TLS private key are encrypted with AES-256-GCM before they
+  are stored in PostgreSQL, each bound to what it is (and to its user or
+  device), with a key that Flowalyzer generates on first start in
+  `secret.key` in the data directory. The API never returns SNMP
+  credentials, and stored ones are used only with the address and user they
+  were saved with. Recovery codes (80 random bits each) are stored as
+  SHA-256 hashes.
 - **First run:** until the first admin account exists, the web UI shows only
   the [setup wizard](setup-wizard.md), and the only account that can be
   created is that admin. The wizard's progress is stored in PostgreSQL, and

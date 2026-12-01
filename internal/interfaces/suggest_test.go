@@ -64,12 +64,44 @@ func TestSuggestFromName(t *testing.T) {
 
 func TestSuggestUsesSNMPNamesAfterTheManualName(t *testing.T) {
 	in := Interface{SNMPName: "ether1", SNMPDescription: "to ISP"}
-	if got := Suggest(in); got.Role != RoleWAN || got.Reason != `the name "to ISP" contains "isp"` {
+	if got := Suggest(in); got.Role != RoleWAN || got.Reason != `the description "to ISP" contains "isp"` {
 		t.Errorf("SNMP description: %+v", got)
 	}
 	in.Name = "Office"
 	if got := Suggest(in); got.Role != RoleLAN {
 		t.Errorf("manual name: %+v, want LAN", got)
+	}
+}
+
+// The ifAlias is an admin's own words on the device, so it beats the
+// ifName, which only names the port type.
+func TestSuggestPrefersSNMPDescriptionToSNMPName(t *testing.T) {
+	in := Interface{SNMPName: "vlan20", SNMPDescription: "Backup WAN"}
+	if got := Suggest(in); got.Role != RoleWAN || got.Reason != `the description "Backup WAN" contains "wan"` {
+		t.Errorf("Suggest = %+v, want WAN from the description", got)
+	}
+	in.SNMPDescription = "printer"
+	if got := Suggest(in); got.Role != RoleLAN || got.Reason != `the name "vlan20" contains "vlan"` {
+		t.Errorf("Suggest = %+v, want LAN from the SNMP name", got)
+	}
+}
+
+func TestDisplayNameSkipsUnusableSNMPNames(t *testing.T) {
+	tests := []struct {
+		in   Interface
+		want string
+	}{
+		{Interface{Name: "Uplink", SNMPName: "ether1"}, "Uplink"},
+		{Interface{SNMPName: "ether1"}, "ether1"},
+		{Interface{SNMPName: "  ether1 "}, "ether1"},
+		{Interface{SNMPName: "17"}, ""},
+		{Interface{SNMPName: "Router"}, ""},
+		{Interface{}, ""},
+	}
+	for _, tt := range tests {
+		if got := tt.in.DisplayName(); got != tt.want {
+			t.Errorf("DisplayName(%+v) = %q, want %q", tt.in, got, tt.want)
+		}
 	}
 }
 

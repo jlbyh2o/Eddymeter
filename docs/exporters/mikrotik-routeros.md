@@ -93,9 +93,82 @@ such records and decodes them once the template arrives.
 
 Flowalyzer lists these interfaces by number as their flows arrive. Name them
 after their RouterOS names (for example `ether1`, `bridge`, `vlan20`, or
-`pppoe-out1`) so reports are readable, and check the suggested roles: the
-WAN port, or the PPPoE or LTE interface on top of it, is WAN; the bridge and
-VLAN interfaces are LAN. See [Interfaces and roles](../interfaces.md).
+`pppoe-out1`) so reports are readable, or let Flowalyzer read the names over
+SNMP (below). Check the suggested roles: the WAN port, or the PPPoE or LTE
+interface on top of it, is WAN; the bridge and VLAN interfaces are LAN. See
+[Interfaces and roles](../interfaces.md).
+
+## SNMP (optional)
+
+With read-only SNMP turned on, Flowalyzer reads each interface's RouterOS
+name, its comment (as the description), and its speed, so you don't have to
+name interfaces by hand. See [SNMP polling](../snmp.md) for what Flowalyzer
+does with them.
+
+The **SNMP** section of a MikroTik device's page shows these commands with
+your values filled in: this server's address and the community, or the
+SNMPv3 user and keys, from the form. The examples below use placeholders
+such as `CHANGE-ME-COMMUNITY`; replace them before pasting. The router allows
+only Flowalyzer's address (`192.0.2.2` here) and never grants write access.
+
+**SNMP v2c**, with a community. The community travels in clear text, so
+prefer SNMPv3 when the path between Flowalyzer and the router isn't trusted:
+
+```routeros
+/snmp community remove [find name="CHANGE-ME-COMMUNITY"]
+/snmp community add name="CHANGE-ME-COMMUNITY" addresses=192.0.2.2/32 security=none read-access=yes write-access=no
+/snmp set enabled=yes
+```
+
+**SNMPv3**, with authentication and encryption. In RouterOS, the SNMPv3
+user name is the community's name. Set Flowalyzer to SHA-256 and AES with
+the same keys (at least 8 characters each):
+
+```routeros
+/snmp community remove [find name="flowalyzer"]
+/snmp community add name="flowalyzer" addresses=192.0.2.2/32 security=private authentication-protocol=SHA256 authentication-password="CHANGE-ME-AUTH-KEY" encryption-protocol=AES encryption-password="CHANGE-ME-PRIVACY-KEY" read-access=yes write-access=no
+/snmp set enabled=yes
+```
+
+- RouterOS v7 supports MD5, SHA1, SHA256, SHA384, and SHA512 for
+  authentication, and DES, AES, and AES256 for encryption. The helper writes
+  AES (128-bit), which RouterOS and Flowalyzer implement the same way;
+  RouterOS doesn't document how its AES256 derives keys.
+- `security=authorized` instead of `private` authenticates without
+  encrypting (Flowalyzer's *authNoPriv* level).
+- Pasting the commands again replaces the community rather than adding a
+  second one.
+
+RouterOS has a default community, named `public` unless it was renamed,
+that any address can read once SNMP is on, and that may also allow writes.
+Unless something else reads the router with it, limit it to the router
+itself and turn off its write access. The command finds the default
+community by its flag, so it also works if the community was renamed:
+
+```routeros
+/snmp community set [find default=yes] addresses=127.0.0.1/32 write-access=no
+```
+
+To check the configuration:
+
+```routeros
+/snmp print
+/snmp community print
+```
+
+To stop Flowalyzer from reading the router, remove its community. If nothing
+else uses SNMP, turn it off too with `/snmp set enabled=no`. For the v2c
+example:
+
+```routeros
+/snmp community remove [find name="CHANGE-ME-COMMUNITY"]
+```
+
+For the SNMPv3 example:
+
+```routeros
+/snmp community remove [find name="flowalyzer"]
+```
 
 ## One record per direction, not per interface
 

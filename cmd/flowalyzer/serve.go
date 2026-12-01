@@ -29,6 +29,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/savedviews"
 	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
@@ -111,8 +112,8 @@ func serve() error {
 		<-refsDone
 	}()
 
-	// Secrets stored in PostgreSQL, such as TOTP keys, are encrypted with a
-	// key kept in the data directory.
+	// Secrets stored in PostgreSQL, such as TOTP keys and SNMP credentials,
+	// are encrypted with a key kept in the data directory.
 	box, err := secrets.LoadOrCreateBox(filepath.Join(cfg.DataDir, secrets.KeyFile))
 	if err != nil {
 		return fmt.Errorf("load the encryption key: %w", err)
@@ -171,6 +172,22 @@ func serve() error {
 		<-nameSyncDone
 	}()
 
+	// Optional SNMP polling of interface names. Its credentials are
+	// encrypted with the same key.
+	snmpPoller := snmp.New(snmp.Options{
+		Store: snmp.NewPostgresStore(pg), Box: box, Devices: ingestPipeline.devices,
+		Interfaces: ingestPipeline.interfaces, Logger: logger,
+	})
+	snmpDone := make(chan struct{})
+	go func() {
+		defer close(snmpDone)
+		snmpPoller.Run(ctx)
+	}()
+	defer func() {
+		stop()
+		<-snmpDone
+	}()
+
 	// Reports: the filter engine resolves names through these sources, and
 	// the Explore service runs queries on its own ClickHouse connection.
 	sources := explore.NewSources(explore.SourcesConfig{
@@ -226,6 +243,7 @@ func serve() error {
 		api.WithDevices(logger, ingestPipeline.devices),
 		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs, ingestPipeline.SFlowPorts),
 		api.WithInterfaces(logger, ingestPipeline.interfaces, ingestPipeline.devices),
+		api.WithSNMP(logger, snmpPoller),
 		api.WithSettings(logger, appSettings, api.ServerInfo{
 			HTTPSAddr:          cfg.HTTPSAddr,
 			HTTPAddr:           cfg.HTTPAddr,

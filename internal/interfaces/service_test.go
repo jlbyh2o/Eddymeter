@@ -416,3 +416,65 @@ func TestObserveConcurrently(t *testing.T) {
 		t.Errorf("WAN flows = %d, want 800", got.Stats.Flows)
 	}
 }
+
+func TestApplySNMP(t *testing.T) {
+	f := newFixture(t)
+	f.conversations(interfaces.MinClassifiedFlows)
+	f.sync()
+	if _, err := f.svc.SetRole(context.Background(), interfaces.Key{DeviceID: 1, IfIndex: ifBridge}, interfaces.RoleIgnore); err != nil {
+		t.Fatalf("SetRole: %v", err)
+	}
+	if _, err := f.svc.Rename(context.Background(), interfaces.Key{DeviceID: 1, IfIndex: ifWAN}, "Fiber"); err != nil {
+		t.Fatalf("Rename: %v", err)
+	}
+	before := f.svc.Roles()
+
+	err := f.svc.ApplySNMP(context.Background(), 1, []interfaces.SNMPData{
+		{IfIndex: ifWAN, Name: "ether1", Description: "ISP"},
+		{IfIndex: ifBridge, Name: "bridge", Description: "uplink to the ISP"},
+		{IfIndex: ifGuest, Name: "vlan30", Description: "Guest WiFi"},
+		{IfIndex: 12, Name: "ether5", Description: "spare"},
+	})
+	if err != nil {
+		t.Fatalf("ApplySNMP: %v", err)
+	}
+
+	// An admin's name and role win over SNMP.
+	if in := f.get(ifWAN); in.DisplayName() != "Fiber" || in.SNMPName != "ether1" {
+		t.Errorf("WAN interface = %+v", in)
+	}
+	if in := f.get(ifBridge); in.Role != interfaces.RoleIgnore || in.RoleSource != interfaces.SourceManual ||
+		in.Suggestion.Role != interfaces.RoleWAN {
+		t.Errorf("manual role changed by SNMP: %+v", in)
+	}
+	// An interface found only by SNMP is listed, named from SNMP, and its
+	// ifAlias suggests a role.
+	in := f.get(ifGuest)
+	if in.DisplayName() != "vlan30" || in.Role != interfaces.RoleLAN || in.RoleSource != interfaces.SourceSuggested ||
+		in.Suggestion.Reason != `the description "Guest WiFi" contains "guest"` {
+		t.Errorf("SNMP-only interface = %+v", in)
+	}
+	if in := f.get(12); in.Role != interfaces.RoleUnassigned || !in.LastSeen.IsZero() {
+		t.Errorf("interface 12 = %+v", in)
+	}
+
+	// Accepting all suggestions skips interfaces without traffic.
+	n, err := f.svc.AcceptSuggestions(context.Background(), 1)
+	if err != nil {
+		t.Fatalf("AcceptSuggestions: %v", err)
+	}
+	if in := f.get(ifGuest); in.RoleSource != interfaces.SourceSuggested {
+		t.Errorf("accepted the suggestion of an interface without traffic (%d accepted): %+v", n, in)
+	}
+
+	// The new names reach the role snapshot that the name sync copies.
+	select {
+	case <-before.Replaced():
+	default:
+		t.Fatal("the role snapshot was not replaced")
+	}
+	entry, ok := f.svc.Roles().Lookup(1, ifGuest)
+	if !ok || entry.Name != "vlan30" || entry.Description != "Guest WiFi" || entry.Role != interfaces.RoleLAN {
+		t.Errorf("role entry = %+v, %v", entry, ok)
+	}
+}

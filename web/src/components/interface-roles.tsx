@@ -42,6 +42,7 @@ import {
   validateInterfaceName,
 } from "@/lib/interfaces";
 import { formatDateTime, useTimeZone } from "@/lib/settings";
+import { formatSpeed } from "@/lib/snmp";
 
 /**
  * Lists a device's interfaces and lets admins name them and set their
@@ -144,7 +145,9 @@ export function InterfaceRoles({
         </TableHeader>
         <TableBody>
           {interfaces.map((iface) => {
-            const state = roleState(iface);
+            // Interfaces without traffic, such as unused ports found by
+            // SNMP, can't make totals wrong.
+            const state = iface.flows > 0 ? roleState(iface) : null;
             return (
               <TableRow
                 key={iface.ifindex}
@@ -164,6 +167,7 @@ export function InterfaceRoles({
                   ) : (
                     iface.display_name || <span className="text-muted-foreground">—</span>
                   )}
+                  <SNMPDetails iface={iface} />
                 </TableCell>
                 <TableCell>
                   {canManage ? (
@@ -194,9 +198,9 @@ export function InterfaceRoles({
                 </TableCell>
                 <TableCell
                   className="text-muted-foreground"
-                  title={formatDateTime(iface.last_seen, timeZone)}
+                  title={iface.last_seen ? formatDateTime(iface.last_seen, timeZone) : undefined}
                 >
-                  {formatAgo(iface.last_seen)}
+                  {iface.last_seen ? formatAgo(iface.last_seen) : "No traffic yet"}
                 </TableCell>
               </TableRow>
             );
@@ -220,6 +224,11 @@ function RoleStatus({
   onAccept: (role: InterfaceRole) => void;
 }) {
   const state = roleState(iface);
+  if (state === "unassigned" && iface.flows === 0 && !iface.suggestion) {
+    return (
+      <span className="text-sm text-muted-foreground">No role needed until it has traffic</span>
+    );
+  }
   if (state === "confirmed") {
     return <span className="text-sm text-muted-foreground">Confirmed</span>;
   }
@@ -258,6 +267,32 @@ function RoleStatus({
         </Button>
       )}
     </div>
+  );
+}
+
+/**
+ * What SNMP reports about an interface, under its name: the SNMP name when
+ * an admin's name hides it, the description (ifAlias), and the speed.
+ */
+function SNMPDetails({ iface }: { iface: DeviceInterface }) {
+  const parts: string[] = [];
+  if (iface.snmp_name && iface.snmp_name !== iface.display_name) {
+    parts.push(iface.snmp_name);
+  }
+  if (iface.snmp_description) {
+    parts.push(iface.snmp_description);
+  }
+  const speed = formatSpeed(iface.snmp_speed);
+  if (speed) {
+    parts.push(speed);
+  }
+  if (parts.length === 0) {
+    return null;
+  }
+  return (
+    <p className="mt-1 max-w-64 text-xs whitespace-normal text-muted-foreground" title="From SNMP">
+      {parts.join(" · ")}
+    </p>
   );
 }
 
