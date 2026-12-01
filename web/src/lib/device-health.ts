@@ -10,7 +10,20 @@ export type HintKind =
   | "overlapping_devices"
   | "duplicate_records"
   | "sampling_changed"
-  | "sampling_mixed";
+  | "sampling_mixed"
+  | "public_lan_prefixes";
+
+/** A prefix a public_lan_prefixes hint suggests adding as an internal network. */
+export interface PrefixSuggestion {
+  /** Such as "2001:db8:1:2::/64". */
+  prefix: string;
+  /** Its transit traffic in the last hour. */
+  bytes: number;
+  /** That traffic's share of the device's traffic, from 0 to 1. */
+  share: number;
+  /** A default name for a subnet label for it. */
+  label_name: string;
+}
 
 /** A health check that found something. */
 export interface HealthHint {
@@ -22,6 +35,8 @@ export interface HealthHint {
   interfaces: number[];
   /** The other device of an overlapping_devices hint. */
   other_device_id?: number;
+  /** The suggestions of a public_lan_prefixes hint, busiest first. */
+  prefixes?: PrefixSuggestion[];
 }
 
 export interface FlowRatePoint {
@@ -47,6 +62,8 @@ export interface DeviceHealth extends HealthSummary {
   checked_at: string | null;
   since: string | null;
   checks_failed: boolean;
+  /** Prefixes an admin dismissed from the public_lan_prefixes hint (address-mode devices only). */
+  dismissed_prefixes: string[];
 }
 
 /** How often the health report refreshes. The server caches its checks for a minute. */
@@ -58,6 +75,36 @@ export function deviceHealthQueryOptions(id: number) {
     queryFn: ({ signal }) => apiFetch<DeviceHealth>(`/api/devices/${id}/health`, { signal }),
     refetchInterval: HEALTH_REFRESH_MS,
   });
+}
+
+/** Stops suggesting a prefix as an internal network for a device (admins only). */
+export function dismissPrefix(deviceId: number, prefix: string): Promise<void> {
+  return apiFetch<void>(`/api/devices/${deviceId}/dismissed-prefixes`, {
+    method: "POST",
+    body: { prefix },
+  });
+}
+
+/** Suggests a dismissed prefix again (admins only). */
+export function restorePrefix(deviceId: number, prefix: string): Promise<void> {
+  return apiFetch<void>(
+    `/api/devices/${deviceId}/dismissed-prefixes/${encodeURIComponent(prefix)}`,
+    { method: "DELETE" },
+  );
+}
+
+/** Formats a share from 0 to 1, such as "12%" or "less than 1%". */
+export function formatShare(share: number): string {
+  if (share >= 0.995) {
+    return "100%";
+  }
+  if (share < 0.01) {
+    return "less than 1%";
+  }
+  if (share < 0.095) {
+    return `${(share * 100).toFixed(1)}%`;
+  }
+  return `${Math.round(share * 100)}%`;
 }
 
 export const healthLabels: Record<HealthStatus, string> = {

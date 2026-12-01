@@ -28,6 +28,11 @@ private, link-local, loopback, multicast, and broadcast addresses, and
 specific network deciding; traffic to or from the address the device exports
 from is router traffic. Capture on the LAN side, so records carry internal
 hosts' addresses rather than the router's public one.
+LAN hosts with public addresses, such as IPv6 addresses from the prefix your
+provider delegates, count as external until a subnet label marked internal
+covers them, so their traffic shows up as *transit*; the device's health
+card [suggests those prefixes](devices.md#suggested-internal-networks) and
+adds one as an internal network in one click.
 Only the **Ignore** role still applies, and the device's health no longer
 asks for roles or a WAN interface. When a device's type has a guide that
 recommends it, the tab suggests the switch. Like roles, the setting applies

@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"strconv"
 	"testing"
 	"time"
@@ -104,9 +106,78 @@ func TestDeviceHealthWithoutClickHouse(t *testing.T) {
 		t.Errorf("report %+v", rep)
 	}
 
+	// Without a store, nothing can be dismissed.
+	expectStatus(t, c.do(http.MethodPost, path+"/dismissed-prefixes", `{"prefix":"2001:db8::/64"}`), http.StatusNotImplemented)
+
 	expectStatus(t, c.do(http.MethodPost, path+"/approve", `{"name":"Edge"}`), http.StatusOK)
 	list = decode[devicesResponse](t, c.do(http.MethodGet, "/api/devices", ""))
 	if len(list.Devices) != 1 || list.Devices[0].Health == nil || list.Devices[0].Health.Status != health.StatusOK {
 		t.Errorf("devices %+v, want an OK summary", list.Devices)
+	}
+}
+
+// suggestingHealth adds a public LAN prefix hint to every report.
+type suggestingHealth struct {
+	*health.Service
+}
+
+func (s suggestingHealth) Report(ctx context.Context, id uint32) (health.Report, error) {
+	r, err := s.Service.Report(ctx, id)
+	r.Hints = append(r.Hints, health.Hint{
+		Kind: health.HintPublicLANPrefixes, Severity: health.SeverityWarning, Title: "t", Detail: "d",
+		Prefixes: []health.PrefixSuggestion{{
+			Prefix: netip.MustParsePrefix("2001:db8:1:2::/64"), Bytes: 500, Share: 0.25, LabelName: "LAN IPv6 2001:db8:1:2::/64",
+		}},
+	})
+	return r, err
+}
+
+func TestDismissPrefix(t *testing.T) {
+	c, id := setupDeviceHealth(t, func(svc *devices.Service) DeviceHealth {
+		return suggestingHealth{health.New(health.Options{Devices: svc, Dismissals: &health.MemoryDismissals{}})}
+	})
+	path := "/api/devices/" + strconv.FormatUint(uint64(id), 10)
+	expectStatus(t, c.do(http.MethodPost, path+"/approve", `{"name":"Home"}`), http.StatusOK)
+	expectStatus(t, c.do(http.MethodPut, path+"/direction", `{"direction_from":"addresses"}`), http.StatusOK)
+
+	rep := decode[deviceHealthJSON](t, c.do(http.MethodGet, path+"/health", ""))
+	if len(rep.Hints) != 1 || len(rep.Hints[0].Prefixes) != 1 || rep.DismissedPrefixes == nil || len(rep.DismissedPrefixes) != 0 {
+		t.Fatalf("report %+v", rep)
+	}
+	if p := rep.Hints[0].Prefixes[0]; p.Prefix != "2001:db8:1:2::/64" || p.Share != 0.25 || p.Bytes != 500 ||
+		p.LabelName != "LAN IPv6 2001:db8:1:2::/64" {
+		t.Errorf("suggestion %+v", p)
+	}
+
+	// Host bits are dropped.
+	expectStatus(t, c.do(http.MethodPost, path+"/dismissed-prefixes", `{"prefix":"2001:db8:1:2::9/64"}`), http.StatusNoContent)
+	rep = decode[deviceHealthJSON](t, c.do(http.MethodGet, path+"/health", ""))
+	if len(rep.DismissedPrefixes) != 1 || rep.DismissedPrefixes[0] != "2001:db8:1:2::/64" {
+		t.Errorf("dismissed %v", rep.DismissedPrefixes)
+	}
+	expectStatus(t, c.do(http.MethodPost, path+"/dismissed-prefixes", `{"prefix":"nope"}`), http.StatusBadRequest)
+	expectStatus(t, c.do(http.MethodPost, "/api/devices/999/dismissed-prefixes", `{"prefix":"2001:db8::/64"}`), http.StatusNotFound)
+
+	// Viewers can't dismiss.
+	expectStatus(t, c.do(http.MethodPost, "/api/users",
+		`{"username":"viewer","password":"`+viewerPassword+`","role":"viewer"}`), http.StatusCreated)
+	viewer := &client{t: t, h: c.h}
+	expectStatus(t, viewer.do(http.MethodPost, "/api/auth/login",
+		`{"username":"viewer","password":"`+viewerPassword+`"}`), http.StatusOK)
+	expectStatus(t, viewer.do(http.MethodPost, path+"/dismissed-prefixes", `{"prefix":"2001:db8::/64"}`), http.StatusForbidden)
+	expectStatus(t, viewer.do(http.MethodDelete, path+"/dismissed-prefixes/2001:db8:1:2::/64", ""), http.StatusForbidden)
+
+	expectStatus(t, c.do(http.MethodDelete, path+"/dismissed-prefixes/2001:db8:1:2::/64", ""), http.StatusNoContent)
+	rep = decode[deviceHealthJSON](t, c.do(http.MethodGet, path+"/health", ""))
+	if len(rep.DismissedPrefixes) != 0 {
+		t.Errorf("after restoring: dismissed %v", rep.DismissedPrefixes)
+	}
+	expectStatus(t, c.do(http.MethodDelete, path+"/dismissed-prefixes/x", ""), http.StatusBadRequest)
+
+	// The web UI escapes the prefix in the path.
+	expectStatus(t, c.do(http.MethodPost, path+"/dismissed-prefixes", `{"prefix":"2001:db8:1:2::/64"}`), http.StatusNoContent)
+	expectStatus(t, c.do(http.MethodDelete, path+"/dismissed-prefixes/"+url.QueryEscape("2001:db8:1:2::/64"), ""), http.StatusNoContent)
+	if rep = decode[deviceHealthJSON](t, c.do(http.MethodGet, path+"/health", "")); len(rep.DismissedPrefixes) != 0 {
+		t.Errorf("after restoring with an escaped path: dismissed %v", rep.DismissedPrefixes)
 	}
 }

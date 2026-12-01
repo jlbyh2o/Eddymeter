@@ -120,7 +120,10 @@ each connection is recorded once, with the LAN host's own address.
 
 **IPv6:** if your provider delegates an IPv6 prefix, OpenWrt gives LAN hosts
 public IPv6 addresses from it by default. Those count as external, so their
-traffic shows up as transit with no internal host. Add the LAN's IPv6
+traffic shows up as transit with no internal host. Once the router has sent
+a few minutes of traffic, its health card (**Overview & health** tab)
+[suggests the prefix](../devices.md#suggested-internal-networks): click
+**Add as internal network**. To add it by hand, add the LAN's IPv6
 prefix (the `scope global` address `ip -6 addr show br-lan` lists, such as
 `2001:db8:1:2::1/64`, gives it: `2001:db8:1:2::/64`), or the whole prefix
 your provider delegates, as a [subnet label](../subnet-labels.md) with
@@ -342,7 +345,9 @@ If nothing else uses SNMP, also run `/etc/init.d/snmpd disable` and
   prefix, or a public IPv4 block routed to your LAN, count as external until
   you add them as a subnet label with **Internal network** checked; until
   then their internet traffic shows as transit (see
-  [Direction from addresses](#direction-from-addresses)).
+  [Direction from addresses](#direction-from-addresses)). The router's
+  health card suggests public IPv6 LAN prefixes; public IPv4 blocks you add
+  yourself.
 - **Interface index changes:** Linux gives a device a new index whenever the
   device is created again, for example when network configuration changes
   rebuild the LAN bridge. softflowd keeps the index it was started with, so

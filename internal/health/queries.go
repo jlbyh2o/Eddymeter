@@ -3,12 +3,16 @@ package health
 import (
 	"context"
 	"fmt"
+	"maps"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // querySettings bound every health query. The checks are meant to take well
@@ -24,6 +28,19 @@ var querySettings = clickhouse.Settings{
 func queryContext(ctx context.Context, params map[string]string) context.Context {
 	return clickhouse.Context(ctx, clickhouse.WithParameters(params), clickhouse.WithSettings(querySettings))
 }
+
+// lanQuerySettings bound lanPrefixQuery like querySettings, except that
+// past maxLANGroups /64s it stops adding new ones rather than failing: the
+// remote side of each transit record is a group too, and a LAN prefix,
+// being in many records, is almost always among the first.
+var lanQuerySettings = func() clickhouse.Settings {
+	s := maps.Clone(querySettings)
+	s["max_rows_to_group_by"] = uint64(maxLANGroups)
+	s["group_by_overflow_mode"] = "any"
+	return s
+}()
+
+const maxLANGroups = 1_000_000
 
 func idList(ids []uint32) string {
 	parts := make([]string, len(ids))
@@ -119,6 +136,99 @@ WHERE device_id = {device:UInt32} AND time_received >= {since:DateTime}
 GROUP BY t
 ORDER BY t
 LIMIT 1000`
+
+// sqlDirection is the direction field's SQL, as reports compute it.
+var sqlDirection = func() string {
+	expr, ok := query.GroupExpr("direction")
+	if !ok {
+		panic("health: the direction field can't be grouped by")
+	}
+	return expr
+}()
+
+// lanPrefixQuery finds, for devices that derive direction from addresses,
+// the public IPv6 /64s behind their transit traffic that look like LAN
+// prefixes, with each device's traffic and transit traffic (both without
+// ignored traffic) in the last hour.
+//
+// Each transit record counts for the /64 of its source and of its
+// destination (post-NAT if reported, as for direction), each paired with
+// the other side as the remote host. A /64 is a candidate if its remote
+// hosts are in at least minRemoteNetworks different /48s: LAN hosts talk
+// to many networks, while a busy remote service talks to the one prefix
+// of the LAN. uniqUpTo keeps that count's memory small. Only global
+// unicast addresses (2000::/3) count; IPv4 is left out, since public IPv4
+// LANs are rare and their prefix length can't be guessed.
+var lanPrefixQuery = `
+SELECT c.device_id, IPv6NumToString(c.prefix), c.b, t.total, t.transit
+FROM (
+    SELECT device_id, IPv6CIDRToRange(side.1, 64).1 AS prefix, sum(bytes) AS b,
+           uniqUpTo(` + strconv.Itoa(minRemoteNetworks) + `)(IPv6CIDRToRange(side.2, 48).1) AS remotes
+    FROM (
+        SELECT device_id, bytes, src_addr AS s, if(nat_dst_addr = toIPv6('::'), dst_addr, nat_dst_addr) AS d
+        FROM flows
+        WHERE time_received >= {since:DateTime} AND device_id IN {devices:Array(UInt32)}
+          AND ` + sqlDirection + ` = 'transit'
+    )
+    ARRAY JOIN [(s, d), (d, s)] AS side
+    WHERE side.1 >= toIPv6('2000::') AND side.1 < toIPv6('4000::')
+    GROUP BY device_id, prefix
+    HAVING remotes >= ` + strconv.Itoa(minRemoteNetworks) + `
+    ORDER BY device_id, b DESC, prefix
+    LIMIT ` + strconv.Itoa(maxPrefixCandidates) + ` BY device_id
+) AS c
+INNER JOIN (
+    SELECT device_id, sumIf(bytes, dir != 'ignored') AS total, sumIf(bytes, dir = 'transit') AS transit
+    FROM (
+        SELECT device_id, bytes, ` + sqlDirection + ` AS dir
+        FROM flows
+        WHERE time_received >= {since:DateTime} AND device_id IN {devices:Array(UInt32)}
+    )
+    GROUP BY device_id
+) AS t ON c.device_id = t.device_id
+ORDER BY c.device_id, c.b DESC, c.prefix`
+
+// readLANPrefixes runs lanPrefixQuery for the devices in ids, which derive
+// direction from addresses. Devices without candidates are left out.
+func readLANPrefixes(ctx context.Context, conn driver.Conn, ids []uint32, now time.Time) (map[uint32]*lanPrefixes, error) {
+	out := map[uint32]*lanPrefixes{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := conn.Query(clickhouse.Context(ctx,
+		clickhouse.WithParameters(map[string]string{"since": chTime(now.Add(-HintWindow)), "devices": idList(ids)}),
+		clickhouse.WithSettings(lanQuerySettings)),
+		lanPrefixQuery)
+	if err != nil {
+		return nil, fmt.Errorf("look for LAN prefixes: %w", err)
+	}
+	for rows.Next() {
+		var (
+			id                    uint32
+			prefix                string
+			bytes, total, transit uint64
+		)
+		if err := rows.Scan(&id, &prefix, &bytes, &total, &transit); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("look for LAN prefixes: %w", err)
+		}
+		addr, err := netip.ParseAddr(prefix)
+		if err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("look for LAN prefixes: %w", err)
+		}
+		lp := out[id]
+		if lp == nil {
+			lp = &lanPrefixes{total: total, transit: transit}
+			out[id] = lp
+		}
+		lp.candidates = append(lp.candidates, prefixTraffic{prefix: netip.PrefixFrom(addr, 64), bytes: bytes})
+	}
+	if err := closeRows(rows); err != nil {
+		return nil, fmt.Errorf("look for LAN prefixes: %w", err)
+	}
+	return out, nil
+}
 
 // readChecks runs the traffic checks for the devices in ids.
 func readChecks(ctx context.Context, conn driver.Conn, ids []uint32, now time.Time) (map[uint32]*deviceData, error) {

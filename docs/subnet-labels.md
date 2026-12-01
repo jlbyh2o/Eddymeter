@@ -27,7 +27,11 @@ Each label has:
   specific network decides). Turn it on for a public block your business
   owns, and off for a label that names a remote site or service. Labels that
   aren't internal are marked **External** in the list. Devices that use
-  interface roles ignore it.
+  interface roles ignore it. For devices that derive direction from
+  addresses, the device's health card
+  [suggests public LAN prefixes](devices.md#suggested-internal-networks),
+  such as the IPv6 prefix your provider delegates, and creates the label
+  with **Add as internal network**.
 
 Renaming a label preserves its internal ID, so saved filters and views keep
 working with the new name.

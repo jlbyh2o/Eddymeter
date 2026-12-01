@@ -24,7 +24,7 @@ export const pfsense: StepsGuide = {
   ],
   notes: [
     "Once the firewall is approved, set **Direction from** to **Addresses** on its **Interfaces** tab: softflowd reports the interface it captures on as both input and output, so Eddymeter tells inbound from outbound by whether addresses are internal.",
-    "Public addresses on the LAN, such as IPv6 addresses from your provider's delegated prefix, count as external: add the LAN's prefix as a subnet label with **Internal network** checked, or their traffic shows up as transit.",
+    "Public addresses on the LAN, such as IPv6 addresses from your provider's delegated prefix, count as external, so their traffic shows up as transit until a subnet label with **Internal network** checked covers them. Within a few minutes of traffic, the device's health card suggests the IPv6 prefix with an **Add as internal network** button; add public IPv4 LAN addresses as a subnet label yourself.",
     "softflowd numbers the selected interfaces 1, 2, 3 and lists them at the top of **Services → softflowd**. Name them to match on the device's **Interfaces** tab.",
     "Capturing on the internal interfaces records each connection once, before NAT, with the internal host's address. The WAN would record the same connections again with the firewall's public address.",
     "Traffic between two selected internal interfaces, such as between VLANs, is recorded on both and counts twice.",

@@ -2,8 +2,8 @@
 //
 // A backup is one JSON file holding everything an admin configured: the
 // settings, users (with their password hashes and two-factor state), devices
-// with their interfaces and SNMP settings, subnet labels, saved views, and
-// an uploaded TLS certificate. It does not hold flow data, sessions, the
+// with their interfaces, SNMP settings, and dismissed internal-network
+// suggestions, subnet labels, saved views, and an uploaded TLS certificate. It does not hold flow data, sessions, the
 // audit log, or downloaded reference data.
 //
 // Secrets that Eddymeter keeps encrypted with the install's own key (see
@@ -184,6 +184,17 @@ type Device struct {
 	Interfaces    []Interface `json:"interfaces"`
 	// SNMP is set if SNMP polling is set up. Its secrets are in Secrets.
 	SNMP *DeviceSNMP `json:"snmp,omitempty"`
+	// DismissedPrefixes are the prefixes an admin dismissed from the
+	// device's suggestion to add internal networks. Left out when there
+	// are none, as in backups from before they existed.
+	DismissedPrefixes []DismissedPrefix `json:"dismissed_prefixes,omitempty"`
+}
+
+// DismissedPrefix is a prefix dismissed from a device's suggestion to add
+// internal networks.
+type DismissedPrefix struct {
+	Prefix      string    `json:"prefix"`
+	DismissedAt time.Time `json:"dismissed_at"`
 }
 
 // Interface is one of a device's interfaces. The SNMP fields are what the

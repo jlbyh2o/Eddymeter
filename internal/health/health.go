@@ -13,8 +13,11 @@
 //     direction is unknown); a device with no WAN interface (boundary
 //     counting can't work), both skipped for devices that derive direction
 //     from addresses; conversations another approved device also
-//     reports, or that one device reports twice (counted twice); and
-//     sampling rates that changed or differ between records.
+//     reports, or that one device reports twice (counted twice);
+//     sampling rates that changed or differ between records; and, for
+//     devices that derive direction from addresses, public prefixes that
+//     look like LAN prefixes but aren't internal, so their traffic counts
+//     as transit (see lanPrefixHints).
 //   - Status: OK, Warning, or Not receiving, with the reasons, for the
 //     devices list.
 //
@@ -28,12 +31,14 @@ package health
 import (
 	"cmp"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/jlbyh2o/Eddymeter/internal/devices"
 	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
 )
 
 // Status is a device's overall health.
@@ -81,6 +86,11 @@ const (
 	// HintSamplingMixed: the device's recent records use different
 	// sampling rates.
 	HintSamplingMixed HintKind = "sampling_mixed"
+	// HintPublicLANPrefixes: much of an address-mode device's traffic is
+	// transit, and public prefixes behind it look like LAN prefixes that
+	// no internal subnet label covers. The hint's Prefixes are the
+	// suggestions.
+	HintPublicLANPrefixes HintKind = "public_lan_prefixes"
 )
 
 // Hint is the result of a check that found something.
@@ -95,6 +105,21 @@ type Hint struct {
 	Interfaces []uint32
 	// OtherDeviceID is the other device of HintOverlappingDevices.
 	OtherDeviceID uint32
+	// Prefixes are the suggestions of HintPublicLANPrefixes, busiest
+	// first.
+	Prefixes []PrefixSuggestion
+}
+
+// PrefixSuggestion is a prefix HintPublicLANPrefixes suggests adding as an
+// internal network.
+type PrefixSuggestion struct {
+	Prefix netip.Prefix
+	// Bytes is the transit traffic to and from the prefix in HintWindow,
+	// and Share that traffic's share of the device's traffic.
+	Bytes uint64
+	Share float64
+	// LabelName is a default name for a subnet label for the prefix.
+	LabelName string
 }
 
 // Thresholds and windows of the checks.
@@ -123,6 +148,21 @@ const (
 	// unknown direction before HintUnassignedInterfaces warns; below it,
 	// the hint is a note.
 	minUnknownShare = 0.01
+
+	// A prefix looks like a LAN prefix when its hosts talked to at least
+	// minRemoteNetworks different remote /48s in transit records: LAN
+	// hosts talk to many networks, while a remote service, however busy,
+	// talks to the few prefixes of the LAN. HintPublicLANPrefixes needs at
+	// least minTransitShare of the device's traffic to be transit, and
+	// suggests at most maxPrefixSuggestions prefixes that each carry at
+	// least minPrefixShare of it. The query returns up to
+	// maxPrefixCandidates per device, so dismissed and newly labeled ones
+	// leave others to suggest.
+	minRemoteNetworks    = 10
+	minTransitShare      = 0.05
+	minPrefixShare       = 0.01
+	maxPrefixSuggestions = 3
+	maxPrefixCandidates  = 20
 )
 
 // Summary is a device's status and the reasons for it.
@@ -169,6 +209,10 @@ type Report struct {
 	// ChecksFailed is set when the traffic checks couldn't run, so Hints
 	// may be missing some.
 	ChecksFailed bool
+	// DismissedPrefixes are the prefixes an admin dismissed from
+	// HintPublicLANPrefixes, for a device that derives direction from
+	// addresses.
+	DismissedPrefixes []netip.Prefix
 }
 
 // pairTraffic is a device's recent traffic between two interfaces.
@@ -190,28 +234,57 @@ type duplicateStats struct {
 	twice uint64
 }
 
+// lanPrefixes is an address-mode device's traffic in HintWindow, and the
+// public IPv6 /64s behind its transit traffic that look like LAN prefixes.
+type lanPrefixes struct {
+	// total is the device's traffic, except ignored traffic, and transit
+	// the part of it that is transit.
+	total, transit uint64
+	// candidates are busiest first.
+	candidates []prefixTraffic
+}
+
+type prefixTraffic struct {
+	prefix netip.Prefix
+	bytes  uint64
+}
+
 // deviceData is what the ClickHouse checks found for one device.
 type deviceData struct {
 	traffic    []pairTraffic
 	duplicates duplicateStats
 	sampling   []SamplingRate
+	// lan is set for devices that derive direction from addresses, if
+	// its query ran.
+	lan *lanPrefixes
+}
+
+// evalEnv is what evaluate needs besides the device and its check data.
+type evalEnv struct {
+	// names are the names of every device by ID.
+	names map[uint32]string
+	// labels are the current subnet labels; nil if unknown.
+	labels *labels.Snapshot
+	// dismissed are the device's dismissed prefixes.
+	dismissed []netip.Prefix
+	now       time.Time
 }
 
 // evaluate builds a device's status and hints. v is the device, ifaces its
 // interfaces, data what the checks found (nil if they didn't run or
-// failed), checksFailed whether they failed, and names the names of every
-// device by ID.
-func evaluate(v devices.View, ifaces []interfaces.Interface, data *deviceData, checksFailed bool,
-	names map[uint32]string, now time.Time,
-) (Summary, []Hint) {
+// failed), and checksFailed whether they failed.
+func evaluate(v devices.View, ifaces []interfaces.Interface, data *deviceData, checksFailed bool, env evalEnv) (Summary, []Hint) {
+	now := env.now
 	var hints []Hint
 	if data != nil {
 		// A device that derives direction from addresses doesn't need
 		// interface roles, except ignore.
 		if v.DirectionFrom != devices.DirectionFromAddresses {
 			hints = append(hints, roleHints(ifaces, data.traffic)...)
+		} else if data.lan != nil {
+			hints = append(hints, lanPrefixHints(*data.lan, env.labels, env.dismissed)...)
 		}
-		hints = append(hints, duplicateHints(data.duplicates, names)...)
+		hints = append(hints, duplicateHints(data.duplicates, env.names)...)
 		hints = append(hints, samplingHints(data.sampling, now)...)
 	}
 	slices.SortStableFunc(hints, func(a, b Hint) int {
@@ -345,6 +418,91 @@ func roleHints(ifaces []interfaces.Interface, traffic []pairTraffic) []Hint {
 		})
 	}
 	return hints
+}
+
+// lanPrefixHints suggests public prefixes to add as internal networks for
+// a device that derives direction from addresses. Such a device counts an
+// address as internal only if it is private, link-local, loopback,
+// multicast, or broadcast, or in a subnet label marked internal, so LAN
+// hosts with public addresses, most often from the IPv6 prefix the
+// provider delegates to the router, count as external and their traffic as
+// transit.
+//
+// Candidates come from the query (see lanPrefixQuery): /64s whose hosts
+// talked to many remote networks in transit records. Those an admin
+// dismissed are skipped, and so are those a subnet label already covers:
+// one with the same network, or an internal one around it.
+func lanPrefixHints(lp lanPrefixes, snap *labels.Snapshot, dismissed []netip.Prefix) []Hint {
+	if lp.total == 0 || float64(lp.transit) < minTransitShare*float64(lp.total) {
+		return nil
+	}
+	var sugg []PrefixSuggestion
+	for _, c := range lp.candidates {
+		share := float64(c.bytes) / float64(lp.total)
+		if share < minPrefixShare {
+			break
+		}
+		if slices.Contains(dismissed, c.prefix) || coveredByLabel(snap, c.prefix) {
+			continue
+		}
+		sugg = append(sugg, PrefixSuggestion{Prefix: c.prefix, Bytes: c.bytes, Share: share, LabelName: lanLabelName(c.prefix)})
+		if len(sugg) == maxPrefixSuggestions {
+			break
+		}
+	}
+	if len(sugg) == 0 {
+		return nil
+	}
+	names := make([]string, len(sugg))
+	for i, s := range sugg {
+		names[i] = fmt.Sprintf("%s (%s)", s.Prefix, formatShare(s.Share))
+	}
+	title := fmt.Sprintf("Traffic of %s counts as transit.", sugg[0].Prefix)
+	if len(sugg) > 1 {
+		title = fmt.Sprintf("Traffic of %d prefixes that look like LAN prefixes counts as transit.", len(sugg))
+	}
+	return []Hint{{
+		Kind:     HintPublicLANPrefixes,
+		Severity: SeverityWarning,
+		Title:    title,
+		Detail: fmt.Sprintf("In the last hour, %s of this device's traffic was transit: neither its source nor its "+
+			"destination is internal, so reports leave it out of internet usage. Much of it is to or from %s, "+
+			"whose hosts talk to many different networks, as LAN hosts do. Public LAN addresses, such as IPv6 "+
+			"addresses from the prefix your provider delegates, count as external until a subnet label marked "+
+			"Internal network covers them. If %s on your LAN, add %s as an internal network; if not, dismiss %s.",
+			formatShare(float64(lp.transit)/float64(lp.total)), joinLabels(names),
+			plural(len(sugg), "it is", "they are"), plural(len(sugg), "it", "them"), plural(len(sugg), "the suggestion", "each suggestion")),
+		Prefixes: sugg,
+	}}
+}
+
+// coveredByLabel reports whether a subnet label already covers p: one with
+// the same network, or an internal one whose network contains p and is the
+// most specific such network.
+func coveredByLabel(snap *labels.Snapshot, p netip.Prefix) bool {
+	if snap == nil {
+		return false
+	}
+	for _, m := range snap.Matches(p.Addr()) {
+		if m.CIDR.Bits() > p.Bits() {
+			continue // inside p, so it covers only part of it
+		}
+		if m.CIDR == p {
+			return true
+		}
+		l, ok := snap.Get(m.LabelID)
+		return ok && l.Internal
+	}
+	return false
+}
+
+// lanLabelName is the default name of a subnet label for a suggested
+// prefix.
+func lanLabelName(p netip.Prefix) string {
+	if p.Addr().Is4() {
+		return "LAN IPv4 " + p.String()
+	}
+	return "LAN IPv6 " + p.String()
 }
 
 // duplicateHints reports conversations counted twice.

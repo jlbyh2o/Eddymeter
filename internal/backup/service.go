@@ -359,6 +359,13 @@ func (s *Service) writeDevices(ctx context.Context, tx pgx.Tx, d *Data, sec *Sec
 				return fmt.Errorf("restore interface %d of device %q: %w", i.IfIndex, deviceLabel(dev), err)
 			}
 		}
+		for _, p := range dev.DismissedPrefixes {
+			_, err := tx.Exec(ctx, "INSERT INTO device_dismissed_prefixes (device_id, prefix, dismissed_at) VALUES ($1, $2::cidr, $3)",
+				int64(dev.ID), p.Prefix, p.DismissedAt)
+			if err != nil {
+				return fmt.Errorf("restore the dismissed prefixes of device %q: %w", deviceLabel(dev), err)
+			}
+		}
 		if dev.SNMP == nil {
 			continue
 		}

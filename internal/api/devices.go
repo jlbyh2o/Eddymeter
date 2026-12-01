@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"time"
 
@@ -18,6 +19,16 @@ type DeviceHealth interface {
 	Report(ctx context.Context, id uint32) (health.Report, error)
 }
 
+var _ PrefixDismissals = (*health.Service)(nil)
+
+// PrefixDismissals dismisses and restores the prefixes a device's health
+// suggests adding as internal networks. *health.Service implements it; a
+// DeviceHealth that doesn't gets no routes for it.
+type PrefixDismissals interface {
+	DismissPrefix(ctx context.Context, id uint32, p netip.Prefix) (netip.Prefix, error)
+	RestorePrefix(ctx context.Context, id uint32, p netip.Prefix) (netip.Prefix, error)
+}
+
 // WithDevices adds the device API. Any signed-in user can list devices and
 // see their health; approving, renaming, ignoring, and deleting them is for
 // admins. With a nil DeviceHealth, devices are listed without a health
@@ -26,6 +37,8 @@ type DeviceHealth interface {
 //	GET    /api/devices                 list devices with their activity and health summary
 //	GET    /api/devices/{id}            one device
 //	GET    /api/devices/{id}/health     one device's health report
+//	POST   /api/devices/{id}/dismissed-prefixes            stop suggesting a prefix as internal: {"prefix": "2001:db8:1:2::/64"}
+//	DELETE /api/devices/{id}/dismissed-prefixes/{prefix}   suggest it again
 //	PATCH  /api/devices/{id}            rename: {"name": "..."}
 //	DELETE /api/devices/{id}            delete
 //	POST   /api/devices/{id}/approve    approve and name: {"name": "..."}
@@ -39,6 +52,10 @@ func WithDevices(logger *slog.Logger, svc *devices.Service, deviceHealth DeviceH
 		rt.user(http.MethodGet, "/api/devices/{id}", handleGetDevice(logger, svc))
 		if deviceHealth != nil {
 			rt.user(http.MethodGet, "/api/devices/{id}/health", handleDeviceHealth(logger, deviceHealth))
+			if d, ok := deviceHealth.(PrefixDismissals); ok {
+				rt.admin(http.MethodPost, "/api/devices/{id}/dismissed-prefixes", handleDismissPrefix(logger, svc, d))
+				rt.admin(http.MethodDelete, "/api/devices/{id}/dismissed-prefixes/{prefix...}", handleRestorePrefix(logger, svc, d))
+			}
 		}
 		rt.admin(http.MethodPatch, "/api/devices/{id}", handleNamedDeviceAction(logger, "device.rename", "Renamed device %s to %q", svc.Rename))
 		rt.admin(http.MethodDelete, "/api/devices/{id}", handleDeleteDevice(logger, svc))

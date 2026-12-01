@@ -95,9 +95,12 @@ components:
     counting hints. The hints come from a few bounded ClickHouse queries
     over the last hour of every approved device's traffic (the hourly
     rollup for per-interface totals, a hash-sampled scan of raw records for
-    duplicates), run at most once a minute and cached; interface roles are
-    applied when a report is built, so setting a role clears its hint right
-    away. See [Devices](devices.md#device-health).
+    duplicates, and for devices that derive direction from addresses, a
+    scan of their transit records grouped by IPv6 /64), run at most once a
+    minute and cached; interface roles, subnet labels, and dismissed
+    suggestions are applied when a report is built, so setting a role or
+    adding a label clears its hint right away. See
+    [Devices](devices.md#device-health).
   - Deleting a device forgets it; if it is still sending, it comes back as a
     new pending device.
   - This keeps setup simple without accepting data from anything on the
@@ -452,7 +455,10 @@ To catch the problems roles can't fix on their own, each device's health
 card checks its recent traffic for interfaces carrying traffic without a
 role, a device with no WAN interface (both skipped for devices that derive
 direction from addresses), conversations reported by two devices or twice by
-one device, and sampling-rate changes. See
+one device, and sampling-rate changes. For devices that derive direction
+from addresses, it also looks for public LAN prefixes whose traffic counts as
+transit, such as a delegated IPv6 prefix no internal label covers, and
+suggests adding them as internal networks. See
 [Device health](devices.md#counting-checks).
 
 ## Filtering

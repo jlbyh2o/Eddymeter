@@ -28,6 +28,8 @@ Backup, check, and restore requests run one at a time; concurrent calls return
 |---|---|---|
 | `GET /api/devices` | Signed-in | List devices, including a `health` summary (`status` and `reasons`) for each approved device |
 | `GET /api/devices/{id}/health` | Signed-in | Full health report: live counters, 24-hour `flow_rate` history, sampling rates, and counting hints (`kind`, `severity`, `title`, `detail`) |
+| `POST /api/devices/{id}/dismissed-prefixes` | Admins | Stop suggesting a prefix as an internal network for the device: `{"prefix": "2001:db8:1:2::/64"}`. A `public_lan_prefixes` hint lists its suggestions in `prefixes` (`prefix`, `bytes`, `share` from 0 to 1, and a default `label_name`), and health reports list dismissed ones in `dismissed_prefixes`. To add a suggestion, create a subnet label with `"internal": true` |
+| `DELETE /api/devices/{id}/dismissed-prefixes/{prefix}` | Admins | Suggest a dismissed prefix again (escape the `/` in the path or not, either works) |
 | `PUT /api/devices/{id}/direction` | Admins | Set how the device's traffic direction is derived: `{"direction_from": "interfaces"}` (interface roles, the default) or `"addresses"`. Devices include `direction_from` |
 
 ## Explore, filters, exports, and saved views

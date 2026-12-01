@@ -4,18 +4,22 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
 	"github.com/jlbyh2o/Eddymeter/internal/devices"
 	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 	chstore "github.com/jlbyh2o/Eddymeter/internal/store/clickhouse"
 )
 
@@ -401,5 +405,153 @@ func TestChecksQueryError(t *testing.T) {
 	}
 	if len(r.FlowRate) != 288 {
 		t.Errorf("%d flow-rate points, want 288", len(r.FlowRate))
+	}
+}
+
+// createDictionaries creates stand-ins for the name dictionaries the
+// direction field reads (see the query.Dict constants), in the tests'
+// database: device 21 derives direction from addresses, exports from
+// 192.0.2.21, and ignores interface 9; 2001:db8:1:5::/64 is labeled
+// internal.
+func createDictionaries(t *testing.T, conn driver.Conn) {
+	t.Helper()
+	opts, err := clickhouse.ParseDSN(os.Getenv("EDDYMETER_TEST_CLICKHOUSE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var db string
+	if err := conn.QueryRow(context.Background(), "SELECT currentDatabase()").Scan(&db); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	dict := func(name, columns, key, layout, rows string) {
+		src := "health_test_src_" + name
+		for _, s := range []string{
+			"DROP DICTIONARY IF EXISTS " + name,
+			"DROP TABLE IF EXISTS " + src,
+			"CREATE TABLE " + src + " (" + columns + ") ENGINE = Memory",
+			"INSERT INTO " + src + " VALUES " + rows,
+			"CREATE DICTIONARY " + name + " (" + columns + ") PRIMARY KEY " + key +
+				fmt.Sprintf(" SOURCE(CLICKHOUSE(TABLE '%s' DB '%s' USER '%s' PASSWORD '%s'))", src, db, opts.Auth.Username, opts.Auth.Password) +
+				" LAYOUT(" + layout + ") LIFETIME(0)",
+		} {
+			if err := conn.Exec(ctx, s); err != nil {
+				t.Fatalf("%s: %v", s, err)
+			}
+		}
+	}
+	dict(query.DictDevices, "device_id UInt64, name String DEFAULT '', address IPv6 DEFAULT '::', direction_from String DEFAULT ''",
+		"device_id", "HASHED()", "(21, 'Home', '::ffff:192.0.2.21', 'addresses'), (22, 'Office', '::ffff:192.0.2.22', 'interfaces')")
+	dict(query.DictInterfaces,
+		"device_id UInt32, if_index UInt32, name String DEFAULT '', description String DEFAULT '', role String DEFAULT ''",
+		"device_id, if_index", "COMPLEX_KEY_HASHED()", "(21, 9, 'wg0', '', 'ignore')")
+	subnets := []string{"('2001:db8:1:5::/64', 5, 1)"}
+	for _, p := range query.InternalNetworks() {
+		subnets = append(subnets, fmt.Sprintf("('%s', 0, %d)", p, query.ScopeInternal))
+	}
+	dict(query.DictSubnets, "prefix String, label_id UInt32 DEFAULT 0, scope UInt8 DEFAULT 0", "prefix", "IP_TRIE()",
+		strings.Join(subnets, ", "))
+	dict(query.DictLabels, "label_id UInt64, name String DEFAULT ''", "label_id", "HASHED()", "(5, 'Servers')")
+	dict(query.DictASNames, "asn UInt64, name String DEFAULT ''", "asn", "HASHED()", "(64500, 'Example')")
+}
+
+// talk returns, for each of n remote /48s, a record from host to a host in
+// it and one back, of bytes each.
+func talk(device uint32, at time.Time, host string, firstRemote, n int, bytes uint64) []row {
+	h := netip.MustParseAddr(host)
+	var out []row
+	for i := range n {
+		remote := netip.MustParseAddr(fmt.Sprintf("2001:db8:%x::5", firstRemote+i))
+		out = append(out,
+			row{at: at, device: device, inIf: 1, outIf: 2, src: h, dst: remote, srcPort: uint16(40000 + i), dstPort: 443, bytes: bytes},
+			row{at: at, device: device, inIf: 2, outIf: 1, src: remote, dst: h, srcPort: 443, dstPort: uint16(40000 + i), bytes: bytes},
+		)
+	}
+	return out
+}
+
+func TestLANPrefixesWithClickHouse(t *testing.T) {
+	conn := testConn(t)
+	createDictionaries(t, conn)
+	now := time.Now().UTC()
+	recent := now.Add(-10 * time.Minute)
+
+	var rows []row
+	// Device 21's LAN 2001:db8:1:1::/64 talks to 30 remote networks
+	// (600,000 bytes), and streams from one busy service: 5,000,000 bytes
+	// from 2001:db8:2000:1::1, whose /64 talks only to the LAN's /48.
+	rows = append(rows, talk(21, recent, "2001:db8:1:1::10", 0x1000, 15, 10_000)...)
+	rows = append(rows, talk(21, recent, "2001:db8:1:1::11", 0x1100, 15, 10_000)...)
+	for i := range 5 {
+		rows = append(rows, row{at: recent, device: 21, inIf: 2, outIf: 1, src: netip.MustParseAddr("2001:db8:2000:1::1"),
+			dst: netip.MustParseAddr("2001:db8:1:1::10"), srcPort: 443, dstPort: uint16(50000 + i), bytes: 1_000_000})
+	}
+	// 2001:db8:1:2::/64 talks to 12 networks (240,000 bytes); 1:3 to only
+	// 5 (1,000,000 bytes), too few to tell it from a remote service.
+	rows = append(rows, talk(21, recent, "2001:db8:1:2::20", 0x2000, 12, 10_000)...)
+	rows = append(rows, talk(21, recent, "2001:db8:1:3::30", 0x3000, 5, 100_000)...)
+	// The labeled 2001:db8:1:5::/64 is internal, so its traffic is
+	// outbound and inbound, not transit (400,000 bytes).
+	rows = append(rows, talk(21, recent, "2001:db8:1:5::50", 0x5000, 20, 10_000)...)
+	// A public IPv4 LAN is left out, though its traffic is transit.
+	for i := range 20 {
+		rows = append(rows, row{at: recent, device: 21, inIf: 1, outIf: 2, src: netip.MustParseAddr("198.51.100.7"),
+			dst: netip.AddrFrom4([4]byte{203, 0, byte(i), 9}), srcPort: uint16(30000 + i), dstPort: 443, bytes: 10_000})
+	}
+	// Ignored traffic counts nowhere; private and router traffic counts
+	// in the total only.
+	rows = append(rows, talk(21, recent, "2001:db8:1:9::90", 0x9000, 20, 1_000_000)...)
+	for i := range len(rows) {
+		if rows[i].src == netip.MustParseAddr("2001:db8:1:9::90") || rows[i].dst == netip.MustParseAddr("2001:db8:1:9::90") {
+			rows[i].inIf = 9
+		}
+	}
+	rows = append(rows,
+		row{at: recent, device: 21, inIf: 1, outIf: 2, src: netip.MustParseAddr("192.168.1.5"),
+			dst: netip.MustParseAddr("203.0.113.5"), srcPort: 1, dstPort: 443, bytes: 560_000},
+		row{at: recent, device: 21, inIf: 1, outIf: 2, src: netip.MustParseAddr("192.0.2.21"),
+			dst: netip.MustParseAddr("2001:db8:7777::1"), srcPort: 1, dstPort: 53, bytes: 1_000},
+	)
+	// Old traffic is outside the window.
+	rows = append(rows, talk(21, now.Add(-3*time.Hour), "2001:db8:1:4::40", 0x4000, 20, 1_000_000)...)
+	// Device 22 uses interface roles: not checked.
+	rows = append(rows, talk(22, recent, "2001:db8:22:1::10", 0x1000, 20, 10_000)...)
+	insert(t, conn, rows)
+
+	ctx := context.Background()
+	got, err := readLANPrefixes(ctx, conn, []uint32{21}, now)
+	if err != nil {
+		t.Fatalf("readLANPrefixes: %v", err)
+	}
+	lp := got[21]
+	if len(got) != 1 || lp == nil {
+		t.Fatalf("readLANPrefixes = %v, want device 21", got)
+	}
+	// Transit: 600,000 + 5,000,000 + 240,000 + 1,000,000 + 200,000 (IPv4).
+	// Total adds 400,000 internal, 560,000 private, and 1,000 router.
+	const transit, total = 7_040_000, 8_001_000
+	if lp.transit != transit || lp.total != total {
+		t.Errorf("transit %d of %d, want %d of %d", lp.transit, lp.total, transit, total)
+	}
+	want := []prefixTraffic{{lan1, 5_600_000}, {lan2, 240_000}}
+	if !slices.Equal(lp.candidates, want) {
+		t.Errorf("candidates %v, want %v", lp.candidates, want)
+	}
+
+	views := fakeDevices{addressMode(approved(21, "Home", now)), approved(22, "Office", now)}
+	svc := New(Options{Devices: views, Interfaces: fakeInterfaces{}, Conn: conn, Dismissals: &MemoryDismissals{}})
+	r, err := svc.Report(ctx, 21)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := hasKind(r.Hints, HintPublicLANPrefixes)
+	if h == nil || len(h.Prefixes) != 2 || h.Prefixes[0].Prefix != lan1 || h.Prefixes[1].Prefix != lan2 {
+		t.Fatalf("hint %+v; hints %v", h, kinds(r.Hints))
+	}
+	if s := h.Prefixes[0].Share; s < 0.69 || s > 0.71 {
+		t.Errorf("lan1 share %v, want 5.6M of 8M", s)
+	}
+	if r22, err := svc.Report(ctx, 22); err != nil || hasKind(r22.Hints, HintPublicLANPrefixes) != nil {
+		t.Errorf("Report(22) hints %v, %v", kinds(r22.Hints), err)
 	}
 }

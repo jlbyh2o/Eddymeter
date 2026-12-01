@@ -86,11 +86,12 @@ function report(overrides: Partial<DeviceHealth> = {}): DeviceHealth {
     checked_at: "2026-06-01T12:05:00Z",
     since: "2026-06-01T11:05:00Z",
     checks_failed: false,
+    dismissed_prefixes: [],
     ...overrides,
   };
 }
 
-async function renderCard(body: DeviceHealth) {
+async function renderCard(body: DeviceHealth, canManage = false) {
   const fetchMock = vi.fn(async () => Response.json(body));
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal(
@@ -102,7 +103,9 @@ async function renderCard(body: DeviceHealth) {
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({
-    routeTree: createRootRoute({ component: () => <DeviceHealthCard deviceId={1} /> }),
+    routeTree: createRootRoute({
+      component: () => <DeviceHealthCard deviceId={1} canManage={canManage} />,
+    }),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   render(
@@ -213,5 +216,91 @@ describe("DeviceHealthCard", () => {
     expect(
       screen.getByText("Error counters appear while the device is sending."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("public LAN prefix suggestions", () => {
+  const lanHint = {
+    kind: "public_lan_prefixes" as const,
+    severity: "warning" as const,
+    title: "Traffic of 2001:db8:1:2::/64 counts as transit.",
+    detail: "Add it as an internal network.",
+    interfaces: [],
+    prefixes: [
+      {
+        prefix: "2001:db8:1:2::/64",
+        bytes: 5_000_000,
+        share: 0.42,
+        label_name: "LAN IPv6 2001:db8:1:2::/64",
+      },
+    ],
+  };
+  const withHint = (overrides: Partial<DeviceHealth> = {}) =>
+    report({
+      reasons: [lanHint.title],
+      device: device({ id: 1, name: "Home", status: "approved", direction_from: "addresses" }),
+      hints: [lanHint],
+      ...overrides,
+    });
+
+  it("lets admins add a suggested prefix as an internal network", async () => {
+    const fetchMock = await renderCard(withHint(), true);
+    const list = screen.getByRole("list", { name: "Suggested internal networks" });
+    expect(within(list).getByText("2001:db8:1:2::/64")).toBeInTheDocument();
+    expect(within(list).getByText("42% of traffic")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Subnet labels" })).toHaveAttribute(
+      "href",
+      "/subnet-labels",
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add 2001:db8:1:2::/64 as an internal network" }),
+    );
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/subnet-labels",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    const call = calls.find((c) => c[0] === "/api/subnet-labels");
+    expect(JSON.parse(call?.[1].body as string)).toEqual({
+      name: "LAN IPv6 2001:db8:1:2::/64",
+      description: "Added from the health check of Home.",
+      internal: true,
+      cidrs: ["2001:db8:1:2::/64"],
+    });
+  });
+
+  it("lets admins dismiss a suggestion and suggest it again", async () => {
+    const fetchMock = await renderCard(
+      withHint({ dismissed_prefixes: ["2001:db8:1:9::/64"] }),
+      true,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss 2001:db8:1:2::/64" }));
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/devices/1/dismissed-prefixes",
+        expect.objectContaining({ method: "POST", body: '{"prefix":"2001:db8:1:2::/64"}' }),
+      ),
+    );
+
+    expect(screen.getByText("Dismissed internal-network suggestions:")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Suggest 2001:db8:1:9::/64 again" }));
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/devices/1/dismissed-prefixes/${encodeURIComponent("2001:db8:1:9::/64")}`,
+        expect.objectContaining({ method: "DELETE" }),
+      ),
+    );
+  });
+
+  it("shows viewers the suggestions without the buttons", async () => {
+    await renderCard(withHint({ dismissed_prefixes: ["2001:db8:1:9::/64"] }));
+    expect(screen.getByText("2001:db8:1:2::/64")).toBeInTheDocument();
+    expect(screen.getByText("42% of traffic")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /internal network/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Dismiss/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Dismissed internal-network suggestions:")).not.toBeInTheDocument();
   });
 });
