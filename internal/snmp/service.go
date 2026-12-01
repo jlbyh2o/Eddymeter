@@ -354,6 +354,11 @@ func label(deviceID uint32, field string) []byte {
 	return []byte("snmp:" + strconv.FormatUint(uint64(deviceID), 10) + ":" + field)
 }
 
+// SecretLabel returns the associated data a device's SNMP secret is sealed
+// with (see secrets.Box), for configuration backups, which decrypt and
+// restore the secrets. field is "community", "auth_key", or "priv_key".
+func SecretLabel(deviceID uint32, field string) []byte { return label(deviceID, field) }
+
 func target(settings Settings, deviceAddr netip.Addr) Target {
 	addr := settings.Target
 	if !addr.IsValid() {

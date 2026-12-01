@@ -533,6 +533,21 @@ own):
   the [setup wizard](setup-wizard.md), and the only account that can be
   created is that admin. The wizard's progress is stored in PostgreSQL, and
   admins are sent back to it until they finish.
+- **Configuration backup:** admins can download the configuration (settings,
+  users with their password hashes, devices with their interfaces and SNMP
+  settings, subnet labels, saved views, and an uploaded TLS certificate) as
+  one JSON file. Secrets are decrypted with `secret.key` and encrypted again
+  under a passphrase the admin chooses (Argon2id, 64 MiB, 3 passes, 4
+  lanes, then AES-256-GCM), which also authenticates the rest of the file;
+  `secret.key` itself is never written to a backup. A backup is restored
+  only in the setup wizard of a fresh install, before any account exists,
+  with the same protections as creating the first admin: the whole file is
+  checked first, then written in one PostgreSQL transaction that takes the
+  same lock on the users table, keeping every ID and moving the ID
+  sequences past the backed-up install's, so device IDs stored with flows
+  are never reused. The settings are applied to the running components
+  before the transaction commits and undone if it fails. See
+  [Configuration backup](backup.md).
 - **TLS:** on first run Flowalyzer generates a self-signed ECDSA P-256
   certificate for the host's name and addresses and stores it in PostgreSQL.
   It is valid for 397 days and is renewed automatically 30 days before it

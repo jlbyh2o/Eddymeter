@@ -270,9 +270,40 @@ func (s *Service) SetAudit(ctx context.Context, a Audit) (Settings, error) {
 	return s.update(ctx, auditFields, func(st *Settings) { st.Audit = a })
 }
 
+// Replace validates every section of next, applies it, and saves it by
+// calling save with the stored form of every setting, keyed by settings
+// table key. It is for restoring a configuration backup: save writes the
+// values in the restore's transaction and commits it, so the settings are
+// saved with everything else or not at all. If save fails, the change is
+// undone in the running components. Unlike the Set methods, save is called
+// even if nothing changed.
+func (s *Service) Replace(ctx context.Context, next Settings,
+	save func(ctx context.Context, values map[string]json.RawMessage) error,
+) (Settings, error) {
+	return s.change(ctx, allFields, func(st *Settings) { *st = next.Clone() }, true, save)
+}
+
+// Validate checks every section of st and returns it normalized, as Replace
+// would save it. Errors are *ValidationError.
+func Validate(st Settings) (Settings, error) {
+	st = st.Clone()
+	if err := normalizeFields(&st, allFields); err != nil {
+		return st, err
+	}
+	return st, nil
+}
+
 // update validates a change to one section, applies it, saves it, and
 // notifies subscribers. It returns the resulting settings.
 func (s *Service) update(ctx context.Context, fields []field, change func(*Settings)) (Settings, error) {
+	return s.change(ctx, fields, change, false, s.store.Save)
+}
+
+// change is update with the function that saves the values, which is
+// called even if nothing changed if always is true.
+func (s *Service) change(ctx context.Context, fields []field, change func(*Settings), always bool,
+	save func(ctx context.Context, values map[string]json.RawMessage) error,
+) (Settings, error) {
 	s.updateMu.Lock()
 	defer s.updateMu.Unlock()
 
@@ -282,7 +313,7 @@ func (s *Service) update(ctx context.Context, fields []field, change func(*Setti
 	if err := normalizeFields(&next, fields); err != nil {
 		return old, err
 	}
-	if next.Equal(old) {
+	if next.Equal(old) && !always {
 		return old, nil
 	}
 
@@ -305,7 +336,7 @@ func (s *Service) update(ctx context.Context, fields []field, change func(*Setti
 		}
 		values[f.key] = raw
 	}
-	if err := s.store.Save(ctx, values); err != nil {
+	if err := save(ctx, values); err != nil {
 		s.undo(ctx, s.appliers, old, next)
 		return old, fmt.Errorf("save settings: %w", err)
 	}

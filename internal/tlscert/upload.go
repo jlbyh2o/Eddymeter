@@ -121,6 +121,16 @@ func ParseUpload(certPEM, keyPEM []byte, now time.Time) (Stored, *tls.Certificat
 	return stored, cert, nil
 }
 
+// CheckPair checks that a stored certificate chain and private key, such as
+// ones from a configuration backup, can be served. Unlike ParseUpload it
+// doesn't check that the certificate is valid now: an expired certificate
+// is stored anyway, and the Manager serves a self-signed one instead and
+// tells admins why.
+func CheckPair(certPEM, keyPEM string) error {
+	_, err := parse(Stored{CertificatePEM: certPEM, PrivateKeyPEM: keyPEM})
+	return err
+}
+
 // decodePEM returns every PEM block in data. It fails if a block is
 // incomplete or damaged, which pem.Decode would otherwise skip silently.
 func decodePEM(data []byte) ([]*pem.Block, bool) {

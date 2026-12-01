@@ -21,6 +21,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/api"
 	"github.com/jlbyh2o/Flowalyzer/internal/audit"
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
+	"github.com/jlbyh2o/Flowalyzer/internal/backup"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
 	"github.com/jlbyh2o/Flowalyzer/internal/explore"
 	"github.com/jlbyh2o/Flowalyzer/internal/health"
@@ -248,6 +249,23 @@ func serve() error {
 	}
 	go certs.Run(ctx)
 
+	// Configuration backups. A restore replaces the settings through
+	// appSettings, which applies them; the components that cache the rest
+	// load it again afterward.
+	backups := backup.New(backup.Options{
+		Pool: pg, Box: box, Settings: appSettings, Logger: logger,
+		Reload: func(ctx context.Context) error {
+			authn.ReloadTwoFactorPolicy()
+			return errors.Join(
+				ingestPipeline.devices.Load(ctx),
+				ingestPipeline.interfaces.Load(ctx),
+				subnetLabels.Load(ctx),
+				certs.Reload(ctx),
+				setupWizard.Load(ctx),
+			)
+		},
+	})
+
 	httpsListener, err := net.Listen("tcp", cfg.HTTPSAddr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.HTTPSAddr, err)
@@ -290,6 +308,7 @@ func serve() error {
 			},
 		}),
 		api.WithTLSCertificate(logger, certs),
+		api.WithBackup(logger, backups),
 		api.WithSetupWizard(logger, setupWizard, &wizard.SystemChecker{
 			PostgresVersion: func(ctx context.Context) (string, error) {
 				var v string

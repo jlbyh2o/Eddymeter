@@ -63,13 +63,18 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   });
 
   if (!response.ok) {
-    const { message, fields, code } = await errorBody(response);
-    throw new ApiError(response.status, message, fields, code);
+    throw await responseError(response);
   }
   if (response.status === 204) {
     return undefined as T;
   }
   return (await response.json()) as T;
+}
+
+/** Returns the ApiError for a failed response, with the server's message. */
+export async function responseError(response: Response): Promise<ApiError> {
+  const { message, fields, code } = await errorBody(response);
+  return new ApiError(response.status, message, fields, code);
 }
 
 async function errorBody(

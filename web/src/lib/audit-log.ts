@@ -48,6 +48,8 @@ export const actionFilters: { value: string; label: string }[] = [
   { value: "snmp.", label: "SNMP" },
   { value: "tls.", label: "TLS certificate" },
   { value: "saved_view.", label: "Shared saved views" },
+  { value: "backup.", label: "Backups" },
+  { value: "restore.", label: "Restores" },
 ];
 
 /** The time ranges the audit log can be filtered by. */

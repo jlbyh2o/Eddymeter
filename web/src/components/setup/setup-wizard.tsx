@@ -40,6 +40,8 @@ interface SetupWizardProps {
   onStepChange: (step: StepId) => void;
   /** Called once setup is marked complete. */
   onFinished: () => void;
+  /** Called once a configuration backup is restored instead. */
+  onRestored: () => void;
 }
 
 /**
@@ -48,7 +50,14 @@ interface SetupWizardProps {
  * the remaining steps save their progress on the server so a reload
  * resumes where the admin left off.
  */
-export function SetupWizard({ step, user, progress, onStepChange, onFinished }: SetupWizardProps) {
+export function SetupWizard({
+  step,
+  user,
+  progress,
+  onStepChange,
+  onFinished,
+  onRestored,
+}: SetupWizardProps) {
   const queryClient = useQueryClient();
   const [skipped, setSkipped] = useState<StepId[]>(progress?.skipped ?? []);
   const [unsavedForms, setUnsavedForms] = useState<Record<string, boolean>>({});
@@ -115,7 +124,22 @@ export function SetupWizard({ step, user, progress, onStepChange, onFinished }: 
   let content: React.ReactNode;
   switch (step) {
     case "welcome":
-      content = <WelcomeStep {...stepProps} />;
+      content = (
+        <WelcomeStep
+          {...stepProps}
+          // Only a fresh install can restore a backup.
+          onRestored={
+            user === null
+              ? () => {
+                  queryClient.setQueryData(setupStatusQueryOptions.queryKey, {
+                    needs_setup: false,
+                  });
+                  onRestored();
+                }
+              : undefined
+          }
+        />
+      );
       break;
     case "admin":
       content = (

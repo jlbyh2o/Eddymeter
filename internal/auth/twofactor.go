@@ -295,6 +295,11 @@ func secretAD(userID int64) []byte {
 	return []byte("totp:" + strconv.FormatInt(userID, 10))
 }
 
+// TOTPSecretLabel returns the associated data a user's TOTP key is sealed
+// with (see secrets.Box), for configuration backups, which decrypt and
+// restore the key.
+func TOTPSecretLabel(userID int64) []byte { return secretAD(userID) }
+
 func (s *Service) sealSecret(userID int64, key []byte) ([]byte, error) {
 	if s.box == nil {
 		return nil, ErrTwoFactorUnavailable
@@ -519,6 +524,15 @@ func (s *Service) TwoFactorRequired(ctx context.Context) (bool, error) {
 		s.policy.required, s.policy.loaded = required, true
 	}
 	return s.policy.required, nil
+}
+
+// ReloadTwoFactorPolicy makes the next check read the two-factor policy
+// from the store again, after it was changed without the Service, such as
+// by restoring a configuration backup.
+func (s *Service) ReloadTwoFactorPolicy() {
+	s.policy.mu.Lock()
+	defer s.policy.mu.Unlock()
+	s.policy.loaded = false
 }
 
 // SetTwoFactorRequired changes whether every user must use two-factor. An

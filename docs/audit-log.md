@@ -45,6 +45,8 @@ the change still takes effect and the failure is logged.
 | `interface.rename`, `interface.role`, `interface.role_clear`, `interface.accept_suggestions` | An admin names an interface, sets or clears its role, or accepts the suggested roles |
 | `subnet_label.create`, `subnet_label.update`, `subnet_label.delete`, `subnet_label.add_network`, `subnet_label.remove_network` | An admin changes a subnet label |
 | `snmp.save`, `snmp.delete` | An admin saves or removes a device's SNMP settings. Testing SNMP settings is not recorded |
+| `backup.download` | An admin downloads a [configuration backup](backup.md) |
+| `restore.complete` | A configuration backup is restored in the setup wizard. No one is signed in yet, so the entry has no user |
 | `saved_view.create`, `saved_view.update`, `saved_view.delete`, `saved_view.share`, `saved_view.unshare` | Someone saves, changes, deletes, shares, or unshares a shared Explore view. Personal views are not recorded |
 
 ## Filtering and paging
