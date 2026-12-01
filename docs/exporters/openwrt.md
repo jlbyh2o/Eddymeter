@@ -295,7 +295,24 @@ uci commit snmpd
 ```
 
 Eddymeter must reach the router's UDP port 161. OpenWrt's default firewall
-allows that from the LAN but not from the WAN.
+allows that from the LAN but not from the WAN. If the Eddymeter server
+reaches the router through its WAN (for example, an OpenWrt router behind
+another router), allow its address only, replacing `192.0.2.2`:
+
+```sh
+uci set firewall.eddymeter_snmp=rule
+uci set firewall.eddymeter_snmp.name='Allow-Eddymeter-SNMP'
+uci set firewall.eddymeter_snmp.src='wan'
+uci set firewall.eddymeter_snmp.src_ip='192.0.2.2'
+uci set firewall.eddymeter_snmp.proto='udp'
+uci set firewall.eddymeter_snmp.dest_port='161'
+uci set firewall.eddymeter_snmp.target='ACCEPT'
+uci commit firewall
+/etc/init.d/firewall restart
+```
+
+To remove it: `uci delete firewall.eddymeter_snmp; uci commit firewall;
+/etc/init.d/firewall restart`.
 
 ### Check or remove SNMP
 
@@ -371,8 +388,12 @@ If nothing else uses SNMP, also run `/etc/init.d/snmpd disable` and
 
 ## Sources
 
-This guide is **based on vendor documentation and untested** on a router. It
-follows:
+The flow and SNMPv2c commands were **tested in a virtual machine on OpenWrt
+25.12.6**: pasting the flow commands twice leaves one softflowd instance and
+one target, records carry `br-lan`'s interface index (matching SNMP's), and
+with **Direction from → Addresses** downloads and uploads are counted once
+each, with the LAN host as the internal host. The SNMPv3 commands and
+OpenWrt 24.10 follow the documentation below and are untested. It follows:
 
 - OpenWrt's softflowd package: its
   [configuration file](https://github.com/openwrt/packages/blob/openwrt-25.12/net/softflowd/files/softflowd.config)

@@ -40,5 +40,5 @@ export const openwrt: ScriptGuide = {
   docs: "exporters/openwrt",
   // softflowd reports the captured interface as both input and output.
   directionFrom: "addresses",
-  verification: { status: "vendor-docs", versions: "OpenWrt 24.10 and 25.12" },
+  verification: { status: "vm", versions: "OpenWrt 25.12.6" },
 };
