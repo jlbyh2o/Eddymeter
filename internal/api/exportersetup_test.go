@@ -235,3 +235,25 @@ func TestMikroTikSetupWithoutDefaults(t *testing.T) {
 		t.Errorf("listening on a port the collector doesn't use: %+v", got)
 	}
 }
+
+func TestScriptSetup(t *testing.T) {
+	viewer := setupExporterHelp(t, testServerAddrs, testListeners)
+
+	// The generic route returns the same commands as the MikroTik one.
+	rec := viewer.do(http.MethodGet, "/api/exporter-setup/scripts/mikrotik?address=198.51.100.20&port=4739", "")
+	expectStatus(t, rec, http.StatusOK)
+	got := decode[scriptSetupResponse](t, rec)
+	legacy := decode[mikroTikSetupResponse](t,
+		viewer.do(http.MethodGet, "/api/exporter-setup/mikrotik?address=198.51.100.20&port=4739", ""))
+	if got != legacy.scriptSetupResponse || got.Guide != "mikrotik" || !got.Listening {
+		t.Errorf("scripts/mikrotik = %+v, mikrotik = %+v", got, legacy)
+	}
+
+	rec = viewer.do(http.MethodGet, "/api/exporter-setup/scripts/no-such-device", "")
+	expectStatus(t, rec, http.StatusNotFound)
+	if e := decode[errorResponse](t, rec); e.Error == "" {
+		t.Error("no error message for an unknown guide")
+	}
+	expectStatus(t, viewer.do(http.MethodGet, "/api/exporter-setup/scripts/mikrotik?address=127.0.0.1", ""),
+		http.StatusBadRequest)
+}

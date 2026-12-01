@@ -3,6 +3,7 @@ package decode
 import (
 	"net/netip"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -91,6 +92,28 @@ func TestCapture(t *testing.T) {
 	if path == "" {
 		t.Skip("EDDYMETER_TEST_PCAP isn't set")
 	}
+	checkCapture(t, path)
+}
+
+// TestCaptureFixtures decodes the public captures in
+// testdata/captures, one per device type that has one.
+func TestCaptureFixtures(t *testing.T) {
+	paths, err := filepath.Glob(filepath.Join("testdata", "captures", "*.pcap"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) == 0 {
+		t.Skip("no capture fixtures yet")
+	}
+	for _, path := range paths {
+		t.Run(filepath.Base(path), func(t *testing.T) { checkCapture(t, path) })
+	}
+}
+
+// checkCapture decodes the capture at path and checks that it yields sane
+// records, also when decoding starts after its first packet.
+func checkCapture(t *testing.T, path string) {
+	t.Helper()
 	packets, _, err := capture.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

@@ -5,9 +5,11 @@ Eddymeter works out of the box with MikroTik RouterOS v7 **Traffic Flow**
 
 ## Quick setup (IPFIX)
 
-The fastest way to configure a router is Eddymeter's built-in helper: open
-**Devices → Add a device** (or open an existing MikroTik device) to get
-commands pre-filled with your server's IP address and active ports.
+The fastest way to configure a router is Eddymeter's built-in guide: open
+**Devices → Add a device** and choose **MikroTik RouterOS** (or, for a router
+that is already sending flows, set its device type on its **SNMP & setup**
+tab) to get commands pre-filled with your server's IP address and active
+ports.
 
 Or paste these commands into WinBox, WebFig, or SSH—replacing `192.0.2.2` with
 your Eddymeter server's IP address:
@@ -140,3 +142,16 @@ For SNMP v2c:
   counts are accurate).
 
 </details>
+
+## Sources
+
+This guide is **tested on hardware** with RouterOS 7. It follows MikroTik's
+RouterOS documentation:
+
+- [Traffic Flow](https://help.mikrotik.com/docs/spaces/ROS/pages/21102653/Traffic+Flow)
+  (RouterOS v7)
+- [SNMP](https://help.mikrotik.com/docs/spaces/ROS/pages/8978519/SNMP)
+  (RouterOS v7)
+
+If it doesn't work on your router, please
+[report a device guide problem](https://github.com/jlbyh2o/Eddymeter/issues/new?template=device-guide-problem.yml).

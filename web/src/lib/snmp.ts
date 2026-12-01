@@ -59,10 +59,11 @@ export interface SNMPInterface {
   speed: number;
 }
 
-/** RouterOS commands from /api/exporter-setup/mikrotik-snmp. */
-export interface MikroTikSNMPSetup {
+/** A device guide's SNMP commands, from /api/exporter-setup/scripts/{script}/snmp. */
+export interface SNMPScriptSetup {
   address: string;
   setup: string;
+  /** Locks down the access the device grants by default; empty if there is none. */
   restrict: string;
   undo: string;
   verify: string;
@@ -190,9 +191,13 @@ export async function testSNMP(deviceId: number, form: SNMPForm): Promise<SNMPIn
   return result.interfaces;
 }
 
-/** RouterOS commands that let this server read the router over SNMP. */
-export function mikroTikSNMPSetup(address: string, form: SNMPForm): Promise<MikroTikSNMPSetup> {
-  return apiFetch("/api/exporter-setup/mikrotik-snmp", {
+/** A script guide's commands that let this server read the device over SNMP. */
+export function snmpScriptSetup(
+  script: string,
+  address: string,
+  form: SNMPForm,
+): Promise<SNMPScriptSetup> {
+  return apiFetch(`/api/exporter-setup/scripts/${encodeURIComponent(script)}/snmp`, {
     method: "POST",
     body: { ...form, address },
   });

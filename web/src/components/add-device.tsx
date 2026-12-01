@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlertIcon } from "lucide-react";
 import { useState } from "react";
+import { DeviceGuideView } from "@/components/device-guide";
+import { DeviceTypePicker } from "@/components/device-type-picker";
 import { errorText, FormError } from "@/components/form-error";
-import { MikroTikSetupHelper } from "@/components/mikrotik-setup-helper";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { findGuide } from "@/lib/device-guides/registry";
 import { exporterSetupQueryOptions } from "@/lib/exporter-setup";
 
 /**
@@ -85,13 +86,6 @@ export function GenericExporterGuidance() {
   );
 }
 
-type Vendor = "mikrotik" | "other";
-
-const vendors: { value: Vendor; label: string }[] = [
-  { value: "mikrotik", label: "MikroTik RouterOS" },
-  { value: "other", label: "Other devices" },
-];
-
 /**
  * Says which configured flow ports aren't open, and why, so nobody points a
  * device at one. The setup instructions offer only the open ports.
@@ -118,28 +112,25 @@ export function FlowPortProblems() {
   );
 }
 
-/** Setup instructions for a new device: the MikroTik helper or general guidance. */
+/**
+ * Setup instructions for a new device: a device-type picker and the guide
+ * for the type picked.
+ */
 export function AddDevicePanel() {
-  const [vendor, setVendor] = useState<Vendor>("mikrotik");
+  const [guideId, setGuideId] = useState<string | null>(null);
+  const guide = guideId ? findGuide(guideId) : undefined;
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <FlowPortProblems />
-      <fieldset className="flex flex-wrap gap-2">
-        <legend className="sr-only">Device type</legend>
-        {vendors.map((v) => (
-          <Button
-            key={v.value}
-            type="button"
-            size="sm"
-            variant={vendor === v.value ? "default" : "outline"}
-            aria-pressed={vendor === v.value}
-            onClick={() => setVendor(v.value)}
-          >
-            {v.label}
-          </Button>
-        ))}
-      </fieldset>
-      {vendor === "mikrotik" ? <MikroTikSetupHelper /> : <GenericExporterGuidance />}
+      <div className="space-y-1.5">
+        <DeviceTypePicker id="add-device-type" value={guideId} onChange={setGuideId} />
+        {!guide && (
+          <p className="text-xs text-muted-foreground">
+            Not listed? Choose a generic NetFlow, IPFIX, or sFlow guide at the end of the list.
+          </p>
+        )}
+      </div>
+      {guide && <DeviceGuideView guide={guide} />}
     </div>
   );
 }

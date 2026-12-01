@@ -170,7 +170,7 @@ describe("SNMPSettingsCard", () => {
 
   it("shows RouterOS commands for a MikroTik router", async () => {
     const fetchMock = snmpFetch(unconfigured, (path) =>
-      path === "/api/exporter-setup/mikrotik-snmp"
+      path === "/api/exporter-setup/scripts/mikrotik/snmp"
         ? Response.json({
             address: "192.0.2.10",
             setup: '/snmp community add name="s3cret" addresses=192.0.2.10/32\n',
@@ -189,7 +189,7 @@ describe("SNMPSettingsCard", () => {
       "addresses=192.0.2.10/32",
     );
     await waitFor(() =>
-      expect(body(fetchMock, "/api/exporter-setup/mikrotik-snmp", "POST")).toMatchObject({
+      expect(body(fetchMock, "/api/exporter-setup/scripts/mikrotik/snmp", "POST")).toMatchObject({
         address: "192.0.2.10",
         community: "s3cret",
       }),
@@ -201,7 +201,7 @@ describe("SNMPSettingsCard", () => {
     renderWithQuery(<SNMPSettingsCard device={router} canManage />);
     expect(await screen.findByRole("button", { name: "Save" })).toBeInTheDocument();
     expect(
-      screen.queryByRole("region", { name: "RouterOS SNMP commands" }),
+      screen.queryByRole("region", { name: "MikroTik RouterOS SNMP commands" }),
     ).not.toBeInTheDocument();
   });
 });

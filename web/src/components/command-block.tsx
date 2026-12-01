@@ -1,4 +1,5 @@
 import { CheckIcon, CopyIcon } from "lucide-react";
+import type * as React from "react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -11,7 +12,7 @@ export function CommandBlock({
   code,
 }: {
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   code: string;
 }) {
   const [state, setState] = useState<CopyState>("idle");

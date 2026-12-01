@@ -20,8 +20,11 @@ coverage.out
 /web/coverage/
 
 # Packet captures hold real network addresses; keep them out of the repo.
+# Public, redistributable captures used as decode fixtures are the
+# exception (see internal/decode/testdata/captures/README.md).
 *.pcap
 *.pcapng
+!/internal/decode/testdata/captures/*.pcap
 
 # Local settings and secrets
 mise.local.toml

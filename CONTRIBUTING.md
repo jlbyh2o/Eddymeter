@@ -127,6 +127,15 @@ on every push to `master`. The site is built with
   documentation addresses (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24,
   2001:db8::/32) and made-up names.
 
+### Device guides
+
+Setup guides for routers, firewalls, and switches are among the most useful
+contributions, especially for devices the maintainers can't test. Each one
+is a docs page, a registry entry for the web UI, and, for devices with a
+command line, a small script generator with golden-file tests. See
+[Adding a device guide](docs/adding-a-device-guide.md) for the files, the
+rules, and a worked example.
+
 ### Database migrations
 
 Schema changes are versioned SQL files in

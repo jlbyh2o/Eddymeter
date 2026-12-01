@@ -21,8 +21,11 @@ only):
 | **Address** | Leave blank to poll the exporter's source IP; set it only if the device answers SNMP on a different address (for example, a MikroTik `src-address`). |
 
 Click **Test** to poll the device once using the current form values without
-saving. For MikroTik routers, the page also generates ready-to-paste RouterOS
-commands (see [MikroTik RouterOS](exporters/mikrotik-routeros.md#snmp-optional)).
+saving. For device types whose guide writes commands, such as MikroTik
+routers, the page also generates ready-to-paste commands that turn on SNMP
+with these settings (see
+[MikroTik RouterOS](exporters/mikrotik-routeros.md#snmp-optional)); set the
+device's type in its **Setup** card to see them.
 
 ## How polling works
 

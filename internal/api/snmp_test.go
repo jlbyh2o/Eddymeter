@@ -188,6 +188,22 @@ func TestSNMPTest(t *testing.T) {
 	expectStatus(t, admin.do(http.MethodPost, path+"/test", `{"version":"v3"}`), http.StatusBadRequest)
 }
 
+func TestScriptSNMP(t *testing.T) {
+	admin, viewer, _, _ := setupSNMP(t)
+	const route = "/api/exporter-setup/scripts/mikrotik/snmp"
+	body := `{"address":"192.0.2.2","version":"v2c","community":"s3cret"}`
+	expectStatus(t, viewer.do(http.MethodPost, route, body), http.StatusForbidden)
+
+	rec := admin.do(http.MethodPost, route, body)
+	expectStatus(t, rec, http.StatusOK)
+	got := decode[snmpScriptResponse](t, rec)
+	legacy := decode[snmpScriptResponse](t, admin.do(http.MethodPost, "/api/exporter-setup/mikrotik-snmp", body))
+	if got != legacy || got.Setup == "" {
+		t.Errorf("scripts/mikrotik/snmp = %+v, mikrotik-snmp = %+v", got, legacy)
+	}
+	expectStatus(t, admin.do(http.MethodPost, "/api/exporter-setup/scripts/no-such-device/snmp", body), http.StatusNotFound)
+}
+
 func TestMikroTikSNMPHelper(t *testing.T) {
 	admin, viewer, _, _ := setupSNMP(t)
 	const route = "/api/exporter-setup/mikrotik-snmp"
@@ -195,7 +211,7 @@ func TestMikroTikSNMPHelper(t *testing.T) {
 
 	rec := admin.do(http.MethodPost, route, `{"address":"192.0.2.2","version":"v2c","community":"s3cret"}`)
 	expectStatus(t, rec, http.StatusOK)
-	got := decode[mikroTikSNMPResponse](t, rec)
+	got := decode[snmpScriptResponse](t, rec)
 	if got.Address != "192.0.2.2" || got.Placeholders ||
 		!strings.Contains(got.Setup, `name="s3cret" addresses=192.0.2.2/32 security=none read-access=yes write-access=no`) ||
 		got.Restrict == "" || got.Undo == "" || got.Verify == "" {
@@ -205,7 +221,7 @@ func TestMikroTikSNMPHelper(t *testing.T) {
 	rec = admin.do(http.MethodPost, route, `{"address":"192.0.2.2","version":"v3","security_level":"authPriv",
 		"auth_protocol":"SHA-256","priv_protocol":"AES"}`)
 	expectStatus(t, rec, http.StatusOK)
-	if got := decode[mikroTikSNMPResponse](t, rec); !got.Placeholders || !strings.Contains(got.Setup, "security=private") {
+	if got := decode[snmpScriptResponse](t, rec); !got.Placeholders || !strings.Contains(got.Setup, "security=private") {
 		t.Errorf("v3 helper = %+v", got)
 	}
 

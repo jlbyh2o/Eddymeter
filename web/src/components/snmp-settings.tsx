@@ -3,6 +3,7 @@ import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
 import { CommandBlock } from "@/components/command-block";
+import { GuideText } from "@/components/device-guide";
 import { errorText, FormError } from "@/components/form-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,8 +26,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { type DeviceGuide, guideForDevice, type ScriptGuide } from "@/lib/device-guides/registry";
 import { type Device, formatAgo } from "@/lib/devices";
-import { exporterSetupQueryOptions, isMikroTik } from "@/lib/exporter-setup";
+import { exporterSetupQueryOptions } from "@/lib/exporter-setup";
 import { interfacesQueryKey } from "@/lib/interfaces";
 import { formatDateTime, useTimeZone } from "@/lib/settings";
 import {
@@ -35,7 +37,6 @@ import {
   formatSpeed,
   formFromSettings,
   keepsStoredSecrets,
-  mikroTikSNMPSetup,
   PRIV_PROTOCOLS,
   SECURITY_LEVELS,
   type SNMPForm,
@@ -44,6 +45,7 @@ import {
   saveSNMP,
   snmpQueryKey,
   snmpQueryOptions,
+  snmpScriptSetup,
   testSNMP,
   validateSNMPForm,
 } from "@/lib/snmp";
@@ -51,8 +53,8 @@ import { useDebounced } from "@/lib/use-debounced";
 
 /**
  * A device's optional SNMP polling: the latest poll's status for everyone,
- * and for admins the settings form, a Test button, and, for MikroTik
- * routers, RouterOS commands that turn on read-only SNMP.
+ * and for admins the settings form, a Test button, and, for device types
+ * whose guide writes them, commands that turn on read-only SNMP.
  */
 export function SNMPSettingsCard({ device, canManage }: { device: Device; canManage: boolean }) {
   const query = useQuery(snmpQueryOptions(device.id));
@@ -334,7 +336,7 @@ function SNMPSettingsForm({ device, saved }: { device: Device; saved: SNMPSettin
       )}
       {test.data && !test.isPending && <TestResult interfaces={test.data} />}
 
-      {isMikroTik(device) && <MikroTikSNMPCommands form={form} />}
+      <SNMPScriptCommands guide={guideForDevice(device)} form={form} />
     </div>
   );
 }
@@ -378,18 +380,26 @@ function TestResult({ interfaces }: { interfaces: SNMPInterface[] }) {
 const TYPING_DELAY_MS = 400;
 
 /**
- * RouterOS v7 commands that let this server read a MikroTik router over
- * SNMP, filled in from the form.
+ * Commands that let this server read the device over SNMP, filled in from
+ * the form, for guides whose script writes them.
  */
-function MikroTikSNMPCommands({ form }: { form: SNMPForm }) {
+function SNMPScriptCommands({ guide, form }: { guide: DeviceGuide; form: SNMPForm }) {
+  if (guide.kind !== "script" || !guide.snmpScript) {
+    return null;
+  }
+  return <SNMPScriptCommandsFor guide={guide} form={form} />;
+}
+
+function SNMPScriptCommandsFor({ guide, form }: { guide: ScriptGuide; form: SNMPForm }) {
+  const text = guide.snmpScript;
   const server = useQuery(exporterSetupQueryOptions);
   const addresses = server.data?.addresses ?? [];
   const [picked, setPicked] = useState("");
   const address = picked || addresses[0]?.address || "";
   const request = useDebounced({ address, form }, TYPING_DELAY_MS);
   const commands = useQuery({
-    queryKey: ["exporter-setup", "mikrotik-snmp", request],
-    queryFn: () => mikroTikSNMPSetup(request.address, request.form),
+    queryKey: ["exporter-setup", "scripts", guide.script, "snmp", request],
+    queryFn: () => snmpScriptSetup(guide.script, request.address, request.form),
     enabled: request.address !== "",
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
@@ -401,9 +411,9 @@ function MikroTikSNMPCommands({ form }: { form: SNMPForm }) {
   }));
 
   return (
-    <section className="space-y-4 border-t pt-5" aria-label="RouterOS SNMP commands">
+    <section className="space-y-4 border-t pt-5" aria-label={`${guide.label} SNMP commands`}>
       <div>
-        <h3 className="font-medium">MikroTik RouterOS commands</h3>
+        <h3 className="font-medium">{guide.label} commands</h3>
         <p className="text-sm text-muted-foreground">
           Turn on read-only SNMP for this server's address only, with the settings above.
         </p>
@@ -437,18 +447,20 @@ function MikroTikSNMPCommands({ form }: { form: SNMPForm }) {
           )}
           <CommandBlock
             title="SNMP setup commands"
-            description="Paste these into the router's terminal. Pasting them again replaces the community rather than adding another."
+            description={text?.setup && <GuideText text={text.setup} />}
             code={commands.data.setup}
           />
-          <CommandBlock
-            title="Restrict the default community"
-            description="RouterOS's default community (named public unless renamed) answers any address once SNMP is on, and may allow writes. Unless something else reads the router with it, limit it to the router itself and turn off writes."
-            code={commands.data.restrict}
-          />
+          {commands.data.restrict && (
+            <CommandBlock
+              title="Restrict the default community"
+              description={text?.restrict && <GuideText text={text.restrict} />}
+              code={commands.data.restrict}
+            />
+          )}
           <CommandBlock title="Check the SNMP configuration" code={commands.data.verify} />
           <CommandBlock
             title="Remove the SNMP community"
-            description="Stops Eddymeter from reading the router. If nothing else uses SNMP, also run /snmp set enabled=no."
+            description={text?.undo && <GuideText text={text.undo} />}
             code={commands.data.undo}
           />
         </div>

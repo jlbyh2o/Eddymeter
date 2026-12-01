@@ -21,8 +21,11 @@ import (
 // user can read it.
 //
 //	GET /api/exporter-setup                      this server's addresses and flow ports
+//	GET /api/exporter-setup/scripts/{guide}?address=&port=
+//	                                             commands that send a device's flows here; guide is a
+//	                                             setuphelp.Guide ID, such as "mikrotik"
 //	GET /api/exporter-setup/mikrotik?address=&port=
-//	                                             RouterOS commands for a MikroTik router
+//	                                             the same for MikroTik RouterOS, with its flow timeouts
 func WithExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16,
 	listenProblems func() []string,
 ) Option {
@@ -34,6 +37,7 @@ func WithExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort, s
 	}
 	return func(rt *router) {
 		rt.user(http.MethodGet, "/api/exporter-setup", handleExporterSetup(logger, listeners, sflowPorts, listenProblems))
+		rt.user(http.MethodGet, "/api/exporter-setup/scripts/{guide}", handleScriptSetup(logger, listeners, sflowPorts))
 		rt.user(http.MethodGet, "/api/exporter-setup/mikrotik", handleMikroTikSetup(logger, listeners, sflowPorts))
 	}
 }
@@ -117,78 +121,112 @@ func handleExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort,
 	}
 }
 
-type mikroTikSetupResponse struct {
+type scriptSetupResponse struct {
+	// Guide is the setuphelp.Guide ID.
+	Guide   string `json:"guide"`
 	Address string `json:"address"`
 	Port    uint16 `json:"port"`
 	// Listening reports whether the collector receives packets sent to
 	// Address and Port.
-	Listening           bool   `json:"listening"`
-	ActiveFlowTimeout   string `json:"active_flow_timeout"`
-	InactiveFlowTimeout string `json:"inactive_flow_timeout"`
-	Setup               string `json:"setup"`
-	Undo                string `json:"undo"`
-	Verify              string `json:"verify"`
+	Listening bool   `json:"listening"`
+	Setup     string `json:"setup"`
+	Undo      string `json:"undo"`
+	Verify    string `json:"verify"`
 }
 
-// handleMikroTikSetup returns RouterOS commands for the address and port in
-// the query. Without an address, it uses the server's best-guess address;
-// without a port, the suggested one.
+type mikroTikSetupResponse struct {
+	scriptSetupResponse
+	ActiveFlowTimeout   string `json:"active_flow_timeout"`
+	InactiveFlowTimeout string `json:"inactive_flow_timeout"`
+}
+
+// handleScriptSetup returns the commands of the guide in the path for the
+// address and port in the query.
+func handleScriptSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		guide, ok := setuphelp.LookupGuide(r.PathValue("guide"))
+		if !ok {
+			writeJSON(w, http.StatusNotFound, errorResponse{Error: "there are no commands for this device type"})
+			return
+		}
+		if resp, ok := scriptSetup(w, r, logger, guide, listeners(), sflowPorts()); ok {
+			writeJSON(w, http.StatusOK, resp)
+		}
+	}
+}
+
+// handleMikroTikSetup is handleScriptSetup for MikroTik, with the flow
+// timeouts its commands set.
 func handleMikroTikSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		active := listeners()
-		ports := setuphelp.ListenPorts(active)
-		query := r.URL.Query()
-
-		var addr netip.Addr
-		if s := query.Get("address"); s != "" {
-			var err error
-			if addr, err = setuphelp.ParseAddress(s); err != nil {
-				writeSetupError(w, logger, err)
-				return
-			}
-		} else {
-			addrs, err := listeningAddresses(r, active)
-			if err != nil {
-				writeSetupError(w, logger, err)
-				return
-			}
-			if len(addrs) == 0 {
-				writeJSON(w, http.StatusBadRequest, errorResponse{Error: "this server has no usable address; enter one"})
-				return
-			}
-			addr = addrs[0].Addr
+		if resp, ok := scriptSetup(w, r, logger, setuphelp.MikroTik, listeners(), sflowPorts()); ok {
+			writeJSON(w, http.StatusOK, mikroTikSetupResponse{
+				scriptSetupResponse: resp,
+				ActiveFlowTimeout:   setuphelp.MikroTikActiveTimeout,
+				InactiveFlowTimeout: setuphelp.MikroTikInactiveTimeout,
+			})
 		}
+	}
+}
 
-		port := suggestedPort(ports, sflowPorts())
-		if s := strings.TrimSpace(query.Get("port")); s != "" {
-			p, err := strconv.ParseUint(s, 10, 16)
-			if err != nil || p == 0 {
-				writeJSON(w, http.StatusBadRequest, errorResponse{Error: "enter a port from 1 to 65535"})
-				return
-			}
-			port = uint16(p)
-		}
-		if port == 0 {
-			writeJSON(w, http.StatusBadRequest, errorResponse{Error: "the flow collector isn't listening on any port; enter one"})
-			return
-		}
+// scriptSetup returns guide's commands for the address and port in the
+// query. Without an address, it uses the server's best-guess address;
+// without a port, the suggested one. If the request is bad, it writes the
+// error and returns false.
+func scriptSetup(w http.ResponseWriter, r *http.Request, logger *slog.Logger, guide setuphelp.Guide,
+	active []netip.AddrPort, sflowPorts []uint16,
+) (scriptSetupResponse, bool) {
+	ports := setuphelp.ListenPorts(active)
+	query := r.URL.Query()
 
-		script, err := setuphelp.MikroTikScript(setuphelp.MikroTikOptions{Addr: addr, Port: port, ListenPorts: ports})
+	var addr netip.Addr
+	if s := query.Get("address"); s != "" {
+		var err error
+		if addr, err = setuphelp.ParseAddress(s); err != nil {
+			writeSetupError(w, logger, err)
+			return scriptSetupResponse{}, false
+		}
+	} else {
+		addrs, err := listeningAddresses(r, active)
 		if err != nil {
 			writeSetupError(w, logger, err)
-			return
+			return scriptSetupResponse{}, false
 		}
-		writeJSON(w, http.StatusOK, mikroTikSetupResponse{
-			Address:             addr.String(),
-			Port:                port,
-			Listening:           setuphelp.Listening(active, addr, port),
-			ActiveFlowTimeout:   setuphelp.MikroTikActiveTimeout,
-			InactiveFlowTimeout: setuphelp.MikroTikInactiveTimeout,
-			Setup:               script.Setup,
-			Undo:                script.Undo,
-			Verify:              script.Verify,
-		})
+		if len(addrs) == 0 {
+			writeJSON(w, http.StatusBadRequest, errorResponse{Error: "this server has no usable address; enter one"})
+			return scriptSetupResponse{}, false
+		}
+		addr = addrs[0].Addr
 	}
+
+	port := suggestedPort(ports, sflowPorts)
+	if s := strings.TrimSpace(query.Get("port")); s != "" {
+		p, err := strconv.ParseUint(s, 10, 16)
+		if err != nil || p == 0 {
+			writeJSON(w, http.StatusBadRequest, errorResponse{Error: "enter a port from 1 to 65535"})
+			return scriptSetupResponse{}, false
+		}
+		port = uint16(p)
+	}
+	if port == 0 {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "the flow collector isn't listening on any port; enter one"})
+		return scriptSetupResponse{}, false
+	}
+
+	script, err := guide.Flow(setuphelp.FlowOptions{Addr: addr, Port: port, ListenPorts: ports})
+	if err != nil {
+		writeSetupError(w, logger, err)
+		return scriptSetupResponse{}, false
+	}
+	return scriptSetupResponse{
+		Guide:     guide.ID,
+		Address:   addr.String(),
+		Port:      port,
+		Listening: setuphelp.Listening(active, addr, port),
+		Setup:     script.Setup,
+		Undo:      script.Undo,
+		Verify:    script.Verify,
+	}, true
 }
 
 // requestLocalAddr returns the server address the request arrived on, or
