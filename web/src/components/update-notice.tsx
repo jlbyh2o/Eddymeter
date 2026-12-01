@@ -32,7 +32,7 @@ export function UpdateNotice({ user }: { user: User }) {
     return null;
   }
   return (
-    <Alert className="mb-6" role="region" aria-label="Update available">
+    <Alert variant="info" className="mb-4" role="region" aria-label="Update available">
       <SparklesIcon />
       <AlertTitle>
         Eddymeter {release.version} is available (you have {status.data.current_version})

@@ -86,7 +86,7 @@ export function TwoFactorCard() {
   }
 
   return (
-    <Card className="max-w-md">
+    <Card className="shadow-2xs">
       <CardHeader>
         <CardTitle>Two-factor authentication</CardTitle>
         <CardDescription>

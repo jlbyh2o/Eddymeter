@@ -6,6 +6,7 @@ import { AddDevicePanel } from "@/components/add-device";
 import { DeleteDeviceDialog, DeviceNameDialog } from "@/components/device-dialogs";
 import { HealthIndicator } from "@/components/device-health";
 import { errorText, FormError } from "@/components/form-error";
+import { PageContainer, PageHeader, TableCard } from "@/components/page-layout";
 import { PendingDevices } from "@/components/pending-devices";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,10 +58,13 @@ export const Route = createFileRoute("/_app/devices")({
   component: DevicesPage,
 });
 
-const statusLabels: Record<DeviceStatus, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  ignored: "Ignored",
+const statusBadges: Record<
+  DeviceStatus,
+  { label: string; variant: "success" | "warning" | "secondary" }
+> = {
+  pending: { label: "Pending", variant: "warning" },
+  approved: { label: "Approved", variant: "success" },
+  ignored: { label: "Ignored", variant: "secondary" },
 };
 
 type DialogState = { kind: "approve" | "rename" | "delete"; device: Device } | null;
@@ -74,27 +78,24 @@ function DevicesPage() {
   const [adding, setAdding] = useState(false);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Devices</h1>
-          <p className="text-muted-foreground">
-            Routers and switches that send flows to Eddymeter. Flows from a device are stored only
-            after an admin approves it.
-          </p>
-        </div>
-        {!noDevices && (
-          <Button onClick={() => setAdding(true)}>
-            <PlusIcon />
-            Add a device
-          </Button>
-        )}
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Devices"
+        description="Routers and switches that send flows to Eddymeter. Flows from a device are stored only after an admin approves it."
+        actions={
+          !noDevices && (
+            <Button onClick={() => setAdding(true)}>
+              <PlusIcon />
+              Add a device
+            </Button>
+          )
+        }
+      />
 
       <FormError message={errorText(devices.error)} />
 
       {noDevices && (
-        <Card>
+        <Card className="shadow-2xs">
           <CardHeader>
             <CardTitle>Add your first device</CardTitle>
             <CardDescription>
@@ -120,11 +121,11 @@ function DevicesPage() {
         </DialogContent>
       </Dialog>
 
-      <Card className={pending.length > 0 ? "ring-2 ring-primary/40" : undefined}>
+      <Card className={pending.length > 0 ? "shadow-2xs ring-2 ring-primary/40" : "shadow-2xs"}>
         <CardHeader>
-          <CardTitle>
+          <CardTitle className="flex items-center gap-2">
             Waiting for approval
-            {pending.length > 0 && <Badge className="ml-2">{pending.length}</Badge>}
+            {pending.length > 0 && <Badge variant="info">{pending.length}</Badge>}
           </CardTitle>
           <CardDescription>
             New devices appear here when they start sending flows. Their flows are discarded until
@@ -137,7 +138,7 @@ function DevicesPage() {
       </Card>
 
       <DeviceTable devices={others} canManage={canManage} />
-    </div>
+    </PageContainer>
   );
 }
 
@@ -159,106 +160,118 @@ function DeviceTable({ devices, canManage }: { devices: Device[]; canManage: boo
 
   return (
     <div className="space-y-3">
-      <h2 className="text-lg font-semibold tracking-tight">All devices</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-semibold tracking-tight">All devices</h2>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {devices.length} {devices.length === 1 ? "device" : "devices"}
+        </span>
+      </div>
       <FormError message={errorText(statusChange.error)} />
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Address</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Health</TableHead>
-            <TableHead>Interfaces</TableHead>
-            <TableHead>Last seen</TableHead>
-            <TableHead className="text-right">Flow rate</TableHead>
-            {canManage && (
-              <TableHead className="w-12">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            )}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {devices.map((device) => (
-            <TableRow key={device.id}>
-              <TableCell className="font-medium">
-                <Link
-                  to="/devices/$deviceId"
-                  params={{ deviceId: String(device.id) }}
-                  className="underline-offset-4 hover:underline"
-                >
-                  {deviceLabel(device)}
-                </Link>
-              </TableCell>
-              <TableCell className="font-mono">{device.address}</TableCell>
-              <TableCell>
-                <Badge variant={device.status === "approved" ? "default" : "secondary"}>
-                  {statusLabels[device.status]}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                <HealthIndicator health={device.health} />
-              </TableCell>
-              <TableCell>
-                <InterfaceSummary device={device} summary={roleSummaries.get(device.id)} />
-              </TableCell>
-              <TableCell
-                className="text-muted-foreground"
-                title={formatDateTime(device.last_seen, timeZone)}
-              >
-                {formatAgo(device.last_seen)}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatRate(device.flow_rate)}
-              </TableCell>
+      <TableCard className="shadow-2xs">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>Name</TableHead>
+              <TableHead>Address</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Health</TableHead>
+              <TableHead>Interfaces</TableHead>
+              <TableHead>Last seen</TableHead>
+              <TableHead className="text-right">Flow rate</TableHead>
               {canManage && (
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={<Button variant="ghost" size="icon-sm" />}
-                      aria-label={`Actions for ${device.name || device.address}`}
-                    >
-                      <EllipsisIcon />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                      {device.status === "approved" ? (
-                        <>
-                          <DropdownMenuItem onClick={() => setDialog({ kind: "rename", device })}>
-                            Rename…
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => statusChange.mutate({ device, action: "ignore" })}
-                          >
-                            Ignore
-                          </DropdownMenuItem>
-                        </>
-                      ) : (
-                        <>
-                          <DropdownMenuItem onClick={() => setDialog({ kind: "approve", device })}>
-                            Approve…
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => statusChange.mutate({ device, action: "unignore" })}
-                          >
-                            Move to pending
-                          </DropdownMenuItem>
-                        </>
-                      )}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => setDialog({ kind: "delete", device })}
-                      >
-                        Delete…
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
+                <TableHead className="w-12">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               )}
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {devices.map((device) => {
+              const status = statusBadges[device.status];
+              return (
+                <TableRow key={device.id}>
+                  <TableCell className="font-medium">
+                    <Link
+                      to="/devices/$deviceId"
+                      params={{ deviceId: String(device.id) }}
+                      className="underline-offset-4 hover:text-primary hover:underline"
+                    >
+                      {deviceLabel(device)}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="font-mono text-[13px]">{device.address}</TableCell>
+                  <TableCell>
+                    <Badge variant={status.variant}>{status.label}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    <HealthIndicator health={device.health} />
+                  </TableCell>
+                  <TableCell>
+                    <InterfaceSummary device={device} summary={roleSummaries.get(device.id)} />
+                  </TableCell>
+                  <TableCell
+                    className="text-muted-foreground"
+                    title={formatDateTime(device.last_seen, timeZone)}
+                  >
+                    {formatAgo(device.last_seen)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatRate(device.flow_rate)}
+                  </TableCell>
+                  {canManage && (
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={<Button variant="ghost" size="icon-sm" />}
+                          aria-label={`Actions for ${device.name || device.address}`}
+                        >
+                          <EllipsisIcon />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          {device.status === "approved" ? (
+                            <>
+                              <DropdownMenuItem
+                                onClick={() => setDialog({ kind: "rename", device })}
+                              >
+                                Rename…
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => statusChange.mutate({ device, action: "ignore" })}
+                              >
+                                Ignore
+                              </DropdownMenuItem>
+                            </>
+                          ) : (
+                            <>
+                              <DropdownMenuItem
+                                onClick={() => setDialog({ kind: "approve", device })}
+                              >
+                                Approve…
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => statusChange.mutate({ device, action: "unignore" })}
+                              >
+                                Move to pending
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onClick={() => setDialog({ kind: "delete", device })}
+                          >
+                            Delete…
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </TableCard>
 
       {(dialog?.kind === "approve" || dialog?.kind === "rename") && (
         <DeviceNameDialog
@@ -288,14 +301,7 @@ function InterfaceSummary({ device, summary }: { device: Device; summary?: RoleS
   if (attention) {
     return (
       <Link to="/devices/$deviceId" params={{ deviceId: String(device.id) }}>
-        <Badge
-          variant={attention.severity === "missing" ? "destructive" : "outline"}
-          className={
-            attention.severity === "unconfirmed"
-              ? "border-amber-500/60 text-amber-700 dark:text-amber-400"
-              : undefined
-          }
-        >
+        <Badge variant={attention.severity === "missing" ? "destructive" : "warning"}>
           {attention.text}
         </Badge>
       </Link>
@@ -305,7 +311,7 @@ function InterfaceSummary({ device, summary }: { device: Device; summary?: RoleS
     <Link
       to="/devices/$deviceId"
       params={{ deviceId: String(device.id) }}
-      className="text-muted-foreground hover:underline"
+      className="text-muted-foreground hover:text-primary hover:underline"
     >
       {summary.total}
     </Link>

@@ -58,7 +58,7 @@ until you install your own, so your browser asks you to accept it first.
 
 Moving Eddymeter to a new server? In the **Welcome** step, select
 **Restore a backup**, choose a [configuration backup](backup.md) downloaded
-from **Settings → Backup**, and enter its passphrase. **Check backup** shows
+from **Settings → Backup & restore**, and enter its passphrase. **Check backup** shows
 what the backup holds; **Restore** restores it, marks setup as finished, and
 takes you to the sign-in page, where you sign in with an account from the
 backup. The other steps are skipped: their settings come from the backup.

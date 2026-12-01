@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Field } from "@/components/field";
 import { errorText, FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -273,9 +274,12 @@ export function SaveViewDialog({
             onChange={(event) => setName(event.target.value)}
           />
           {!view && (
-            <label className="inline-flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+            <label
+              htmlFor="view-shared"
+              className="inline-flex cursor-pointer items-center gap-2 text-sm"
+            >
+              <Checkbox
+                id="view-shared"
                 checked={shared}
                 onChange={(event) => setShared(event.target.checked)}
               />

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { UPGRADE_COMMAND, type UpdateStatus, updateStatusQueryOptions } from "@/lib/updates";
 import {
   generalError,
@@ -44,9 +45,12 @@ export function UpdateSettings({ data, canEdit, onSaved, submitLabel }: SectionF
       onSubmit={() => mutation.mutate({ check })}
     >
       <div className="grid gap-1">
-        <label className="inline-flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <label
+          htmlFor="updates-check"
+          className="inline-flex cursor-pointer items-center gap-2 text-sm"
+        >
+          <Checkbox
+            id="updates-check"
             name="updates-check"
             checked={check}
             onChange={(event) => setCheck(event.target.checked)}

@@ -43,6 +43,7 @@ const base: User = {
 describe("AppShell", () => {
   afterEach(() => {
     setTheme("system");
+    localStorage.clear();
   });
 
   it("shows the page, the user, and the navigation", async () => {
@@ -90,5 +91,23 @@ describe("AppShell", () => {
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Light" }));
     expect(document.documentElement).not.toHaveClass("dark");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
+  });
+
+  it("collapses and expands the sidebar and remembers the choice", async () => {
+    renderShell(base);
+    const collapse = await screen.findByRole("button", { name: "Collapse sidebar" });
+    fireEvent.click(collapse);
+    expect(localStorage.getItem("eddymeter-sidebar-collapsed")).toBe("1");
+    const expand = await screen.findByRole("button", { name: "Expand sidebar" });
+    fireEvent.click(expand);
+    expect(localStorage.getItem("eddymeter-sidebar-collapsed")).toBe("0");
+  });
+
+  it("switches themes from the sidebar quick toggle", async () => {
+    renderShell(base);
+    const group = await screen.findByRole("group", { name: "Color theme" });
+    fireEvent.click(within(group).getByRole("button", { name: "Dark" }));
+    expect(document.documentElement).toHaveClass("dark");
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
   });
 });

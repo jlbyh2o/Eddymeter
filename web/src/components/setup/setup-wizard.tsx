@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BrandMark } from "@/components/brand-mark";
 import { errorText, FormError } from "@/components/form-error";
 import { UnsavedChangesContext } from "@/components/settings/settings-section";
 import { meQueryKey, setupStatusQueryOptions, type User } from "@/lib/auth";
@@ -184,11 +185,13 @@ export function SetupWizard({
   }
 
   return (
-    <div className="min-h-screen bg-muted/40">
-      <header className="border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4">
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-20 border-b bg-card/90 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2.5 px-4">
+          <BrandMark />
           <span className="font-semibold tracking-tight">Eddymeter</span>
-          <span className="text-muted-foreground">Setup</span>
+          <span className="text-muted-foreground">/</span>
+          <span className="text-sm text-muted-foreground">Setup</span>
         </div>
       </header>
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:grid-cols-[13rem_1fr] md:py-10">

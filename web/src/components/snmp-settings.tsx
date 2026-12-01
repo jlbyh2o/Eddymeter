@@ -7,6 +7,7 @@ import { errorText, FormError } from "@/components/form-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -190,10 +191,9 @@ function SNMPSettingsForm({ device, saved }: { device: Device; saved: SNMPSettin
           run(() => save.mutate());
         }}
       >
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
+        <label htmlFor="snmp-enabled" className="flex cursor-pointer items-center gap-2 text-sm">
+          <Checkbox
+            id="snmp-enabled"
             checked={form.enabled}
             onChange={(e) => update({ enabled: e.target.checked })}
           />

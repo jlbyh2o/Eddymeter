@@ -1,3 +1,11 @@
 # core-js only prints a banner after install; nothing needs to be built.
 allowBuilds:
   core-js: false
+
+# Docusaurus 3.10.2 (the latest) still depends on versions of these with
+# security advisories. Their APIs are unchanged across these majors, so pin
+# patched releases until Docusaurus updates its own ranges.
+overrides:
+  serialize-javascript: ^7.1.4
+  tinypool: ^2.2.0
+  uuid: ^14.0.3

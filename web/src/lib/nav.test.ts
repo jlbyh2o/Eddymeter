@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type NavItem, navItems, visibleNavItems } from "./nav";
+import { type NavItem, navItems, visibleNavGroups, visibleNavItems } from "./nav";
 
 describe("visibleNavItems", () => {
   const items: NavItem[] = [
-    { to: "/", label: "Home" },
-    { to: "/users", label: "Users", roles: ["admin"] },
+    { to: "/", label: "Home", group: "monitor" },
+    { to: "/users", label: "Users", group: "admin", roles: ["admin"] },
   ];
 
   it("shows admin-only items to admins", () => {
@@ -16,7 +16,7 @@ describe("visibleNavItems", () => {
   });
 
   it("starts with the dashboard, the home page", () => {
-    expect(navItems[0]).toEqual({ to: "/", label: "Dashboard" });
+    expect(navItems[0]).toEqual({ to: "/", label: "Dashboard", group: "monitor" });
   });
 
   it("keeps user management admin-only in the real navigation", () => {
@@ -34,5 +34,22 @@ describe("visibleNavItems", () => {
 
   it("shows the settings to viewers, who see them read-only", () => {
     expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/settings")).toBe(true);
+  });
+
+  it("groups items into Monitor, Network, and Administration sections", () => {
+    expect(
+      visibleNavGroups(navItems, "admin").map((g) => [g.id, g.items.map((i) => i.to)]),
+    ).toEqual([
+      ["monitor", ["/", "/explore"]],
+      ["network", ["/devices", "/subnet-labels"]],
+      ["admin", ["/users", "/audit-log", "/settings"]],
+    ]);
+    expect(
+      visibleNavGroups(navItems, "viewer").map((g) => [g.id, g.items.map((i) => i.to)]),
+    ).toEqual([
+      ["monitor", ["/", "/explore"]],
+      ["network", ["/devices", "/subnet-labels"]],
+      ["admin", ["/settings"]],
+    ]);
   });
 });

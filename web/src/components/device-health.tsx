@@ -22,23 +22,23 @@ import { formatDateTime, useTimeZone } from "@/lib/settings";
 const statusStyles = {
   ok: {
     icon: CircleCheckIcon,
-    className: "border-emerald-500/50 text-emerald-700 dark:text-emerald-400",
+    variant: "success",
   },
   warning: {
     icon: TriangleAlertIcon,
-    className: "border-amber-500/60 text-amber-700 dark:text-amber-400",
+    variant: "warning",
   },
   not_receiving: {
     icon: UnplugIcon,
-    className: "border-destructive/50 text-destructive",
+    variant: "destructive",
   },
 } as const;
 
-function HealthBadge({ health }: { health: HealthSummary }) {
+export function HealthBadge({ health }: { health: HealthSummary }) {
   const style = statusStyles[health.status];
   const Icon = style.icon;
   return (
-    <Badge variant="outline" className={style.className}>
+    <Badge variant={style.variant}>
       <Icon />
       {healthLabels[health.status]}
     </Badge>
@@ -81,10 +81,20 @@ export function HealthIndicator({ health }: { health: HealthSummary | undefined 
 }
 
 /** The device page's health card: collection counters, flow rate, sampling, and hints. */
-export function DeviceHealthCard({ deviceId }: { deviceId: number }) {
+export function DeviceHealthCard({
+  deviceId,
+  showOverviewStats = true,
+  onOpenInterfaces,
+}: {
+  deviceId: number;
+  /** Set false when the parent page already displays protocol, last seen, and flow rate above. */
+  showOverviewStats?: boolean;
+  /** Called when a counting hint links to interface roles (e.g. to switch tabs). */
+  onOpenInterfaces?: () => void;
+}) {
   const health = useQuery(deviceHealthQueryOptions(deviceId));
   return (
-    <Card>
+    <Card className="shadow-2xs">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           Health
@@ -97,20 +107,34 @@ export function DeviceHealthCard({ deviceId }: { deviceId: number }) {
       </CardHeader>
       <CardContent className="space-y-6">
         <FormError message={errorText(health.error)} />
-        {health.data && <HealthDetails health={health.data} />}
+        {health.data && (
+          <HealthDetails
+            health={health.data}
+            showOverviewStats={showOverviewStats}
+            onOpenInterfaces={onOpenInterfaces}
+          />
+        )}
       </CardContent>
     </Card>
   );
 }
 
-function HealthDetails({ health }: { health: DeviceHealth }) {
+function HealthDetails({
+  health,
+  showOverviewStats,
+  onOpenInterfaces,
+}: {
+  health: DeviceHealth;
+  showOverviewStats: boolean;
+  onOpenInterfaces?: () => void;
+}) {
   const timeZone = useTimeZone();
   const { device } = health;
   const approved = device.status === "approved";
   return (
     <>
       {health.status !== "ok" && health.reasons.length > 0 && (
-        <ul className="list-disc space-y-1 pl-5 text-sm">
+        <ul className="list-disc space-y-1 rounded-lg border border-warning/30 bg-warning/8 py-2.5 pr-3 pl-7 text-sm">
           {health.reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
@@ -121,19 +145,25 @@ function HealthDetails({ health }: { health: DeviceHealth }) {
         <h3 id="health-collection" className="text-sm font-medium">
           Collection
         </h3>
-        <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-          <Item label="Packets" value={formatRate(device.packet_rate)} />
-          <Item label="Flows" value={formatRate(device.flow_rate)} />
-          <Item
-            label="Last packet"
-            value={
-              <span title={formatDateTime(device.last_seen, timeZone)}>
-                {formatAgo(device.last_seen)}
-              </span>
-            }
-          />
-          <Item label="Protocol" value={device.protocol || "—"} />
-        </dl>
+        {showOverviewStats ? (
+          <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+            <Item label="Packets" value={formatRate(device.packet_rate)} />
+            <Item label="Flows" value={formatRate(device.flow_rate)} />
+            <Item
+              label="Last packet"
+              value={
+                <span title={formatDateTime(device.last_seen, timeZone)}>
+                  {formatAgo(device.last_seen)}
+                </span>
+              }
+            />
+            <Item label="Protocol" value={device.protocol || "—"} />
+          </dl>
+        ) : (
+          <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+            <Item label="Packets" value={formatRate(device.packet_rate)} />
+          </dl>
+        )}
         {device.live ? (
           <LiveCounters live={device.live} timeZone={timeZone} />
         ) : (
@@ -144,7 +174,10 @@ function HealthDetails({ health }: { health: DeviceHealth }) {
       </section>
 
       {approved && (
-        <section className="space-y-2" aria-labelledby="health-flow-rate">
+        <section
+          className="space-y-2 border-t border-border/60 pt-5"
+          aria-labelledby="health-flow-rate"
+        >
           <h3 id="health-flow-rate" className="text-sm font-medium">
             Flow rate, last 24 hours
           </h3>
@@ -157,7 +190,10 @@ function HealthDetails({ health }: { health: DeviceHealth }) {
       )}
 
       {approved && health.sampling_rates.length > 0 && (
-        <section className="space-y-2" aria-labelledby="health-sampling">
+        <section
+          className="space-y-2 border-t border-border/60 pt-5"
+          aria-labelledby="health-sampling"
+        >
           <h3 id="health-sampling" className="text-sm font-medium">
             Sampling rate, last 24 hours
           </h3>
@@ -179,7 +215,10 @@ function HealthDetails({ health }: { health: DeviceHealth }) {
       )}
 
       {approved && (
-        <section className="space-y-3" aria-labelledby="health-hints">
+        <section
+          className="space-y-3 border-t border-border/60 pt-5"
+          aria-labelledby="health-hints"
+        >
           <h3 id="health-hints" className="text-sm font-medium">
             Counting checks
           </h3>
@@ -198,7 +237,11 @@ function HealthDetails({ health }: { health: DeviceHealth }) {
           {health.hints.length > 0 && (
             <ul className="space-y-3">
               {health.hints.map((h) => (
-                <HintItem key={`${h.kind}-${h.other_device_id ?? 0}`} hint={h} />
+                <HintItem
+                  key={`${h.kind}-${h.other_device_id ?? 0}`}
+                  hint={h}
+                  onOpenInterfaces={onOpenInterfaces}
+                />
               ))}
             </ul>
           )}
@@ -224,9 +267,12 @@ function LiveCounters({ live, timeZone }: { live: DeviceLive; timeZone: string }
   ];
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
         {counters.map(([label, n]) => (
-          <Item key={label} label={label} value={n.toLocaleString()} />
+          <div key={label} className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-0.5 font-medium tabular-nums">{n.toLocaleString()}</dd>
+          </div>
         ))}
       </dl>
       <p className="text-xs text-muted-foreground">
@@ -247,7 +293,7 @@ function LiveCounters({ live, timeZone }: { live: DeviceLive; timeZone: string }
             </span>
           )}
           <span className="text-muted-foreground">: </span>
-          <span className="font-mono">{live.last_error}</span>
+          <span className="font-mono text-xs">{live.last_error}</span>
         </p>
       )}
     </div>
@@ -262,7 +308,7 @@ const roleHints = new Set<HintKind>([
   "duplicate_records",
 ]);
 
-function HintItem({ hint }: { hint: HealthHint }) {
+function HintItem({ hint, onOpenInterfaces }: { hint: HealthHint; onOpenInterfaces?: () => void }) {
   const warning = hint.severity === "warning";
   const Icon = warning ? TriangleAlertIcon : InfoIcon;
   return (
@@ -270,7 +316,7 @@ function HintItem({ hint }: { hint: HealthHint }) {
       <Icon
         className={
           warning
-            ? "mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+            ? "mt-0.5 size-4 shrink-0 text-warning"
             : "mt-0.5 size-4 shrink-0 text-muted-foreground"
         }
         aria-label={warning ? "Warning" : "Note"}
@@ -282,6 +328,7 @@ function HintItem({ hint }: { hint: HealthHint }) {
           {roleHints.has(hint.kind) && (
             <a
               href={`#${INTERFACES_SECTION_ID}`}
+              onClick={onOpenInterfaces}
               className="text-primary underline-offset-4 hover:underline"
             >
               Interface roles

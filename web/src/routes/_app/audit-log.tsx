@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AuditLog } from "@/components/audit-log";
+import { PageContainer, PageHeader } from "@/components/page-layout";
 
 export const Route = createFileRoute("/_app/audit-log")({
   beforeLoad: ({ context }) => {
@@ -12,15 +13,12 @@ export const Route = createFileRoute("/_app/audit-log")({
 
 function AuditLogPage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
-        <p className="text-muted-foreground">
-          Sign-ins and configuration changes: who made them, when, and from where. Entries are kept
-          for the number of days set on the Settings page.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Audit log"
+        description="Sign-ins and configuration changes: who made them, when, and from where. Entries are kept for the number of days set on the Settings page."
+      />
       <AuditLog />
-    </div>
+    </PageContainer>
   );
 }

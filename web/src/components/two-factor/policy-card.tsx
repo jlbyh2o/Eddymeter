@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useId } from "react";
 import { errorText, FormError } from "@/components/form-error";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { setTwoFactorRequired, twoFactorQueryOptions } from "@/lib/two-factor";
 
 /**
@@ -10,6 +12,7 @@ import { setTwoFactorRequired, twoFactorQueryOptions } from "@/lib/two-factor";
  * themselves out.
  */
 export function TwoFactorPolicyCard({ selfEnrolled }: { selfEnrolled: boolean }) {
+  const requireId = useId();
   const queryClient = useQueryClient();
   const status = useQuery(twoFactorQueryOptions);
   const mutation = useMutation({
@@ -22,7 +25,7 @@ export function TwoFactorPolicyCard({ selfEnrolled }: { selfEnrolled: boolean })
   const blocked = !required && !selfEnrolled;
 
   return (
-    <Card>
+    <Card className="shadow-2xs">
       <CardHeader>
         <CardTitle>Two-factor authentication</CardTitle>
         <CardDescription>
@@ -32,9 +35,12 @@ export function TwoFactorPolicyCard({ selfEnrolled }: { selfEnrolled: boolean })
       </CardHeader>
       <CardContent className="grid gap-3">
         <FormError message={errorText(status.error) ?? errorText(mutation.error)} />
-        <label className="inline-flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <label
+          htmlFor={requireId}
+          className="inline-flex cursor-pointer items-center gap-2 text-sm"
+        >
+          <Checkbox
+            id={requireId}
             checked={required}
             disabled={status.isPending || mutation.isPending || blocked}
             onChange={(event) => mutation.mutate(event.target.checked)}

@@ -11,8 +11,8 @@ the network doing?" at a glance, for one time range:
   as `AS13335 Cloudflare` or `443 (HTTPS)`) and a bar showing each one's
   share of the total.
 
-![The dashboard: internet traffic over time, devices, top internal hosts, and top services](images/dashboard-light.webp#gh-light-mode-only)
-![The dashboard: internet traffic over time, devices, top internal hosts, and top services](images/dashboard-dark.webp#gh-dark-mode-only)
+![The dashboard: traffic totals, internet traffic over time, devices, top internal hosts, and top services](images/dashboard-light.webp#gh-light-mode-only)
+![The dashboard: traffic totals, internet traffic over time, devices, top internal hosts, and top services](images/dashboard-dark.webp#gh-dark-mode-only)
 
 Every widget counts internet traffic only: the outbound and inbound
 directions, as the **Internet** button on the Explore page does. Traffic

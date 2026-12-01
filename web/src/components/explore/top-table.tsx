@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import {
@@ -15,6 +16,11 @@ import { useResolvedTheme } from "@/lib/theme";
 import { chartSeries, MAX_SERIES } from "./traffic-chart";
 
 type SortKey = "value" | "bytes" | "packets" | "flows" | `dim${number}`;
+
+/** Fields whose values are network identifiers and scan best in monospace. */
+function isMonospaceField(field: string | undefined): boolean {
+  return field !== undefined && /\.(addr|host|port|mac)$/.test(field);
+}
 
 /** Sorts rows by a column; dimension columns sort by label. */
 export function sortRows(rows: ResultRow[], key: SortKey, desc: boolean): ResultRow[] {
@@ -76,18 +82,36 @@ export function TopTable({ result, onFilter }: TopTableProps) {
           onClick={() => setSort({ key, desc: active ? !sort.desc : numeric })}
         >
           {label}
-          {active && <Icon className="size-3" />}
+          {active && <Icon className="size-3 text-primary" />}
         </button>
       </TableHead>
     );
   };
 
-  const counts = (r: ResultRow) => (
+  const counts = (r: ResultRow, barColor?: string) => (
     <>
-      <TableCell className="text-right tabular-nums">
+      <TableCell className="text-right font-medium tabular-nums">
         {formatMetric(result.metric, r.value)}
       </TableCell>
-      <TableCell className="text-right tabular-nums">{formatPercent(r.percent)}</TableCell>
+      <TableCell className="text-right tabular-nums">
+        <div className="inline-flex items-center justify-end gap-2">
+          {barColor !== undefined && (
+            <span
+              aria-hidden="true"
+              className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-muted sm:inline-block"
+            >
+              <span
+                className="block h-full rounded-full"
+                style={{
+                  width: `${Math.min(100, Math.max(0, r.percent))}%`,
+                  background: barColor === "transparent" ? "var(--muted-foreground)" : barColor,
+                }}
+              />
+            </span>
+          )}
+          <span className="w-12 text-right">{formatPercent(r.percent)}</span>
+        </div>
+      </TableCell>
       <TableCell className="text-right tabular-nums text-muted-foreground">
         {formatBytes(r.bytes)}
       </TableCell>
@@ -103,8 +127,8 @@ export function TopTable({ result, onFilter }: TopTableProps) {
 
   return (
     <Table>
-      <TableHeader>
-        <TableRow>
+      <TableHeader className="sticky top-0 z-10">
+        <TableRow className="hover:bg-transparent">
           {dims === 0 && <TableHead>Traffic</TableHead>}
           {result.group_by.map((d, i) => (
             <Fragment key={d.field}>{header(`dim${i}`, d.label)}</Fragment>
@@ -119,31 +143,41 @@ export function TopTable({ result, onFilter }: TopTableProps) {
       <TableBody>
         {rows.length === 0 && (
           <TableRow>
-            <TableCell colSpan={dims + 5} className="text-center text-muted-foreground">
+            <TableCell colSpan={dims + 5} className="py-8 text-center text-muted-foreground">
               No traffic matches.
             </TableCell>
           </TableRow>
         )}
-        {rows.map((r) => (
-          <TableRow key={keys.get(r)}>
-            {dims === 0 && <TableCell>Total</TableCell>}
-            {r.values.map((v, i) => (
-              <TableCell key={result.group_by[i]?.field ?? i} className="max-w-72">
-                <div className="flex items-center gap-2">
-                  {i === 0 && (
-                    <span
-                      aria-hidden
-                      className="size-2.5 shrink-0 rounded-sm"
-                      style={{ background: colors.get(r) ?? "transparent" }}
-                    />
-                  )}
-                  <ValueCell value={v} onFilter={onFilter} />
-                </div>
-              </TableCell>
-            ))}
-            {counts(r)}
-          </TableRow>
-        ))}
+        {rows.map((r) => {
+          const rowColor = colors.get(r) ?? "transparent";
+          return (
+            <TableRow key={keys.get(r)}>
+              {dims === 0 && <TableCell>Total</TableCell>}
+              {r.values.map((v, i) => {
+                const field = result.group_by[i]?.field;
+                return (
+                  <TableCell key={field ?? i} className="max-w-72">
+                    <div className="flex items-center gap-2">
+                      {i === 0 && (
+                        <span
+                          aria-hidden
+                          className="size-2.5 shrink-0 rounded-sm"
+                          style={{ background: rowColor }}
+                        />
+                      )}
+                      <ValueCell
+                        value={v}
+                        monospace={isMonospaceField(field)}
+                        onFilter={onFilter}
+                      />
+                    </div>
+                  </TableCell>
+                );
+              })}
+              {counts(r, rowColor)}
+            </TableRow>
+          );
+        })}
       </TableBody>
       {dims > 0 && rows.length > 0 && (
         <TableFooter>
@@ -180,15 +214,28 @@ function metricHeading(metric: ExploreResult["metric"]): string {
   }
 }
 
-function ValueCell({ value, onFilter }: { value: GroupValue; onFilter: (text: string) => void }) {
+function ValueCell({
+  value,
+  monospace,
+  onFilter,
+}: {
+  value: GroupValue;
+  monospace: boolean;
+  onFilter: (text: string) => void;
+}) {
   if (!value.filter) {
-    return <span className="truncate">{value.label}</span>;
+    return (
+      <span className={cn("truncate", monospace && "font-mono text-[13px]")}>{value.label}</span>
+    );
   }
   const filter = value.filter;
   return (
     <button
       type="button"
-      className="truncate text-left hover:underline"
+      className={cn(
+        "truncate text-left hover:text-primary hover:underline underline-offset-4",
+        monospace && "font-mono text-[13px]",
+      )}
       title={`Filter: ${filter} (Alt-click to exclude)`}
       onClick={(e) => onFilter(e.altKey && value.exclude ? value.exclude : filter)}
     >

@@ -1,8 +1,10 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorText, FormError } from "@/components/form-error";
+import { TableCard } from "@/components/page-layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -47,96 +49,100 @@ export function AuditLog() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-2">
-          <Label htmlFor="audit-actor">User</Label>
-          <Input
-            id="audit-actor"
-            className="w-48"
-            placeholder="Any user"
-            list="audit-actor-names"
-            autoComplete="off"
-            value={filters.actor}
-            onChange={(event) => setFilters({ ...filters, actor: event.target.value })}
-          />
-          <datalist id="audit-actor-names">
-            {users.data?.map((u) => (
-              <option key={u.id} value={u.username} />
-            ))}
-          </datalist>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="audit-action">Action</Label>
-          <Select
-            items={actionFilters}
-            value={filters.action}
-            onValueChange={(action) => setFilters({ ...filters, action: action ?? "" })}
-          >
-            <SelectTrigger id="audit-action" className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {actionFilters.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
+      <Card size="sm" className="shadow-2xs">
+        <CardContent className="flex flex-wrap items-end gap-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor="audit-actor">User</Label>
+            <Input
+              id="audit-actor"
+              className="w-48"
+              placeholder="Any user"
+              list="audit-actor-names"
+              autoComplete="off"
+              value={filters.actor}
+              onChange={(event) => setFilters({ ...filters, actor: event.target.value })}
+            />
+            <datalist id="audit-actor-names">
+              {users.data?.map((u) => (
+                <option key={u.id} value={u.username} />
               ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="audit-range">Time</Label>
-          <Select
-            items={rangeFilters}
-            value={filters.range}
-            onValueChange={(range) =>
-              setFilters({ ...filters, range: (range ?? "all") as AuditRange })
-            }
-          >
-            <SelectTrigger id="audit-range" className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {rangeFilters.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {filtered && (
-          <Button variant="ghost" onClick={() => setFilters(noAuditFilters)}>
-            Clear filters
-          </Button>
-        )}
-      </div>
+            </datalist>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="audit-action">Action</Label>
+            <Select
+              items={actionFilters}
+              value={filters.action}
+              onValueChange={(action) => setFilters({ ...filters, action: action ?? "" })}
+            >
+              <SelectTrigger id="audit-action" className="w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {actionFilters.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="audit-range">Time</Label>
+            <Select
+              items={rangeFilters}
+              value={filters.range}
+              onValueChange={(range) =>
+                setFilters({ ...filters, range: (range ?? "all") as AuditRange })
+              }
+            >
+              <SelectTrigger id="audit-range" className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {rangeFilters.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {filtered && (
+            <Button variant="ghost" onClick={() => setFilters(noAuditFilters)}>
+              Clear filters
+            </Button>
+          )}
+        </CardContent>
+      </Card>
 
       <FormError message={errorText(query.error)} />
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-44">Time</TableHead>
-            <TableHead>User</TableHead>
-            <TableHead>Action</TableHead>
-            <TableHead>Details</TableHead>
-            <TableHead>Address</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {entries.map((entry) => (
-            <AuditRow key={entry.id} entry={entry} timeZone={timeZone} />
-          ))}
-          {query.isSuccess && entries.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
-                {filtered ? "No entries match these filters." : "No entries yet."}
-              </TableCell>
+      <TableCard className="shadow-2xs">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="w-44">Time</TableHead>
+              <TableHead>User</TableHead>
+              <TableHead>Action</TableHead>
+              <TableHead>Details</TableHead>
+              <TableHead>Address</TableHead>
             </TableRow>
-          )}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {entries.map((entry) => (
+              <AuditRow key={entry.id} entry={entry} timeZone={timeZone} />
+            ))}
+            {query.isSuccess && entries.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                  {filtered ? "No entries match these filters." : "No entries yet."}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </TableCard>
 
       {query.hasNextPage && (
         <Button

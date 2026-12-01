@@ -32,7 +32,7 @@ again.
 
 ## Download a backup
 
-Admins download a backup from **Settings → Backup**. Choose a passphrase of
+Admins download a backup from **Settings → Backup & restore**. Choose a passphrase of
 at least 12 characters, type it twice, and select **Download backup**. The
 file is named `eddymeter-backup-<date>.json`. Each download is recorded in
 the [audit log](audit-log.md) as `backup.download`.
