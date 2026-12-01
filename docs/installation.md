@@ -1,106 +1,99 @@
 # Installation
 
-Eddymeter runs with Docker Compose on one Linux server: the Eddymeter
+Eddymeter runs with Docker Compose on a single Linux server (the Eddymeter
 service, PostgreSQL for settings and accounts, and ClickHouse for flow
-records. One `compose.yaml` file holds everything; there are no other
-configuration files to write.
-
-> **Note:** Eddymeter has no published release yet. These steps work once
-> the first release is out; until then, follow the project on
-> [GitHub](https://github.com/jlbyh2o/Eddymeter).
+records). One `compose.yaml` file holds everything—there are no config files
+to edit.
 
 ## Requirements
 
-- An x86_64 Linux server with [Docker Engine](https://docs.docker.com/engine/install/)
-  and the Docker Compose plugin.
-- 4 GB of RAM at least; 8 GB is recommended.
-- Disk space for your traffic volume and how long you keep it. Once flows
-  are arriving, Settings estimates the space your retention needs; see
-  [Storage](settings.md#storage).
-- Your routers and switches must be able to reach the server over UDP, and
-  your browser over HTTPS.
+- **Server:** x86_64 Linux with [Docker Engine](https://docs.docker.com/engine/install/)
+  and the Docker Compose plugin
+- **Memory:** 4 GB RAM minimum (8 GB recommended)
+- **Disk:** Sized to your traffic volume and retention; once flows arrive,
+  Settings estimates disk usage and warns before space runs low (see
+  [Storage](settings.md#storage))
+- **Network:** Routers/switches can reach the server over UDP, and your
+  browser can reach it over HTTPS
 
 ## Install
 
-1. Make a directory for Eddymeter, download `compose.yaml` from the
-   release you want to run, and pin that version in a `.env` file. Find the
-   latest version on the
-   [releases page](https://github.com/jlbyh2o/Eddymeter/releases).
+1. Create a directory, download `compose.yaml` for the release you want from
+   the [releases page](https://github.com/jlbyh2o/Eddymeter/releases), and pin
+   its version in `.env`:
 
    ```sh
-   VERSION=1.2.3  # the release to install
+   VERSION=0.1.1  # check Releases for the latest version
    mkdir eddymeter && cd eddymeter
    curl -fsSLO "https://raw.githubusercontent.com/jlbyh2o/Eddymeter/v$VERSION/deploy/compose.yaml"
    echo "EDDYMETER_VERSION=$VERSION" > .env
    ```
 
-   The compose file and the image then come from the same release.
+   Pinning `EDDYMETER_VERSION` keeps your `compose.yaml` and container image
+   on the same release. (Without `.env`, Compose pulls `latest`.)
 
-2. Start it:
+2. Start Eddymeter:
 
    ```sh
    docker compose up -d
    ```
 
-   The first start generates random database passwords and a self-signed
-   certificate, and creates the databases. It takes a minute or two.
+   First startup generates random database passwords and a self-signed TLS
+   certificate, then initializes the databases. This takes a minute or two.
 
-3. Open `https://<server>:8443/` in a browser. The certificate is
-   self-signed, so the browser asks you to accept it once (an admin can
-   upload a trusted certificate later under
-   [Settings](settings.md#tls-certificate)). Plain
-   `http://<server>:8080/` redirects to HTTPS.
+3. Open **`https://<server>:8443/`** in your browser and accept the
+   self-signed certificate warning (you can upload a trusted certificate later
+   in [Settings](settings.md#tls-certificate)). Plain `http://<server>:8080/`
+   redirects to HTTPS.
 
-4. The [setup wizard](setup-wizard.md) creates the admin account and walks
-   you through the rest, including pointing your first router at Eddymeter.
+4. Follow the [setup wizard](setup-wizard.md) to create your admin account and
+   connect your first router or switch.
 
 ## Ports
 
-| Port | Protocol | Used for |
-|---|---|---|
-| 8443 | TCP | Web interface (HTTPS) |
-| 8080 | TCP | Redirects to HTTPS |
-| 2055, 4739 | UDP | NetFlow and IPFIX from routers |
-| 6343 | UDP | sFlow from switches |
+Allow these ports from your network if the server runs a firewall:
 
-If the server runs a firewall, allow these from your network. The flow
-ports can be changed in [Settings](settings.md#flow-collection). The web
-ports are set in a `.env` file next to `compose.yaml`:
+| Port | Protocol | Purpose |
+|---|---|---|
+| `8443` | TCP | Web interface (HTTPS) |
+| `8080` | TCP | HTTP → HTTPS redirect |
+| `2055`, `4739` | UDP | NetFlow and IPFIX from routers |
+| `6343` | UDP | sFlow from switches |
+
+Change flow ports anytime in [Settings](settings.md#flow-collection). To
+change the web ports, add them to `.env` next to `compose.yaml` and run
+`docker compose up -d`:
 
 ```sh
 EDDYMETER_HTTPS_PORT=9443
 EDDYMETER_HTTP_PORT=9080
 ```
 
-Eddymeter uses the host's network directly (`network_mode: host`), so it
-sees the real address of each router and switch that sends it flows; that
-address is how it tells devices apart. For the same reason, PostgreSQL and
-ClickHouse listen on the host, but only on `127.0.0.1`, on ports 15432 and
-19000. If another program already uses one of them, choose others in
-`.env`:
+<details>
+<summary>Host networking and local database ports</summary>
+
+Eddymeter uses `network_mode: host` so it sees each exporter's real source IP
+address (which is how it identifies devices). PostgreSQL and ClickHouse bind
+only to `127.0.0.1` on ports `15432` and `19000`. If another service on the
+host uses either port, override them in `.env`:
 
 ```sh
 EDDYMETER_POSTGRES_PORT=25432
 EDDYMETER_CLICKHOUSE_PORT=29000
 ```
 
-## Choosing a version
-
-`EDDYMETER_VERSION` in `.env` sets the release Compose runs. Without it,
-Compose runs the `latest` release, which can be newer than your
-`compose.yaml`; pinning the version keeps the two in step. See
-[Upgrading](upgrading.md) for moving to a new release.
+</details>
 
 ## Where data is kept
 
-Compose keeps everything in named volumes:
+Docker Compose stores all persistent state in four named volumes:
 
-| Volume | Holds |
+| Volume | Contents |
 |---|---|
-| `eddymeter_postgres-data` | Settings, accounts, devices, and names |
+| `eddymeter_postgres-data` | Settings, accounts, devices, interfaces, and labels |
 | `eddymeter_clickhouse-data` | Flow records and hourly totals |
-| `eddymeter_eddymeter-data` | Downloaded AS and country data, and `secret.key`, which encrypts secrets stored in PostgreSQL |
-| `eddymeter_secrets` | The generated database passwords |
+| `eddymeter_eddymeter-data` | Downloaded AS/country databases and `secret.key` (encrypts secrets stored in PostgreSQL) |
+| `eddymeter_secrets` | Auto-generated database passwords |
 
-`docker compose down` stops Eddymeter and keeps these volumes;
-`docker compose down --volumes` deletes them and all data with them.
+`docker compose down` stops Eddymeter while keeping all volumes. Running
+`docker compose down --volumes` permanently deletes all data.

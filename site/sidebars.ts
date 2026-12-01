@@ -34,14 +34,16 @@ const sidebars: SidebarsConfig = {
     {
       type: "category",
       label: "Administration",
-      collapsible: false,
+      collapsible: true,
+      collapsed: false,
       items: ["settings", "two-factor", "audit-log", "backup", "troubleshooting"],
     },
     {
       type: "category",
       label: "Reference",
-      collapsible: false,
-      items: ["architecture"],
+      collapsible: true,
+      collapsed: true,
+      items: ["api", "architecture"],
     },
   ],
 };

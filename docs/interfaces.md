@@ -1,107 +1,73 @@
 # Interfaces and roles
 
-Eddymeter works out which way traffic goes, outbound to the internet,
-inbound from it, between internal networks, or to the router itself, from
-the **role** of each interface a flow crosses. Every interface of an
-approved device should have one:
+Eddymeter uses each interface's **role** to decide whether traffic is
+outbound, inbound, internal, or to/from the router itself:
 
-| Role | Meaning |
+| Role | Use for |
 |---|---|
-| **WAN** | Faces the internet or another outside network. |
-| **LAN** | Faces an internal network: a bridge, a VLAN, a guest network. |
-| **Ignore** | Its traffic is left out, for example a management or tunnel interface. |
+| **WAN** | Interfaces facing the internet or an external network |
+| **LAN** | Internal networks (bridges, VLANs, office LAN, guest Wi-Fi) |
+| **Ignore** | Traffic to exclude by default (tunnels, management links, or links duplicated by another exporter) |
 
-An interface without a role is **unassigned**. Its traffic is still stored
-but gets the direction *unknown*, so totals by direction are incomplete
-until every interface has a role.
+Unassigned interfaces still have their flows stored, but their traffic gets
+the direction *unknown* and is left out of internet totals until you assign a
+role. Because roles are applied at query time, fixing a role fixes historical
+reports too.
 
-Roles are applied when a report runs, not when traffic is stored. Fixing a
-role fixes past reports too.
+## Discovering and naming interfaces
 
-## Where interfaces come from
+Exporters report interfaces by their numeric SNMP `ifIndex`. Eddymeter adds
+each interface to the device's page within about a minute of its first flows
+(interface `0` represents the device itself and is not listed).
 
-Most exporters, MikroTik RouterOS among them, identify interfaces in flows
-only by number: the SNMP `ifIndex`. Eddymeter discovers each device's
-interfaces from the numbers in its flows, so an interface appears on the
-device's page within about a minute of the first flows that cross it.
-Interface `0` means the device itself (traffic to or from the router) and is
-not listed.
+You can name interfaces in two ways:
 
-Eddymeter saves what it has seen every 30 seconds: when each interface was
-first and last seen, and how much traffic crossed it, in either direction.
-
-## Names
-
-Give interfaces names so reports say "ISP uplink" instead of "interface 2".
-Open **Devices**, select a device, and type a name in the **Name** column;
-it saves when you leave the field or press Enter (Escape restores the saved
-name). Clear the field to remove a name.
-
-- Names are unique per device, ignoring letter case. Two devices can each
-  have an interface named "WAN".
-- Up to 64 characters.
-- A name can't be only digits, or `router`: filters read numbers as
-  interface numbers and `router` as the device itself.
-
-Eddymeter can also read names from the device over
-[SNMP](snmp.md): the interface name (`ifName`), its description (`ifAlias`),
-and its speed. A name you type always takes precedence over one read from
-the device; without one, the interface shows its SNMP name, and reports add
-the description, as in "ether1 – ISP uplink". Interfaces found by SNMP are
-listed even before they carry flows.
+- **By hand:** Open **Devices**, select a device, go to **Interfaces**, and
+  type a name (up to 64 characters, unique per device, not digits-only or
+  `router`). Press Enter or click away to save.
+- **Automatically via SNMP:** Enable [SNMP polling](snmp.md) so Eddymeter
+  reads `ifName`, `ifAlias` (description), and port speed—showing names like
+  `ether1 – ISP uplink`. Any manual name you type always overrides SNMP.
 
 ## Suggested roles
 
-Eddymeter suggests a role for each interface and applies it right away, so
-directions work before anyone confirms them. A suggested role is marked
-**Suggested**, with the reason, until an admin confirms or changes it.
+Eddymeter automatically suggests a role for each interface—and applies it
+immediately so reports work right away—marking it **Suggested** until an admin
+confirms or changes it.
 
-Suggestions come from two places, in this order:
+Suggestions come from two signals:
 
-1. **The interface's names**: the name you gave it, then its SNMP
-   description (`ifAlias`), then its SNMP name (`ifName`). A name
-   containing a WAN word, such as `wan`, `isp`, `uplink`, `upstream`,
-   `internet`, `pppoe`, `lte`, or `dsl`, suggests WAN. One containing a LAN word, such as `lan`, `bridge`, `vlan`,
-   `guest`, `office`, `wifi`, or `iot`, suggests LAN. Whole words count, so
-   `vlan20` and `pppoe-out1` match but `swan` doesn't. The words `wan` and
-   `lan` beat the others, so `vlan-wan` is WAN. A name with words of both
-   roles suggests nothing.
-2. **The interface's traffic**, which works without names. For each flow,
-   Eddymeter looks at the address on the far side of the interface: the
-   source of traffic arriving on it, and the destination (after NAT) of
-   traffic leaving through it. If at least 80% of the IPv4 bytes are to or
-   from public addresses, the interface is probably a WAN; if at least 80%
-   are to or from private addresses, a LAN. For example: *Suggested: WAN
-   (92% of IPv4 traffic on this interface is to or from public addresses)*.
-   - Private addresses are the RFC 1918 ranges (`10.0.0.0/8`,
-     `172.16.0.0/12`, `192.168.0.0/16`), shared address space used by
-     carrier-grade NAT (`100.64.0.0/10`), link-local, and loopback.
-   - An interface needs at least 50 such flows before its traffic suggests
-     anything.
-   - Once suggested, a role stays while the share stays at 60% or more, so
-     an interface near the 80% mark doesn't switch back and forth.
-   - IPv6 is not used: hosts on a LAN usually have public IPv6 addresses
-     too, so the address type doesn't tell the two sides apart.
+1. **Interface names and SNMP descriptions** — keywords like `wan`, `isp`,
+   `uplink`, `pppoe`, or `lte` suggest **WAN**; words like `lan`, `bridge`,
+   `vlan`, `guest`, `office`, `wifi`, or `iot` suggest **LAN**.
+2. **Traffic patterns** — if an interface has no helpful name, Eddymeter
+   checks whether its IPv4 traffic mostly talks to public addresses (**WAN**)
+   or private RFC 1918 / CGNAT addresses (**LAN**).
 
-An interface on a LAN with public IPv4 addresses (for example, a block your
-ISP routes to you) can look like a WAN. Check the suggestions before you
-accept them.
+> **Tip:** If a LAN uses public IPv4 addresses (such as a routed ISP block),
+> traffic heuristics may suggest WAN—double-check suggestions before accepting.
+
+<details>
+<summary>How traffic-based role suggestions are calculated</summary>
+
+For each flow, Eddymeter checks the far-side IPv4 address (source for incoming
+traffic, post-NAT destination for outgoing traffic). Once an interface has at
+least 50 IPv4 flows, 80%+ public bytes suggests **WAN** and 80%+ private bytes
+suggests **LAN** (RFC 1918, `100.64.0.0/10`, link-local, loopback). A
+suggestion holds as long as the share stays at or above 60% to avoid flapping.
+IPv6 is excluded because LAN hosts commonly have public IPv6 addresses.
+
+</details>
 
 ## Confirming and changing roles
 
-On a device's page:
+On a device's **Interfaces** tab (admins only):
 
-- **Accept** confirms one suggestion.
-- **Accept all suggestions** confirms every suggestion of the device's
-  interfaces that have carried traffic.
-- The **Role** selector sets a role yourself. A role you set is never
-  changed by a suggestion. To hand an interface back to the suggestions,
-  choose **Use suggestion** (or **Clear role** when there is no suggestion).
+- Click **Accept** on one interface, or **Accept all suggestions** to confirm
+  every active interface at once.
+- Pick a role manually from the **Role** dropdown—manual choices are never
+  overwritten by suggestions. Choose **Use suggestion** (or **Clear role**) to
+  hand it back.
 
-While an approved device has an interface without a confirmed role, its page
-says *Totals may be wrong until every interface has a role*, and the Devices
-page shows how many of its interfaces need one. Interfaces that haven't
-carried traffic, such as unused ports found by SNMP, don't count.
-
-Everyone who can sign in can see interfaces and roles; only admins can
-change them.
+Unused ports discovered via SNMP (with no flow traffic) don't trigger missing-role
+warnings.

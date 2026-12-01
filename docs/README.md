@@ -1,41 +1,54 @@
-# Eddymeter documentation
+# Eddymeter
 
-Eddymeter collects NetFlow, IPFIX, and sFlow data from your routers and
-switches and turns it into clear, fast reports: who is using your network,
-what they're talking to, and how much bandwidth it takes.
+Eddymeter collects **NetFlow**, **IPFIX**, and **sFlow** data from your routers
+and switches and turns it into clear, fast traffic reports—who is using your
+network, what they're talking to, and how much bandwidth it takes.
 
-These pages are also published at
-<https://jlbyh2o.github.io/Eddymeter/>, with search.
+![The Eddymeter dashboard: internet traffic over time, devices, top internal hosts, and top services](images/dashboard-light.webp#gh-light-mode-only)
+![The Eddymeter dashboard: internet traffic over time, devices, top internal hosts, and top services](images/dashboard-dark.webp#gh-dark-mode-only)
 
-## Getting started
+## Get up and running in minutes
 
-- [Installation](installation.md): requirements, Docker Compose, and ports
-- [Setup wizard](setup-wizard.md): the first-run setup, step by step
-- [Upgrading](upgrading.md): moving to a new release
+1. **[Install with Docker Compose](installation.md)** — download one
+   `compose.yaml` file and run `docker compose up -d` on a Linux host.
+2. **[Complete the setup wizard](setup-wizard.md)** — open
+   `https://<server>:8443/` to create your admin account, set retention, and
+   download AS/country names automatically.
+3. **[Connect a router or switch](devices.md)** — export IPFIX, NetFlow, or
+   sFlow to Eddymeter, approve the device, and confirm its WAN/LAN interfaces.
 
-## Devices
+## Documentation guide
 
-- [Devices](devices.md): approving exporters and checking their health
-- [MikroTik RouterOS](exporters/mikrotik-routeros.md): exporting IPFIX from RouterOS v7
-- [sFlow switches](exporters/sflow.md): exporting sFlow from switches
-- [Interfaces and roles](interfaces.md): naming interfaces and marking them WAN or LAN
-- [SNMP polling](snmp.md): reading interface names and speeds from devices
+### Getting started
 
-## Using Eddymeter
+- [Installation](installation.md) — requirements, Docker Compose setup, ports, and volumes
+- [Setup wizard](setup-wizard.md) — what happens on first run and how to restore a backup
+- [Upgrading](upgrading.md) — updating to a new release
 
-- [Dashboard](dashboard.md): internet traffic, top hosts, services, ASes, and countries at a glance
-- [Explore](explore.md): traffic over time, top talkers, filters, and saved views
-- [Filter language](filter-language.md): fields, operators, and examples
-- [Subnet labels](subnet-labels.md): naming your networks
+### Devices and exporters
 
-## Administration
+- [Devices](devices.md) — approving exporters and reading device health
+- [MikroTik RouterOS](exporters/mikrotik-routeros.md) — quick IPFIX and SNMP setup for RouterOS v7
+- [sFlow switches](exporters/sflow.md) — configuring sFlow v5 and picking a sampling rate
+- [Interfaces and roles](interfaces.md) — naming interfaces and marking them WAN, LAN, or Ignore
+- [SNMP polling](snmp.md) — automatically fetching interface names and speeds
 
-- [Settings](settings.md): retention, flow ports, time zone, and more
-- [Two-factor authentication](two-factor.md): signing in with a code from your phone
-- [Audit log](audit-log.md): who signed in and changed what, and when
-- [Configuration backup](backup.md): moving Eddymeter to a new server
-- [Troubleshooting](troubleshooting.md): getting back in when you're locked out
+### Using Eddymeter
 
-## Reference
+- [Dashboard](dashboard.md) — internet traffic, top hosts, services, ASes, and countries at a glance
+- [Explore](explore.md) — interactive charts, Sankey diagrams, filters, CSV exports, and saved views
+- [Filter language](filter-language.md) — examples, operators, and field reference
+- [Subnet labels](subnet-labels.md) — giving your internal networks friendly names
 
-- [Architecture](architecture.md): how Eddymeter works
+### Administration
+
+- [Settings](settings.md) — organization, retention, storage estimates, ports, TLS, and reference data
+- [Two-factor authentication](two-factor.md) — TOTP setup, recovery codes, and admin policies
+- [Audit log](audit-log.md) — tracking sign-ins and configuration changes
+- [Configuration backup](backup.md) — exporting and restoring your configuration
+- [Troubleshooting](troubleshooting.md) — recovering from a locked-out admin account
+
+### Reference
+
+- [HTTP API](api.md) — JSON endpoints used by the web UI and scripts
+- [Architecture](architecture.md) — how Eddymeter works under the hood

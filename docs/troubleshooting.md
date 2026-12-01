@@ -2,50 +2,42 @@
 
 ## Locked out
 
-If you can't sign in, first ask another admin: on the **Users** page they
-can reset your password or your two-factor. If nobody can sign in, for
-example because the only admin forgot their password or lost both their
-authenticator and their recovery codes, use the `eddymeter admin` commands
-on the server.
+If you can't sign in, ask another admin to reset your password or two-factor
+authentication on the **Users** page.
 
-With the Docker Compose installation, run them in the directory with
-Eddymeter's `compose.yaml`, while Eddymeter is running. Replace `admin`
-with the username.
+If **no admin can sign in**, use the `eddymeter admin` CLI on the server. Run
+these commands from the directory containing `compose.yaml` while Eddymeter is
+running (replace `admin` with the target username):
 
-**Lost two-factor device and recovery codes:**
+### Reset two-factor authentication
 
 ```sh
 docker compose exec eddymeter /eddymeter admin reset-two-factor admin
 ```
 
-This turns off two-factor for the account and deletes its recovery codes.
-Sign in with your password alone, then set up two-factor again on the
-**Account and security** page. If two-factor is required for everyone, you
-are asked to set it up right after signing in.
+Turns off 2FA and deletes recovery codes for the account, signing the user out
+everywhere. Sign in with your password and set up 2FA again on **Account and
+security**.
 
-**Forgotten password:**
+### Reset a forgotten password
 
 ```sh
 docker compose exec eddymeter /eddymeter admin reset-password admin
 ```
 
-This sets a new random password and prints it once. Sign in with it, then
-choose a new password on the **Account and security** page. If the account
-also has two-factor and the codes are lost too, run `reset-two-factor` as
-well.
+Generates and prints a new random password once, signing the user out
+everywhere. Sign in with it and choose a new password on **Account and
+security**. (If 2FA is also lost, run `reset-two-factor` as well.)
 
-Both commands sign the user out everywhere and are recorded in the
-[audit log](audit-log.md) with **command line** as the user. They read the
-same database settings as the service (`EDDYMETER_POSTGRES_URL` and
-`EDDYMETER_POSTGRES_PASSWORD_FILE`) and never change the database schema;
-if the schema is missing or out of date, start Eddymeter once so it can
-update it, then try again. Run `eddymeter admin --help` for a summary.
+Both commands are recorded in the [audit log](audit-log.md) under **command
+line**.
 
-The commands exit with status 0 on success, 1 on an error such as an
-unknown username or a database that can't be reached, and 2 for a mistake
-in the command line.
+### Sign-in throttling
 
-If sign-in still says to wait, that's sign-in throttling: after repeated
-failures, further attempts for that username are delayed, doubling up to 15
-minutes. Wait out the delay shown, or restart Eddymeter
-(`docker compose restart eddymeter`) to clear it.
+After repeated failed sign-in attempts, Eddymeter delays further attempts for
+that username (doubling up to 15 minutes). Wait out the timer shown, or clear
+the in-memory throttle by restarting Eddymeter:
+
+```sh
+docker compose restart eddymeter
+```
