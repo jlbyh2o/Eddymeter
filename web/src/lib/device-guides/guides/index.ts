@@ -4,6 +4,7 @@
 export { edgeos } from "./edgeos";
 export { mikrotik } from "./mikrotik";
 export { netflow } from "./netflow";
+export { omadaSwitch } from "./omada-switch";
 export { openwrt } from "./openwrt";
 export { opnsense } from "./opnsense";
 export { pfsense } from "./pfsense";

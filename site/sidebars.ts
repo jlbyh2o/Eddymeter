@@ -23,6 +23,7 @@ const sidebars: SidebarsConfig = {
         { type: "doc", id: "exporters/openwrt", label: "OpenWrt" },
         "exporters/opnsense",
         "exporters/pfsense",
+        { type: "doc", id: "exporters/tp-link-omada", label: "TP-Link Omada" },
         { type: "doc", id: "exporters/ubiquiti-edgeos", label: "Ubiquiti EdgeRouter (EdgeOS)" },
         "exporters/sflow",
         "interfaces",
