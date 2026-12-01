@@ -8,11 +8,12 @@ This guide covers **OpenWrt 25.12**, which installs packages with `apk`, and
 **OpenWrt 24.10**, which uses `opkg`. Both ship softflowd 1.1.0 and net-snmp
 5.9.4 with the same configuration files. Older releases aren't covered.
 
-> **What to expect in reports:** softflowd reports every flow with the same
-> interface as both its input and its output, so Eddymeter can't tell
-> outbound traffic from inbound. Flows, hosts, services, ASes, and countries
-> all show up in **Explore** with the **All** direction, but the dashboard's
-> internet charts stay empty. See [Interface roles](#interface-roles).
+softflowd reports the device it captures on as both the input and the
+output interface of every flow, so Eddymeter can't tell inbound from outbound
+traffic by interface. This guide relies on Eddymeter deriving each flow's
+direction from its addresses instead: once the router is approved, set
+**Direction from** to **Addresses** on its **Interfaces** tab. See
+[Direction from addresses](#direction-from-addresses).
 
 ## Setup
 
@@ -86,21 +87,36 @@ network on its own bridge, aren't captured. To capture one, add a second
 section by hand with another name, device, `pid_file`, and `control_socket`;
 traffic routed between the two networks is then counted on both.
 
-### Interface roles
+### Direction from addresses
 
-Eddymeter tells inbound from outbound traffic by the roles of each flow's
-input and output interfaces (see [Interfaces and roles](../interfaces.md)).
-softflowd can't provide that: it reports the capture device as both input and
-output of every flow. Once the router is approved, set the role of its one
-interface (`br-lan`) to **LAN**. Then:
+Eddymeter normally tells outbound from inbound traffic by the roles of each
+flow's input and output interfaces (see [Interfaces and roles](../interfaces.md)).
+softflowd puts the capture device in both fields, so interface roles alone
+would give every flow one direction: *internal* with `br-lan` marked LAN.
 
-- every flow has the direction **internal**, so the dashboard and the
-  **Internet**, **Outbound**, and **Inbound** views stay empty, and the device
-  keeps the warning that no interface is marked WAN;
-- the **internal host** of each flow is its source, which is the LAN host for
-  traffic it sends but the remote server for traffic it receives;
-- **Explore** with the **All** direction shows the traffic correctly by source
-  and destination address, service, AS, and country.
+Once the router is approved, open its **Interfaces** tab (admins only) and
+set **Direction from** to **Addresses**; the tab suggests it once the
+device's type is **OpenWrt**. Eddymeter then checks whether each flow's
+addresses are internal: private, link-local, loopback, multicast, and
+broadcast addresses, and [subnet labels](../subnet-labels.md) marked
+**Internal network** (see
+[Direction from addresses](../interfaces.md#direction-from-addresses)).
+
+- A flow from an internal host to an external address is **outbound**, the
+  reverse is **inbound**, and the internal host is the LAN host either way.
+- A flow to or from the address the router exports from is **router**. That
+  is the router's address on the side that faces Eddymeter: its LAN address
+  (`192.168.1.1` by default) if Eddymeter is on the LAN, its WAN address if
+  Eddymeter is reached over the WAN. Traffic to the router's other
+  addresses counts as **internal**.
+- Interface roles no longer matter, except **Ignore**, and the device's
+  health no longer asks for a WAN interface. There's no need to set a role
+  for `br-lan`.
+
+Capturing on the LAN device before NAT, as above, is what makes this work:
+each connection is recorded once, with the LAN host's own address. If your
+LAN uses public addresses, add them as subnet labels with **Internal
+network** checked.
 
 ## Check
 
@@ -119,7 +135,8 @@ should grow. The last command prints nothing unless flow offloading is on
 (see [Flow offloading](#flow-offloading)).
 
 Within two minutes, the router appears on the **Devices** page under
-**Waiting for approval**. Approve it, name it, and set `br-lan` to **LAN**.
+**Waiting for approval**. Approve it, name it, and set **Direction from** to
+**Addresses** on its **Interfaces** tab.
 
 ## Undo
 
@@ -303,10 +320,16 @@ If nothing else uses SNMP, also run `/etc/init.d/snmpd disable` and
 ## Known quirks
 
 - **One interface per flow:** softflowd puts the same interface index in the
-  input and output interface of every flow, so Eddymeter's directions don't
-  work (see [Interface roles](#interface-roles)). softflowd also sends an
-  IPFIX `flowDirection` field, but it only tells the two halves of a
-  conversation apart, not inbound from outbound.
+  input and output interface of every flow, so direction has to come from
+  addresses (see [Direction from addresses](#direction-from-addresses)).
+  softflowd also sends an IPFIX `flowDirection` field, but it only tells the
+  two halves of a conversation apart, not inbound from outbound.
+- **Router traffic:** only the address the router exports from counts as the
+  router's own. Traffic to its other addresses, such as DNS queries to its
+  LAN address when it exports from its WAN address, counts as **internal**.
+- **Public addresses inside:** a public block routed to your LAN counts as
+  external until you add it as a subnet label with **Internal network**
+  checked; until then its traffic to the internet shows as transit.
 - **Interface index changes:** Linux gives a device a new index whenever the
   device is created again, for example when network configuration changes
   rebuild the LAN bridge. softflowd keeps the index it was started with, so
