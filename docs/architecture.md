@@ -89,8 +89,18 @@ components:
     waits on the database. Approving, ignoring, or deleting a device takes
     effect immediately.
   - Each device's last-seen time, packet rate, and flow rate are saved every
-    30 seconds. The Devices page also shows the collector's live counters,
-    such as decode errors.
+    30 seconds. Each device's page also shows the collector's live counters,
+    such as decode errors, with the latest error message.
+  - **Device health.** Each approved device has a status (OK, Warning, or
+    Not receiving) on the Devices page, and a health card on its page: the
+    live counters, its flow rate over the last 24 hours (counted from the
+    flows table, so it survives restarts), the sampling rates seen, and
+    counting hints. The hints come from a few bounded ClickHouse queries
+    over the last hour of every approved device's traffic (the hourly
+    rollup for per-interface totals, a hash-sampled scan of raw records for
+    duplicates), run at most once a minute and cached; interface roles are
+    applied when a report is built, so setting a role clears its hint right
+    away. See [Devices](devices.md#device-health).
   - Deleting a device forgets it; if it is still sending, it comes back as a
     new pending device.
   - This keeps setup simple without accepting data from anything on the
@@ -356,6 +366,12 @@ Flowalyzer handles these with **interface roles**:
 
 Roles are applied at query time, so correcting a role corrects historical
 reports.
+
+To catch the problems roles can't fix on their own, each device's health
+card checks its recent traffic for interfaces carrying traffic without a
+role, a device with no WAN interface, conversations reported by two devices
+or on two interface pairs of one device, and sampling-rate changes. See
+[Device health](devices.md#counting-checks).
 
 ## Filtering
 
