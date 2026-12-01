@@ -510,6 +510,12 @@ own):
   for everyone; users without it are then limited to the two-factor setup
   endpoints until they enroll. See
   [Two-factor authentication](two-factor.md).
+- **Account recovery:** `flowalyzer admin reset-two-factor` and
+  `flowalyzer admin reset-password` run on the server, for when nobody can
+  sign in. They connect to PostgreSQL with the service's settings, refuse to
+  run against a schema that isn't fully migrated (they never migrate it
+  themselves), end the user's sessions, and write an audit entry. See
+  [Troubleshooting](troubleshooting.md#locked-out).
 - **Secrets at rest:** TOTP keys, SNMP credentials (communities and SNMPv3
   keys), the MaxMind license key and IPinfo token, and the TLS private key
   are encrypted with AES-256-GCM before they

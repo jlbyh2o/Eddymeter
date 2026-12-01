@@ -38,7 +38,7 @@ the change still takes effect and the failure is logged.
 | `auth.recovery_codes` | Users replace their own recovery codes |
 | `auth.two_factor_policy` | An admin requires two-factor for everyone, or stops requiring it |
 | `user.create`, `user.update`, `user.delete` | An admin adds a user (including the first admin, at setup), changes a user's role or display name, or deletes a user |
-| `user.password_reset`, `user.two_factor_reset` | An admin resets another user's password or two-factor |
+| `user.password_reset`, `user.two_factor_reset` | An admin resets another user's password or two-factor, on the Users page or with the [`flowalyzer admin` commands](troubleshooting.md#locked-out); the user of a command-line reset is **command line** |
 | `settings.organization`, `settings.retention`, `settings.collection`, `settings.reference_data`, `settings.export`, `settings.updates`, `settings.audit` | An admin changes a section of the [settings](settings.md) |
 | `tls.upload`, `tls.revert` | An admin uploads a TLS certificate, or reverts to a self-signed one |
 | `device.approve`, `device.rename`, `device.ignore`, `device.unignore`, `device.vendor`, `device.delete` | An admin manages a device |
