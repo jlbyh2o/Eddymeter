@@ -193,7 +193,7 @@ func serve() error {
 		},
 	})
 
-	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg), logger)
+	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg, box), logger)
 	if err := certs.Init(ctx); err != nil {
 		return err
 	}
