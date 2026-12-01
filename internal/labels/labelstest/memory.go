@@ -52,6 +52,7 @@ func (s *Store) CreateLabel(_ context.Context, nl labels.NewLabel, now time.Time
 		ID:          id,
 		Name:        nl.Name,
 		Description: nl.Description,
+		Internal:    nl.Internal == nil || *nl.Internal,
 		CIDRs:       slices.Clone(nl.CIDRs),
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -79,6 +80,9 @@ func (s *Store) UpdateLabel(_ context.Context, id uint32, u labels.Update, now t
 	}
 	if u.Description != nil {
 		l.Description = *u.Description
+	}
+	if u.Internal != nil {
+		l.Internal = *u.Internal
 	}
 	if u.CIDRs != nil {
 		l.CIDRs = slices.Clone(u.CIDRs)

@@ -8,6 +8,7 @@ export function device(overrides: Partial<Device> = {}): Device {
     name: "",
     status: "pending",
     vendor_hint: "",
+    direction_from: "interfaces",
     protocol: "IPFIX",
     first_seen: "2026-06-01T12:00:00Z",
     last_seen: "2026-06-01T12:05:00Z",

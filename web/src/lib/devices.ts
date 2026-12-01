@@ -29,6 +29,12 @@ export interface HealthSummary {
   reasons: string[];
 }
 
+/**
+ * How a device's traffic direction is derived: from the roles of each
+ * record's interfaces, or from whether its addresses are internal.
+ */
+export type DirectionFrom = "interfaces" | "addresses";
+
 /** A flow exporter, as returned by /api/devices. */
 export interface Device {
   id: number;
@@ -36,6 +42,7 @@ export interface Device {
   name: string;
   status: DeviceStatus;
   vendor_hint: string;
+  direction_from: DirectionFrom;
   protocol: string;
   first_seen: string;
   last_seen: string;
@@ -88,6 +95,13 @@ export function ignoreDevice(id: number): Promise<Device> {
 
 export function unignoreDevice(id: number): Promise<Device> {
   return apiFetch<Device>(`/api/devices/${id}/unignore`, { method: "POST" });
+}
+
+export function setDeviceDirectionFrom(id: number, directionFrom: DirectionFrom): Promise<Device> {
+  return apiFetch<Device>(`/api/devices/${id}/direction`, {
+    method: "PUT",
+    body: { direction_from: directionFrom },
+  });
 }
 
 export function deleteDevice(id: number): Promise<void> {

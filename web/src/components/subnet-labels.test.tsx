@@ -35,6 +35,7 @@ const accounting: SubnetLabel = {
   id: 7,
   name: "Accounting",
   description: "Second floor",
+  internal: true,
   cidrs: ["10.0.20.0/24", "2001:db8:20::/48"],
   created_at: "2026-11-30T12:00:00Z",
   updated_at: "2026-11-30T12:00:00Z",
@@ -55,7 +56,12 @@ describe("SubnetLabelDialog", () => {
     expect(requests(fetchMock)[0]).toEqual({
       path: "/api/subnet-labels",
       method: "POST",
-      body: { name: "Accounting", description: "", cidrs: ["10.0.20.0/24", "2001:db8:20::/48"] },
+      body: {
+        name: "Accounting",
+        description: "",
+        internal: true,
+        cidrs: ["10.0.20.0/24", "2001:db8:20::/48"],
+      },
     });
   });
 
@@ -88,9 +94,53 @@ describe("SubnetLabelDialog", () => {
       body: {
         name: "Finance",
         description: "Second floor",
+        internal: true,
         cidrs: ["10.0.20.0/24", "2001:db8:20::/48"],
       },
     });
+  });
+
+  it("adds a label that isn't internal", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ ...accounting, internal: false }, { status: 201 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const onOpenChange = vi.fn();
+    renderWithQuery(<SubnetLabelDialog open onOpenChange={onOpenChange} />);
+
+    expect(screen.getByLabelText("Internal network")).toBeChecked();
+    type("Name", "Partner VPN");
+    type("Networks", "192.168.77.0/24");
+    fireEvent.click(screen.getByLabelText("Internal network"));
+    fireEvent.click(screen.getByRole("button", { name: "Add label" }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(requests(fetchMock)[0]?.body).toEqual({
+      name: "Partner VPN",
+      description: "",
+      internal: false,
+      cidrs: ["192.168.77.0/24"],
+    });
+  });
+
+  it("edits a label's internal flag, starting from its value", async () => {
+    const fetchMock = vi.fn(async () => Response.json(accounting));
+    vi.stubGlobal("fetch", fetchMock);
+    const onOpenChange = vi.fn();
+    renderWithQuery(
+      <SubnetLabelDialog
+        label={{ ...accounting, internal: false }}
+        open
+        onOpenChange={onOpenChange}
+      />,
+    );
+
+    expect(screen.getByLabelText("Internal network")).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText("Internal network"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(requests(fetchMock)[0]?.body).toMatchObject({ internal: true });
   });
 
   it("shows the server's error", async () => {

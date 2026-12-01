@@ -407,10 +407,48 @@ Eddymeter handles these with **interface roles**:
 Roles are applied at query time, so correcting a role corrects historical
 reports.
 
+### Direction from addresses
+
+Some exporters don't report interfaces that make roles work: softflowd
+captures on one interface and reports it as both the input and the output
+interface, so every record looks internal, and pmacct (VyOS) records a packet
+as it enters, before routing, so its output interface is 0 and every
+forwarded packet looks like router traffic. For these, a device's
+**Direction from** setting (on its **Interfaces** tab) can be switched from
+**Interface roles** (the default) to **Addresses**. Direction then comes from
+whether a record's source and destination (post-NAT if the exporter reports
+it) are **internal addresses**:
+
+| Source | Destination | Direction | Internal host |
+|---|---|---|---|
+| internal | external | Outbound | source |
+| external | internal | Inbound | destination |
+| internal | internal | Internal | source |
+| external | external | Transit | none |
+
+A record to or from the device's own address (the address it exports from)
+is **Router** traffic. Internal addresses are the private ranges (RFC 1918,
+RFC 4193 `fc00::/7`), link-local, loopback, multicast, and broadcast
+addresses, plus networks of [subnet labels](subnet-labels.md) marked
+**Internal network**. The most specific network that contains an address
+decides, so a business's public block can count as internal, and a label for
+a remote site or service as external even if its addresses are private.
+Interfaces marked `ignore` still leave their records out; other roles, and
+missing ones, don't matter, so no record is *Unknown*.
+
+Only the address the device exports from is known as the device's own. Have
+the exporter capture on the LAN side, where records carry internal hosts'
+addresses rather than the router's public address; the device guides say
+how.
+
+The setting is applied at query time like roles, so changing it also changes
+historical reports.
+
 To catch the problems roles can't fix on their own, each device's health
 card checks its recent traffic for interfaces carrying traffic without a
-role, a device with no WAN interface, conversations reported by two devices
-or twice by one device, and sampling-rate changes. See
+role, a device with no WAN interface (both skipped for devices that derive
+direction from addresses), conversations reported by two devices or twice by
+one device, and sampling-rate changes. See
 [Device health](devices.md#counting-checks).
 
 ## Filtering

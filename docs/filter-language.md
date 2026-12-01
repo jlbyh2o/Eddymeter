@@ -122,7 +122,7 @@ Limits: a filter can be up to 4,096 characters, with up to 200 conditions,
 
 | Field | Meaning | Values | Operators |
 |---|---|---|---|
-| `direction` | Traffic direction, from the interface roles (see [Direction](#direction-internal-host-and-remote-host)) | `outbound`, `inbound`, `internal`, `router`, `transit`, `ignored`, `unknown` | `=` `!=` `in` `not in` |
+| `direction` | Traffic direction, from the interface roles or the addresses (see [Direction](#direction-internal-host-and-remote-host)) | `outbound`, `inbound`, `internal`, `router`, `transit`, `ignored`, `unknown` | `=` `!=` `in` `not in` |
 | `internal.host` | The endpoint inside your network; for inbound traffic through NAT, the real host behind it | IP address, `none`; network or label with `within` | `=` `!=` `in` `not in` `within` `not within` |
 | `remote.host` | The other endpoint | as `internal.host` | as `internal.host` |
 | `internal.subnet` | The subnet label of the internal host | subnet label, `none` | `=` `!=` `in` `not in` `contains` `not contains` |
@@ -205,6 +205,18 @@ checking these rules in order:
 So every record has exactly one direction, and records on interfaces without
 a role are easy to find with `direction = unknown`.
 
+A device set to derive direction from addresses (see
+[Interfaces and roles](interfaces.md#direction-from-addresses)) uses
+addresses instead: a record on an interface marked `ignore` is **ignored**, a
+record to or from the device's own address is **router**, and otherwise an
+internal source and external destination is **outbound**, the reverse
+**inbound**, both internal **internal**, and both external **transit**. The
+destination is the one after NAT if the exporter reports it. Internal
+addresses are private (RFC 1918, `fc00::/7`), link-local, loopback,
+multicast, and broadcast addresses, and subnet labels marked internal; the
+most specific network decides. Such a device has no **unknown** records, and the
+internal host is the internal side, as in the table below.
+
 `internal.host` is the endpoint on the inside of the conversation and
 `remote.host` the other one:
 
@@ -226,8 +238,9 @@ when inbound traffic passes through NAT.
 
 `internal.subnet`, `remote.as`, and `remote.country` follow the same sides.
 
-Roles and names are looked up when a report runs, so fixing an interface role
-or a subnet label also fixes reports about the past.
+Roles, direction settings, and names are looked up when a report runs, so
+fixing an interface role, a device's direction setting, or a subnet label also
+fixes reports about the past.
 
 ## Names
 

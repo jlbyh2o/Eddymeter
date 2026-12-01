@@ -160,13 +160,14 @@ func (s *Service) Create(ctx context.Context, nl NewLabel) (Label, error) {
 		ID:          id,
 		Name:        nl.Name,
 		Description: nl.Description,
+		Internal:    nl.internal(),
 		CIDRs:       nl.CIDRs,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}), nil
 }
 
-// Update changes a label's name, description, or networks.
+// Update changes a label's name, description, internal flag, or networks.
 func (s *Service) Update(ctx context.Context, id uint32, u Update) (Label, error) {
 	if u.Name != nil {
 		name, err := cleanName(*u.Name)
@@ -219,6 +220,9 @@ func (s *Service) updateLocked(ctx context.Context, id uint32, u Update) (Label,
 	}
 	if u.Description != nil {
 		l.Description = *u.Description
+	}
+	if u.Internal != nil {
+		l.Internal = *u.Internal
 	}
 	if u.CIDRs != nil {
 		l.CIDRs = u.CIDRs

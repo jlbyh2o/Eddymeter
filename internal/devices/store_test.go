@@ -201,6 +201,20 @@ func testStore(t *testing.T, newStore func(*testing.T) devices.Store) {
 			t.Errorf("renaming cleared the vendor hint: %+v", d)
 		}
 
+		if a.DirectionFrom != devices.DirectionFromInterfaces {
+			t.Errorf("new device's direction setting = %q, want interfaces", a.DirectionFrom)
+		}
+		addresses := devices.DirectionFromAddresses
+		if d, err = s.Update(ctx, a.ID, devices.Update{DirectionFrom: &addresses}, later); err != nil || d.DirectionFrom != addresses {
+			t.Errorf("Update direction setting: %+v, %v", d, err)
+		}
+		if d, _ = s.Update(ctx, a.ID, devices.Update{Name: &name}, later); d.DirectionFrom != addresses || d.VendorHint != devices.VendorMikroTik {
+			t.Errorf("renaming changed the direction setting: %+v", d)
+		}
+		if got, _ := s.Get(ctx, a.ID); got.DirectionFrom != addresses {
+			t.Errorf("stored direction setting = %q", got.DirectionFrom)
+		}
+
 		dup := "core"
 		if _, err := s.Update(ctx, b.ID, devices.Update{Name: &dup}, later); !errors.Is(err, devices.ErrNameTaken) {
 			t.Errorf("duplicate name: %v, want ErrNameTaken", err)

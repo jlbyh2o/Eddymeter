@@ -7,9 +7,10 @@ hardware failure without reconfiguring anything.
 ## What's included
 
 - **Included:** all [Settings](settings.md) (including reference-data keys),
-  users (password hashes and 2FA state), devices, interfaces, SNMP settings
-  and credentials, subnet labels, personal and shared saved views, and any
-  uploaded TLS certificate + private key. Internal IDs are preserved so saved
+  users (password hashes and 2FA state), devices (with their type and
+  traffic direction setting), interfaces, SNMP settings and credentials,
+  subnet labels (with their internal flag), personal and shared saved views,
+  and any uploaded TLS certificate + private key. Internal IDs are preserved so saved
   views and filters keep working.
 - **Not included:** flow records and hourly totals, active browser sessions
   (users sign in again), audit log entries, and downloaded AS/country

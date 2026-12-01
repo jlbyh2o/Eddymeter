@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { DeleteDeviceDialog, DeviceNameDialog } from "@/components/device-dialogs";
 import { DeviceHealthCard, HealthBadge } from "@/components/device-health";
 import { DeviceSetup } from "@/components/device-setup";
+import { DirectionSetting } from "@/components/direction-setting";
 import { errorText, FormError } from "@/components/form-error";
 import { InterfaceRoles } from "@/components/interface-roles";
 import { PageContainer, PageHeader } from "@/components/page-layout";
@@ -28,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { guideForVendorHint } from "@/lib/device-guides/registry";
 import { INTERFACES_SECTION_ID } from "@/lib/device-health";
 import {
   type Device,
@@ -86,8 +88,11 @@ function DevicePage() {
 
   const ifaces = interfaces.data ?? [];
   const roleSummary = ifaces.length > 0 ? summarizeRoles(ifaces) : undefined;
+  // Roles matter only to devices that derive direction from interfaces.
   const ifaceAttention =
-    device.data?.status === "approved" && roleSummary ? roleAttention(roleSummary) : null;
+    device.data?.status === "approved" && device.data.direction_from === "interfaces" && roleSummary
+      ? roleAttention(roleSummary)
+      : null;
 
   return (
     <PageContainer>
@@ -141,7 +146,12 @@ function DevicePage() {
               />
             </TabsContent>
 
-            <TabsContent value="interfaces">
+            <TabsContent value="interfaces" className="space-y-6">
+              <DirectionSetting
+                device={device.data}
+                guide={guideForVendorHint(device.data.vendor_hint)}
+                canManage={canManage}
+              />
               <DeviceInterfaces device={device.data} canManage={canManage} />
             </TabsContent>
 
@@ -329,13 +339,15 @@ function DeviceInterfaces({ device, canManage }: { device: Device; canManage: bo
           suggests roles from interface names (including names read over SNMP) and traffic; a
           suggestion counts until {canManage ? "you change" : "an admin changes"} it, and is marked
           until confirmed.
+          {device.direction_from === "addresses" &&
+            " This device derives direction from addresses, so only the Ignore role affects its reports."}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <InterfaceRoles
           deviceId={device.id}
           canManage={canManage}
-          warn={device.status === "approved"}
+          warn={device.status === "approved" && device.direction_from === "interfaces"}
         />
       </CardContent>
     </Card>

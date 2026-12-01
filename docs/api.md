@@ -28,6 +28,7 @@ Backup, check, and restore requests run one at a time; concurrent calls return
 |---|---|---|
 | `GET /api/devices` | Signed-in | List devices, including a `health` summary (`status` and `reasons`) for each approved device |
 | `GET /api/devices/{id}/health` | Signed-in | Full health report: live counters, 24-hour `flow_rate` history, sampling rates, and counting hints (`kind`, `severity`, `title`, `detail`) |
+| `PUT /api/devices/{id}/direction` | Admins | Set how the device's traffic direction is derived: `{"direction_from": "interfaces"}` (interface roles, the default) or `"addresses"`. Devices include `direction_from` |
 
 ## Explore, filters, exports, and saved views
 
@@ -84,9 +85,9 @@ returned view includes `owner_id` (`null` if the owner was deleted),
 | Method and path | Who | Purpose |
 |---|---|---|
 | `GET /api/subnet-labels` | Signed-in | List labels with their CIDR networks |
-| `POST /api/subnet-labels` | Admins | Create a label: `{"name", "description", "cidrs": [...]}` |
+| `POST /api/subnet-labels` | Admins | Create a label: `{"name", "description", "internal", "cidrs": [...]}` (`internal` defaults to `true`) |
 | `GET /api/subnet-labels/{id}` | Signed-in | Get one label |
-| `PATCH /api/subnet-labels/{id}` | Admins | Update `name`, `description`, or `cidrs` (replaces all networks) |
+| `PATCH /api/subnet-labels/{id}` | Admins | Update `name`, `description`, `internal`, or `cidrs` (replaces all networks) |
 | `DELETE /api/subnet-labels/{id}` | Admins | Delete a label |
 | `POST /api/subnet-labels/{id}/cidrs` | Admins | Add one CIDR: `{"cidr": "10.0.21.0/24"}` |
 | `DELETE /api/subnet-labels/{id}/cidrs/{cidr}` | Admins | Remove one CIDR |

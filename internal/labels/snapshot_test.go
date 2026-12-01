@@ -17,7 +17,7 @@ func prefixes(ss ...string) []netip.Prefix {
 func testSnapshot() *Snapshot {
 	return newSnapshot(1, []Label{
 		{ID: 1, Name: "Office", CIDRs: prefixes("10.0.0.0/8", "2001:db8::/32")},
-		{ID: 2, Name: "Accounting", CIDRs: prefixes("10.0.20.0/24", "2001:db8:20::/48")},
+		{ID: 2, Name: "Accounting", Internal: true, CIDRs: prefixes("10.0.20.0/24", "2001:db8:20::/48")},
 		{ID: 3, Name: "printer", CIDRs: prefixes("10.0.20.9/32")},
 		{ID: 4, Name: "Guest WiFi", CIDRs: prefixes("192.168.50.0/24")},
 		{ID: 5, Name: "Everything", CIDRs: prefixes("0.0.0.0/0")},
@@ -130,13 +130,13 @@ func TestSnapshotReturnsCopies(t *testing.T) {
 func TestEntries(t *testing.T) {
 	got := testSnapshot().Entries()
 	want := []Entry{
-		{netip.MustParsePrefix("0.0.0.0/0"), 5},
-		{netip.MustParsePrefix("10.0.0.0/8"), 1},
-		{netip.MustParsePrefix("10.0.20.0/24"), 2},
-		{netip.MustParsePrefix("10.0.20.9/32"), 3},
-		{netip.MustParsePrefix("192.168.50.0/24"), 4},
-		{netip.MustParsePrefix("2001:db8::/32"), 1},
-		{netip.MustParsePrefix("2001:db8:20::/48"), 2},
+		{netip.MustParsePrefix("0.0.0.0/0"), 5, false},
+		{netip.MustParsePrefix("10.0.0.0/8"), 1, false},
+		{netip.MustParsePrefix("10.0.20.0/24"), 2, true},
+		{netip.MustParsePrefix("10.0.20.9/32"), 3, false},
+		{netip.MustParsePrefix("192.168.50.0/24"), 4, false},
+		{netip.MustParsePrefix("2001:db8::/32"), 1, false},
+		{netip.MustParsePrefix("2001:db8:20::/48"), 2, true},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Entries = %v\nwant %v", got, want)

@@ -101,16 +101,17 @@ func (s *Store) Record(_ context.Context, sightings []devices.Sighting, now time
 		}
 		s.nextID++
 		s.devices[s.nextID] = devices.Device{
-			ID:         s.nextID,
-			Addr:       addr,
-			Status:     devices.StatusPending,
-			Protocol:   sg.Protocol,
-			FirstSeen:  sg.FirstSeen,
-			LastSeen:   sg.LastSeen,
-			PacketRate: sg.PacketRate,
-			FlowRate:   sg.FlowRate,
-			CreatedAt:  now,
-			UpdatedAt:  now,
+			ID:            s.nextID,
+			Addr:          addr,
+			Status:        devices.StatusPending,
+			DirectionFrom: devices.DirectionFromInterfaces,
+			Protocol:      sg.Protocol,
+			FirstSeen:     sg.FirstSeen,
+			LastSeen:      sg.LastSeen,
+			PacketRate:    sg.PacketRate,
+			FlowRate:      sg.FlowRate,
+			CreatedAt:     now,
+			UpdatedAt:     now,
 		}
 		added++
 	}
@@ -153,6 +154,9 @@ func (s *Store) Update(_ context.Context, id uint32, u devices.Update, now time.
 	}
 	if u.VendorHint != nil {
 		d.VendorHint = *u.VendorHint
+	}
+	if u.DirectionFrom != nil {
+		d.DirectionFrom = *u.DirectionFrom
 	}
 	d.UpdatedAt = now
 	s.devices[id] = d

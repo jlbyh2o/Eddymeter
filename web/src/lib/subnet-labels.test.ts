@@ -37,6 +37,7 @@ describe("filterSubnetLabels", () => {
     id,
     name,
     description,
+    internal: true,
     cidrs,
     created_at: "",
     updated_at: "",

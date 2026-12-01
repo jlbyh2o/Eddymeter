@@ -462,9 +462,13 @@ export function InterfacesStep({ onBack, onNext }: StepProps) {
   const approved = (devices.data ?? [])
     .filter((d) => d.status === "approved")
     .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
-  const ids = new Set(approved.map((d) => d.id));
+  // Roles matter only to devices that derive direction from interfaces; the
+  // step is done when every interface of those has a confirmed role.
+  const ids = new Set(approved.filter((d) => d.direction_from === "interfaces").map((d) => d.id));
   const summary = summarizeRoles((interfaces.data ?? []).filter((i) => ids.has(i.device_id)));
-  const done = summary.total > 0 && summary.unassigned === 0 && summary.suggested === 0;
+  const done =
+    approved.length > 0 &&
+    (ids.size === 0 || (summary.total > 0 && summary.unassigned === 0 && summary.suggested === 0));
   const remaining = unconfirmedMessage(summary);
 
   return (
@@ -493,7 +497,11 @@ export function InterfacesStep({ onBack, onNext }: StepProps) {
         <Card key={device.id}>
           <CardHeader>
             <CardTitle>{deviceLabel(device)}</CardTitle>
-            <CardDescription className="font-mono">{device.address}</CardDescription>
+            <CardDescription>
+              <span className="font-mono">{device.address}</span>
+              {device.direction_from === "addresses" &&
+                " · Derives direction from addresses, so only the Ignore role matters."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <InterfaceRoles deviceId={device.id} canManage warn={false} />

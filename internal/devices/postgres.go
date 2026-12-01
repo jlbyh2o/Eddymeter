@@ -26,7 +26,7 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
 
 var _ Store = (*PostgresStore)(nil)
 
-const deviceColumns = `id, host(address), name, status, vendor_hint, protocol,
+const deviceColumns = `id, host(address), name, status, vendor_hint, direction_from, protocol,
 	first_seen, last_seen, packet_rate, flow_rate, created_at, updated_at`
 
 const uniqueViolation = "23505"
@@ -37,8 +37,9 @@ func scanDevice(row pgx.Row) (Device, error) {
 		id     int64
 		addr   string
 		status string
+		dir    string
 	)
-	err := row.Scan(&id, &addr, &d.Name, &status, &d.VendorHint, &d.Protocol,
+	err := row.Scan(&id, &addr, &d.Name, &status, &d.VendorHint, &dir, &d.Protocol,
 		&d.FirstSeen, &d.LastSeen, &d.PacketRate, &d.FlowRate, &d.CreatedAt, &d.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Device{}, ErrNotFound
@@ -54,6 +55,7 @@ func scanDevice(row pgx.Row) (Device, error) {
 		return Device{}, fmt.Errorf("device %d: %w", id, err)
 	}
 	d.Status = Status(status)
+	d.DirectionFrom = DirectionFrom(dir)
 	for _, t := range []*time.Time{&d.FirstSeen, &d.LastSeen, &d.CreatedAt, &d.UpdatedAt} {
 		*t = t.UTC()
 	}
@@ -155,7 +157,7 @@ func (s *PostgresStore) Update(ctx context.Context, id uint32, update Update, no
 	if !validID(id) {
 		return Device{}, ErrNotFound
 	}
-	var status, ifStatus *string
+	var status, ifStatus, dir *string
 	if update.Status != nil {
 		v := string(*update.Status)
 		status = &v
@@ -164,14 +166,19 @@ func (s *PostgresStore) Update(ctx context.Context, id uint32, update Update, no
 		v := string(*update.IfStatus)
 		ifStatus = &v
 	}
+	if update.DirectionFrom != nil {
+		v := string(*update.DirectionFrom)
+		dir = &v
+	}
 	d, err := scanDevice(s.pool.QueryRow(ctx, `UPDATE devices SET
 			name = COALESCE($2, name),
 			status = COALESCE($3, status),
 			vendor_hint = COALESCE($6, vendor_hint),
+			direction_from = COALESCE($7, direction_from),
 			updated_at = $4
 		WHERE id = $1 AND ($5::text IS NULL OR status = $5)
 		RETURNING `+deviceColumns,
-		int64(id), update.Name, status, now, ifStatus, update.VendorHint))
+		int64(id), update.Name, status, now, ifStatus, update.VendorHint, dir))
 	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
 		return Device{}, ErrNameTaken
 	}

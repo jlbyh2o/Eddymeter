@@ -159,14 +159,15 @@ func createDictionaries(t *testing.T, db *sql.DB, auth clickhouse.Auth) {
 				" LAYOUT("+layout+") LIFETIME(0)",
 		)
 	}
-	dict(query.DictDevices, "device_id UInt64, name String DEFAULT ''", "device_id", "HASHED()", "(1, 'Main Router')")
+	dict(query.DictDevices, "device_id UInt64, name String DEFAULT '', address IPv6 DEFAULT '::', direction_from String DEFAULT ''",
+		"device_id", "HASHED()", "(1, 'Main Router', '::ffff:192.0.2.1', 'interfaces')")
 	dict(query.DictInterfaces,
 		"device_id UInt32, if_index UInt32, name String DEFAULT '', description String DEFAULT '', role String DEFAULT ''",
 		"device_id, if_index", "COMPLEX_KEY_HASHED()",
 		"(1, 1, 'ether1', 'ISP Uplink', 'wan'), (1, 2, 'ether2', 'LAN', 'lan'), (1, 3, 'bridge-lan', '', 'lan'), "+
 			"(1, 4, 'mgmt', '', 'ignore'), (1, 6, 'spare', '', '')")
-	dict(query.DictSubnets, "prefix String, label_id UInt32 DEFAULT 0", "prefix", "IP_TRIE()",
-		"('10.0.0.0/8', 13), ('10.0.20.0/24', 12)")
+	dict(query.DictSubnets, "prefix String, label_id UInt32 DEFAULT 0, scope UInt8 DEFAULT 0", "prefix", "IP_TRIE()",
+		"('10.0.0.0/8', 13, 1), ('10.0.20.0/24', 12, 1)")
 	dict(query.DictLabels, "label_id UInt64, name String DEFAULT ''", "label_id", "HASHED()", "(12, 'Accounting'), (13, 'Office')")
 	dict(query.DictASNames, "asn UInt64, name String DEFAULT ''", "asn", "HASHED()", "(13335, 'Cloudflare'), (64500, 'Example Net')")
 }

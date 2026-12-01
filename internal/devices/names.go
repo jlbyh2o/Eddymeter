@@ -6,15 +6,20 @@ import (
 	"slices"
 )
 
-// NameEntry is the name of one named device.
+// NameEntry is the name of one named device, with what queries need to
+// derive its traffic's direction.
 type NameEntry struct {
 	ID   uint32
 	Name string
+	// Addr is the device's exporter address.
+	Addr netip.Addr
+	// DirectionFrom is the device's direction setting, never empty.
+	DirectionFrom DirectionFrom
 }
 
 // NameSnapshot is an immutable list of the named devices' names at one
 // point in time. A new snapshot replaces it only when a device is approved,
-// renamed, ignored, or deleted. Its methods are safe for concurrent use.
+// renamed, ignored, or deleted, or its direction setting changes. Its methods are safe for concurrent use.
 type NameSnapshot struct {
 	version  uint64
 	entries  []NameEntry // ordered by ID
@@ -45,12 +50,12 @@ func (s *Service) Names() *NameSnapshot { return s.names.Load() }
 // names in table differ from it. The caller holds tableMu.
 func (s *Service) publishNamesLocked(table map[netip.Addr]tableEntry) {
 	entries := make([]NameEntry, 0, len(table))
-	for _, e := range table {
+	for addr, e := range table {
 		// Every device with a name is included, not only approved ones, so
 		// ignoring a device that was approved earlier keeps its name on the
 		// flows it already sent.
 		if e.name != "" {
-			entries = append(entries, NameEntry{ID: e.id, Name: e.name})
+			entries = append(entries, NameEntry{ID: e.id, Name: e.name, Addr: addr, DirectionFrom: e.directionFrom})
 		}
 	}
 	slices.SortFunc(entries, func(a, b NameEntry) int { return cmp.Compare(a.ID, b.ID) })

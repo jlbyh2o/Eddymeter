@@ -41,6 +41,71 @@ type testRow struct {
 	direction, internal, remote string
 }
 
+// testAddrFlowsTable holds the records of device 3, which derives direction
+// from addresses.
+const testAddrFlowsTable = "query_test_flows_addr"
+
+// testAddrRows are records of device 3 ("Home", exporting from 192.168.1.1),
+// which derives direction from addresses. Its interfaces: 5 br-lan (lan),
+// 9 wg0 (ignore). Like softflowd, it mostly reports the capture interface as
+// both input and output; like pmacct, some records have output 0. Labels:
+// 198.18.0.0/15 (HQ public) is internal, 192.168.77.0/24 (Partner VPN) is
+// not.
+var testAddrRows = []testRow{
+	{id: 1, device: 3, inIf: 5, outIf: 5, src: "192.168.1.20", dst: "203.0.113.5",
+		direction: "outbound", internal: "192.168.1.20", remote: "203.0.113.5"},
+	{id: 2, device: 3, inIf: 5, outIf: 5, src: "203.0.113.5", dst: "192.168.1.20",
+		direction: "inbound", internal: "192.168.1.20", remote: "203.0.113.5"},
+	// Inbound through NAT: the post-NAT destination decides.
+	{id: 3, device: 3, inIf: 5, outIf: 5, src: "203.0.113.5", dst: "198.51.100.7", natDst: "192.168.1.30",
+		direction: "inbound", internal: "192.168.1.30", remote: "203.0.113.5"},
+	// To and from the device itself.
+	{id: 4, device: 3, inIf: 5, outIf: 5, src: "192.168.1.20", dst: "192.168.1.1",
+		direction: "router", internal: "192.168.1.20", remote: "192.168.1.1"},
+	{id: 5, device: 3, inIf: 5, outIf: 5, src: "192.168.1.1", dst: "192.168.1.20",
+		direction: "router", internal: "192.168.1.20", remote: "192.168.1.1"},
+	{id: 6, device: 3, inIf: 5, outIf: 0, src: "192.168.1.1", dst: "9.9.9.9",
+		direction: "router", internal: "192.168.1.1", remote: "9.9.9.9"},
+	{id: 7, device: 3, inIf: 5, outIf: 0, src: "9.9.9.9", dst: "192.168.1.1",
+		direction: "router", internal: "192.168.1.1", remote: "9.9.9.9"},
+	{id: 8, device: 3, inIf: 5, outIf: 5, src: "192.168.1.20", dst: "192.168.1.21",
+		direction: "internal", internal: "192.168.1.20", remote: "192.168.1.21"},
+	{id: 9, device: 3, inIf: 5, outIf: 5, src: "203.0.113.5", dst: "198.51.100.7",
+		direction: "transit", internal: "::", remote: "::"},
+	// A public network labeled internal, and a private one labeled external.
+	{id: 10, device: 3, inIf: 5, outIf: 5, src: "198.18.0.10", dst: "203.0.113.9",
+		direction: "outbound", internal: "198.18.0.10", remote: "203.0.113.9"},
+	{id: 11, device: 3, inIf: 5, outIf: 5, src: "192.168.1.20", dst: "192.168.77.5",
+		direction: "outbound", internal: "192.168.1.20", remote: "192.168.77.5"},
+	{id: 12, device: 3, inIf: 5, outIf: 5, src: "fd00::10", dst: "2001:4860::8888",
+		direction: "outbound", internal: "fd00::10", remote: "2001:4860::8888"},
+	{id: 13, device: 3, inIf: 5, outIf: 5, src: "fe80::1", dst: "fe80::2",
+		direction: "internal", internal: "fe80::1", remote: "fe80::2"},
+	// An interface marked ignore still applies.
+	{id: 14, device: 3, inIf: 9, outIf: 0, src: "192.168.1.20", dst: "203.0.113.5",
+		direction: "ignored", internal: "::", remote: "::"},
+	{id: 15, device: 3, inIf: 5, outIf: 5, src: "169.254.10.1", dst: "203.0.113.5",
+		direction: "outbound", internal: "169.254.10.1", remote: "203.0.113.5"},
+	// Output 0 is not the device (pmacct records packets before routing),
+	// and interfaces without a role don't make a record unknown.
+	{id: 16, device: 3, inIf: 5, outIf: 0, src: "172.16.5.5", dst: "203.0.113.5",
+		direction: "outbound", internal: "172.16.5.5", remote: "203.0.113.5"},
+	{id: 17, device: 3, inIf: 77, outIf: 0, src: "203.0.113.5", dst: "10.1.2.3",
+		direction: "inbound", internal: "10.1.2.3", remote: "203.0.113.5"},
+	{id: 18, device: 3, inIf: 5, outIf: 5, src: "172.32.0.1", dst: "192.168.1.20",
+		direction: "inbound", internal: "192.168.1.20", remote: "172.32.0.1"},
+	// A private address outside the RFC 1918 ranges is external.
+	{id: 19, device: 3, inIf: 5, outIf: 5, src: "100.64.0.9", dst: "203.0.113.5",
+		direction: "transit", internal: "::", remote: "::"},
+	// Multicast and broadcast stay on the local network.
+	{id: 20, device: 3, inIf: 5, outIf: 5, src: "192.168.1.20", dst: "239.255.255.250",
+		direction: "internal", internal: "192.168.1.20", remote: "239.255.255.250"},
+	{id: 21, device: 3, inIf: 5, outIf: 5, src: "fe80::1", dst: "ff02::fb",
+		direction: "internal", internal: "fe80::1", remote: "ff02::fb"},
+	{id: 22, device: 3, inIf: 5, outIf: 5, src: "0.0.0.0", dst: "255.255.255.255",
+		direction: "internal", internal: "0.0.0.0", remote: "255.255.255.255"},
+}
+
 // Interfaces in the test dictionary. Device 1: 1 ether1 (wan), 2 ether2
 // (lan), 3 bridge-lan (lan), 4 mgmt (ignore), 6 spare (no role), 8 ether8
 // (wan); ifIndex 7 isn't in the dictionary. Device 2: 1 ether1 (wan), 5
@@ -147,30 +212,52 @@ func createDictionaries(t *testing.T, db *sql.DB, auth clickhouse.Auth) {
 				" LAYOUT("+layout+") LIFETIME(0)",
 		)
 	}
-	dict(query.DictDevices, "device_id UInt64, name String DEFAULT ''", "device_id", "HASHED()",
-		"(1, 'Main Router'), (2, 'Branch')")
+	dict(query.DictDevices, "device_id UInt64, name String DEFAULT '', address IPv6 DEFAULT '::', direction_from String DEFAULT ''",
+		"device_id", "HASHED()",
+		"(1, 'Main Router', '::ffff:192.0.2.1', 'interfaces'), (2, 'Branch', '::ffff:192.0.2.2', 'interfaces'), "+
+			"(3, 'Home', '::ffff:192.168.1.1', 'addresses')")
 	dict(query.DictInterfaces,
 		"device_id UInt32, if_index UInt32, name String DEFAULT '', description String DEFAULT '', role String DEFAULT ''",
 		"device_id, if_index", "COMPLEX_KEY_HASHED()",
 		"(1, 1, 'ether1', 'ISP Uplink', 'wan'), (1, 2, 'ether2', 'LAN', 'lan'), (1, 3, 'bridge-lan', '', 'lan'), "+
 			"(1, 4, 'mgmt', '', 'ignore'), (1, 6, 'spare', '', ''), (1, 8, 'ether8', 'Backup ISP', 'wan'), "+
-			"(2, 1, 'ether1', 'Branch uplink', 'wan'), (2, 5, 'vlan20', '', 'lan')")
-	dict(query.DictSubnets, "prefix String, label_id UInt32 DEFAULT 0", "prefix", "IP_TRIE()",
-		"('10.0.0.0/8', 13), ('10.0.20.0/24', 12), ('2001:db8:20::/48', 12), ('::ffff:10.0.50.0/120', 14), ('10.0.60.0/24', 15)")
+			"(2, 1, 'ether1', 'Branch uplink', 'wan'), (2, 5, 'vlan20', '', 'lan'), "+
+			"(3, 5, 'br-lan', '', 'lan'), (3, 9, 'wg0', '', 'ignore')")
+	dict(query.DictSubnets, "prefix String, label_id UInt32 DEFAULT 0, scope UInt8 DEFAULT 0", "prefix", "IP_TRIE()",
+		"('10.0.0.0/8', 13, 1), ('10.0.20.0/24', 12, 1), ('2001:db8:20::/48', 12, 1), ('::ffff:10.0.50.0/120', 14, 1), "+
+			"('10.0.60.0/24', 15, 1), ('198.18.0.0/15', 16, 1), ('192.168.77.0/24', 17, 2)"+internalNetworkRows("10.0.0.0/8"))
 	dict(query.DictLabels, "label_id UInt64, name String DEFAULT ''", "label_id", "HASHED()",
-		"(12, 'Accounting'), (13, 'Office'), (14, 'Guest WiFi'), (15, 'Cameras')")
+		"(12, 'Accounting'), (13, 'Office'), (14, 'Guest WiFi'), (15, 'Cameras'), (16, 'HQ public'), (17, 'Partner VPN')")
 	dict(query.DictASNames, "asn UInt64, name String DEFAULT ''", "asn", "HASHED()",
 		`(13335, 'Cloudflare'), (8075, 'Microsoft'), (15169, 'Google'), (64500, 'O\'Brien \\ Net')`)
 }
 
+// internalNetworkRows returns query.InternalNetworks as rows of the subnet
+// dictionary's source, each starting with ", ", except the labeled ones.
+func internalNetworkRows(labeled ...string) string {
+	var b strings.Builder
+	for _, p := range query.InternalNetworks() {
+		if !slices.Contains(labeled, p.String()) {
+			fmt.Fprintf(&b, ", ('%s', 0, %d)", p, query.ScopeInternal)
+		}
+	}
+	return b.String()
+}
+
 func insertTestRows(t *testing.T, db *sql.DB, conn driver.Conn) {
+	t.Helper()
+	insertRowsInto(t, db, conn, testFlowsTable, testRows)
+	insertRowsInto(t, db, conn, testAddrFlowsTable, testAddrRows)
+}
+
+func insertRowsInto(t *testing.T, db *sql.DB, conn driver.Conn, table string, testRows []testRow) {
 	t.Helper()
 	ctx := context.Background()
 	exec(t, db,
-		"DROP TABLE IF EXISTS "+testFlowsTable,
-		"CREATE TABLE "+testFlowsTable+" AS flows",
+		"DROP TABLE IF EXISTS "+table,
+		"CREATE TABLE "+table+" AS flows",
 	)
-	batch, err := conn.PrepareBatch(ctx, "INSERT INTO "+testFlowsTable+
+	batch, err := conn.PrepareBatch(ctx, "INSERT INTO "+table+
 		" (time_received, device_id, in_if, out_if, src_addr, dst_addr, nat_src_addr, nat_dst_addr,"+
 		" src_port, dst_port, protocol, tcp_flags, src_as, dst_as, src_country, dst_country,"+
 		" src_vlan, src_mac, bytes, packets, service_port)")
@@ -200,8 +287,14 @@ func insertTestRows(t *testing.T, db *sql.DB, conn driver.Conn) {
 // ids runs a compiled filter and returns the matching row IDs.
 func ids(t *testing.T, conn driver.Conn, s *query.SQL) []uint64 {
 	t.Helper()
+	return idsIn(t, conn, testFlowsTable, s)
+}
+
+// idsIn runs a compiled filter on a table and returns the matching row IDs.
+func idsIn(t *testing.T, conn driver.Conn, table string, s *query.SQL) []uint64 {
+	t.Helper()
 	ctx := clickhouse.Context(context.Background(), clickhouse.WithParameters(s.Params))
-	rows, err := conn.Query(ctx, "SELECT bytes FROM "+testFlowsTable+" WHERE "+s.Where+" ORDER BY bytes")
+	rows, err := conn.Query(ctx, "SELECT bytes FROM "+table+" WHERE "+s.Where+" ORDER BY bytes")
 	if err != nil {
 		t.Fatalf("query %s: %v", s.Where, err)
 	}
@@ -234,6 +327,11 @@ func allIDsExcept(except ...uint64) []uint64 {
 // for every case.
 func TestClickHouseDerivedFields(t *testing.T) {
 	conn := setupClickHouse(t)
+	checkDerivedFields(t, conn, testFlowsTable, testRows)
+}
+
+func checkDerivedFields(t *testing.T, conn driver.Conn, table string, testRows []testRow) {
+	t.Helper()
 	exprs := []string{}
 	for _, f := range []string{"direction", "internal.host", "remote.host", "in.role", "out.role", "internal.subnet", "remote.as", "remote.country"} {
 		e, ok := query.GroupExpr(f)
@@ -242,7 +340,7 @@ func TestClickHouseDerivedFields(t *testing.T) {
 		}
 		exprs = append(exprs, e)
 	}
-	rows, err := conn.Query(context.Background(), "SELECT bytes, "+strings.Join(exprs, ", ")+" FROM "+testFlowsTable+" ORDER BY bytes")
+	rows, err := conn.Query(context.Background(), "SELECT bytes, "+strings.Join(exprs, ", ")+" FROM "+table+" ORDER BY bytes")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,6 +463,36 @@ func TestClickHouseFilters(t *testing.T) {
 		t.Run(tt.filter, func(t *testing.T) {
 			sql := compile(t, eng, tt.filter)
 			if got := ids(t, conn, sql); !slices.Equal(got, tt.want) {
+				t.Errorf("rows = %v, want %v\nWHERE %s\n%v", got, tt.want, sql.Where, sql.Params)
+			}
+		})
+	}
+}
+
+// Device 3 derives direction from addresses.
+func TestClickHouseDirectionFromAddresses(t *testing.T) {
+	conn := setupClickHouse(t)
+	checkDerivedFields(t, conn, testAddrFlowsTable, testAddrRows)
+
+	eng := testEngine()
+	tests := []struct {
+		filter string
+		want   []uint64
+	}{
+		{"direction = outbound", []uint64{1, 10, 11, 12, 15, 16}},
+		{"direction = inbound", []uint64{2, 3, 17, 18}},
+		{"direction = internal", []uint64{8, 13, 20, 21, 22}},
+		{"direction = router", []uint64{4, 5, 6, 7}},
+		{"direction = transit", []uint64{9, 19}},
+		{"direction = ignored", []uint64{14}},
+		{"direction = unknown", nil},
+		{"internal.host = 192.168.1.20", []uint64{1, 2, 4, 5, 8, 11, 18, 20}},
+		{"remote.host = 203.0.113.5", []uint64{1, 2, 3, 15, 16, 17}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.filter, func(t *testing.T) {
+			sql := compile(t, eng, tt.filter)
+			if got := idsIn(t, conn, testAddrFlowsTable, sql); !slices.Equal(got, tt.want) {
 				t.Errorf("rows = %v, want %v\nWHERE %s\n%v", got, tt.want, sql.Where, sql.Params)
 			}
 		})
