@@ -27,6 +27,10 @@ type ServerInfo struct {
 	// FlowListenProblems explains why configured flow listen addresses
 	// could not be opened, if any.
 	FlowListenProblems func() []string
+	// RetryFlowListen, if set, tries again to open the flow listen
+	// addresses that could not be opened. It is called after each save
+	// of the collection settings, even one that changes nothing.
+	RetryFlowListen func()
 }
 
 // WithSettings adds the settings API. Any signed-in user can read the
@@ -42,6 +46,8 @@ type ServerInfo struct {
 //
 // A retention change without hourly_days keeps the current hourly retention,
 // and a collection change without sflow_listen_addrs the current sFlow ports.
+// Saving the collection settings, even unchanged, also retries the flow
+// ports that could not be opened.
 //
 // Invalid input gets 400 with a message per field:
 //
@@ -56,8 +62,15 @@ func WithSettings(logger *slog.Logger, svc *settings.Service, info ServerInfo) O
 			updateSection(logger, info, svc.SetOrganization))
 		rt.admin(http.MethodPut, "/api/settings/retention",
 			updateSection(logger, info, svc.SetRetention))
+		setCollection := func(ctx context.Context, c settings.Collection) (settings.Settings, error) {
+			updated, err := svc.SetCollection(ctx, c)
+			if err == nil && info.RetryFlowListen != nil {
+				info.RetryFlowListen()
+			}
+			return updated, err
+		}
 		rt.admin(http.MethodPut, "/api/settings/collection",
-			updateSection(logger, info, svc.SetCollection))
+			updateSection(logger, info, setCollection))
 		rt.admin(http.MethodPut, "/api/settings/reference-data",
 			updateSection(logger, info, svc.SetReferenceData))
 		rt.admin(http.MethodPut, "/api/settings/export",

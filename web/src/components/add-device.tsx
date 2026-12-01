@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { CircleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { errorText, FormError } from "@/components/form-error";
 import { MikroTikSetupHelper } from "@/components/mikrotik-setup-helper";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { exporterSetupQueryOptions } from "@/lib/exporter-setup";
 
@@ -90,11 +92,38 @@ const vendors: { value: Vendor; label: string }[] = [
   { value: "other", label: "Other devices" },
 ];
 
+/**
+ * Says which configured flow ports aren't open, and why, so nobody points a
+ * device at one. The setup instructions offer only the open ports.
+ */
+export function FlowPortProblems() {
+  const server = useQuery(exporterSetupQueryOptions);
+  const problems = server.data?.listen_problems ?? [];
+  if (problems.length === 0) {
+    return null;
+  }
+  return (
+    <Alert variant="destructive">
+      <CircleAlertIcon />
+      <AlertDescription>
+        <p>Some flow ports could not be opened, so they aren't offered below:</p>
+        <ul className="list-disc pl-4">
+          {problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+        <p>An admin can change them under Flow collection in Settings.</p>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 /** Setup instructions for a new device: the MikroTik helper or general guidance. */
 export function AddDevicePanel() {
   const [vendor, setVendor] = useState<Vendor>("mikrotik");
   return (
     <div className="space-y-4">
+      <FlowPortProblems />
       <fieldset className="flex flex-wrap gap-2">
         <legend className="sr-only">Device type</legend>
         {vendors.map((v) => (

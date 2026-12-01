@@ -241,7 +241,8 @@ func serve() error {
 		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels),
 		api.WithSavedViews(logger, savedviews.NewService(savedviews.NewPostgresStore(pg), savedviews.Options{})),
 		api.WithDevices(logger, ingestPipeline.devices),
-		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs, ingestPipeline.SFlowPorts),
+		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs, ingestPipeline.SFlowPorts,
+			ingestPipeline.ListenProblems),
 		api.WithInterfaces(logger, ingestPipeline.interfaces, ingestPipeline.devices),
 		api.WithSNMP(logger, snmpPoller),
 		api.WithSettings(logger, appSettings, api.ServerInfo{
@@ -250,6 +251,7 @@ func serve() error {
 			FlowAddrsOverride:  ingestPipeline.ListenOverride(),
 			FlowListening:      ingestPipeline.Listening,
 			FlowListenProblems: ingestPipeline.ListenProblems,
+			RetryFlowListen:    ingestPipeline.RetryListen,
 		}),
 		api.WithTLSCertificate(logger, certs),
 		api.WithSetupWizard(logger, setupWizard, &wizard.SystemChecker{

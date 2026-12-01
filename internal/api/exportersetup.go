@@ -15,18 +15,25 @@ import (
 
 // WithExporterSetup adds the API that helps admins point exporters at this
 // server. listeners returns the UDP addresses the flow collector listens on;
-// sflowPorts, which may be nil, returns those of its ports meant for sFlow.
-// Any signed-in user can read it.
+// sflowPorts, which may be nil, returns those of its ports meant for sFlow;
+// listenProblems, which may be nil, explains why configured flow ports could
+// not be opened. Ports that aren't open are never offered. Any signed-in
+// user can read it.
 //
 //	GET /api/exporter-setup                      this server's addresses and flow ports
 //	GET /api/exporter-setup/mikrotik?address=&port=
 //	                                             RouterOS commands for a MikroTik router
-func WithExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16) Option {
+func WithExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16,
+	listenProblems func() []string,
+) Option {
 	if sflowPorts == nil {
 		sflowPorts = func() []uint16 { return nil }
 	}
+	if listenProblems == nil {
+		listenProblems = func() []string { return nil }
+	}
 	return func(rt *router) {
-		rt.user(http.MethodGet, "/api/exporter-setup", handleExporterSetup(logger, listeners, sflowPorts))
+		rt.user(http.MethodGet, "/api/exporter-setup", handleExporterSetup(logger, listeners, sflowPorts, listenProblems))
 		rt.user(http.MethodGet, "/api/exporter-setup/mikrotik", handleMikroTikSetup(logger, listeners, sflowPorts))
 	}
 }
@@ -48,6 +55,8 @@ type exporterSetupResponse struct {
 	// SuggestedPort is the NetFlow and IPFIX port to suggest, or 0 if the
 	// collector isn't listening.
 	SuggestedPort uint16 `json:"suggested_port"`
+	// ListenProblems explains why configured ports are missing from Ports.
+	ListenProblems []string `json:"listen_problems"`
 }
 
 // suggestedPort returns the NetFlow and IPFIX port to suggest: one of
@@ -75,7 +84,9 @@ func listeningAddresses(r *http.Request, listeners []netip.AddrPort) ([]setuphel
 	}), nil
 }
 
-func handleExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16) http.HandlerFunc {
+func handleExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort, sflowPorts func() []uint16,
+	listenProblems func() []string,
+) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		active := listeners()
 		addrs, err := listeningAddresses(r, active)
@@ -88,11 +99,16 @@ func handleExporterSetup(logger *slog.Logger, listeners func() []netip.AddrPort,
 		if sflow == nil {
 			sflow = []uint16{}
 		}
+		problems := listenProblems()
+		if problems == nil {
+			problems = []string{}
+		}
 		resp := exporterSetupResponse{
-			Addresses:     make([]serverAddressJSON, len(addrs)),
-			Ports:         ports,
-			SFlowPorts:    sflow,
-			SuggestedPort: suggestedPort(ports, sflow),
+			Addresses:      make([]serverAddressJSON, len(addrs)),
+			Ports:          ports,
+			SFlowPorts:     sflow,
+			SuggestedPort:  suggestedPort(ports, sflow),
+			ListenProblems: problems,
 		}
 		for i, a := range addrs {
 			resp.Addresses[i] = serverAddressJSON{Address: a.Addr.String(), Interface: a.Interface}

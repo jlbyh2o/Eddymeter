@@ -261,6 +261,30 @@ describe("CollectionSettings", () => {
     );
   });
 
+  it("tries ports that could not be opened again", async () => {
+    const problem = "UDP port 6343 is already in use by another program.";
+    const fetchMock = exporterSetupFetch(async () => Response.json(response()));
+    vi.stubGlobal("fetch", fetchMock);
+    const onSaved = vi.fn();
+    renderInRouter(
+      <CollectionSettings
+        data={response({ flow_listen_problems: [problem] })}
+        canEdit
+        onSaved={onSaved}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true),
+    );
+    const put = fetchMock.mock.calls.findIndex(([, init]) => init?.method === "PUT");
+    expect(requestOf(fetchMock, put)).toMatchObject({
+      path: "/api/settings/collection",
+      body: { listen_addrs: [":2055", ":4739"], sflow_listen_addrs: [":6343"] },
+    });
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
   it("says when an environment variable overrides the ports", async () => {
     vi.stubGlobal("fetch", exporterSetupFetch());
     renderInRouter(

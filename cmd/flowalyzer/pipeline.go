@@ -129,8 +129,10 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 }
 
 // applySettings is a settings.Applier that moves the collector to new
-// listen addresses. If one can't be opened, the collector keeps its old
-// addresses and the change is rejected with the reason.
+// listen addresses. If a newly added one can't be opened, the collector
+// keeps its old addresses and the change is rejected with the reason. An
+// address that already could not be opened, for example at startup, and
+// still can't doesn't block the change; ListenProblems keeps reporting it.
 func (p *pipeline) applySettings(_ context.Context, old, next settings.Settings) error {
 	if p.listenOverridden {
 		return nil
@@ -210,6 +212,12 @@ func (p *pipeline) ListenProblems() []string {
 		out[i] = f.Reason()
 	}
 	return out
+}
+
+// RetryListen tries again to open the configured listen addresses that
+// could not be opened.
+func (p *pipeline) RetryListen() {
+	p.collector.RetryFailed()
 }
 
 // Listening returns the local addresses of the collector's sockets.

@@ -9,6 +9,7 @@ export const serverSetup: ExporterSetup = {
   ports: [2055, 4739, 6343],
   sflow_ports: [6343],
   suggested_port: 2055,
+  listen_problems: [],
 };
 
 /** Returns what the server would send for a MikroTik helper request. */

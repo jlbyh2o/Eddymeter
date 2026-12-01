@@ -160,3 +160,25 @@ func TestSettingsShowOverriddenListenAddrs(t *testing.T) {
 		t.Error("flow_listening or flow_listen_problems is null, want an empty list")
 	}
 }
+
+func TestSettingsCollectionSaveRetriesFailedPorts(t *testing.T) {
+	retries := 0
+	admin, _, _ := setupSettings(t, ServerInfo{RetryFlowListen: func() { retries++ }})
+
+	// Saving retries, even when nothing changed.
+	expectStatus(t, admin.do(http.MethodPut, "/api/settings/collection", `{"listen_addrs":["2055","4739"]}`), http.StatusOK)
+	if retries != 1 {
+		t.Errorf("retries after an unchanged save = %d, want 1", retries)
+	}
+	expectStatus(t, admin.do(http.MethodPut, "/api/settings/collection", `{"listen_addrs":["2056"]}`), http.StatusOK)
+	if retries != 2 {
+		t.Errorf("retries after a change = %d, want 2", retries)
+	}
+	// A rejected change doesn't.
+	expectStatus(t, admin.do(http.MethodPut, "/api/settings/collection", `{"listen_addrs":["2055","2055"]}`), http.StatusBadRequest)
+	// Other sections don't either.
+	expectStatus(t, admin.do(http.MethodPut, "/api/settings/organization", `{"name":"Example"}`), http.StatusOK)
+	if retries != 2 {
+		t.Errorf("retries = %d, want 2", retries)
+	}
+}

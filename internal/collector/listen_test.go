@@ -267,3 +267,107 @@ func TestListenAvailableWithNoAddressThatWorks(t *testing.T) {
 		t.Errorf("ListenAvailable after Run = %v, want an error", errs)
 	}
 }
+
+func TestSetListenKeepsAnAddressThatFailedAtStartup(t *testing.T) {
+	// Hold a port, as another program would.
+	held, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:0")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	busy := held.LocalAddr().(*net.UDPAddr).AddrPort()
+
+	s := newSink()
+	c, err := New(Config{Listen: []string{"127.0.0.1:0", busy.String()}, FlushInterval: 5 * time.Millisecond}, s, discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := c.ListenAvailable(); len(errs) != 1 {
+		t.Fatalf("ListenAvailable = %v, want one error", errs)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- c.Run(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Run = %v", err)
+		}
+	}()
+	first := c.Addrs()[0]
+
+	// Adding a port works even though the port that failed at startup
+	// still fails; that port stays configured and reported.
+	if err := c.SetListen([]string{"127.0.0.1:0", busy.String(), "127.0.0.1:0"}); err != nil {
+		t.Fatalf("SetListen with a port that failed at startup: %v", err)
+	}
+	addrs := c.Addrs()
+	if len(addrs) != 2 || addrs[0] != first {
+		t.Fatalf("Addrs = %v, want %v kept and a new port", addrs, first)
+	}
+	if f := c.ListenFailures(); len(f) != 1 || f[0].Addr != busy.String() {
+		t.Fatalf("ListenFailures = %v, want %v", f, busy)
+	}
+	if got := c.ListenConfig(); len(got) != 3 || got[1] != busy.String() {
+		t.Errorf("ListenConfig = %v, want the failed address kept", got)
+	}
+	expectRecords(t, s, addrs[1], 1, 1)
+
+	// A newly added port in use is still an error, and changes nothing.
+	other := busyPort(t)
+	err = c.SetListen([]string{"127.0.0.1:0", busy.String(), other.String()})
+	if listenErr, ok := errors.AsType[*ListenError](err); !ok || listenErr.Addr != other.String() {
+		t.Fatalf("SetListen with a new port in use = %v, want a ListenError for %v", err, other)
+	}
+	if got := c.Addrs(); !slices.Equal(got, addrs) {
+		t.Errorf("Addrs after a failed change = %v, want %v", got, addrs)
+	}
+	if f := c.ListenFailures(); len(f) != 1 || f[0].Addr != busy.String() {
+		t.Errorf("ListenFailures after a failed change = %v", f)
+	}
+
+	// Retrying while the port is held changes nothing.
+	if f := c.RetryFailed(); len(f) != 1 || f[0].Addr != busy.String() {
+		t.Fatalf("RetryFailed while the port is held = %v", f)
+	}
+	if got := c.Addrs(); !slices.Equal(got, addrs) {
+		t.Errorf("Addrs after a failed retry = %v, want %v", got, addrs)
+	}
+
+	// Once the port is free, a retry opens it, and it receives flows.
+	_ = held.Close()
+	if f := c.RetryFailed(); len(f) != 0 {
+		t.Fatalf("RetryFailed after the port was freed = %v, want none", f)
+	}
+	got := c.Addrs()
+	if len(got) != 3 || got[0] != first || got[1] != busy || got[2] != addrs[1] {
+		t.Fatalf("Addrs after the retry = %v, want [%v %v %v]", got, first, busy, addrs[1])
+	}
+	expectRecords(t, s, busy, 1, 2)
+	if f := c.RetryFailed(); len(f) != 0 {
+		t.Errorf("RetryFailed with nothing to retry = %v", f)
+	}
+}
+
+func TestSetListenDropsTheFailureOfARemovedAddress(t *testing.T) {
+	busy := busyPort(t)
+	c, err := New(Config{Listen: []string{"127.0.0.1:0", busy.String()}}, newSink(), discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := c.ListenAvailable(); len(errs) != 1 {
+		t.Fatalf("ListenAvailable = %v, want one error", errs)
+	}
+	// Removing the failed address clears its failure, so adding it back
+	// while it still fails is an error again.
+	if err := c.SetListen([]string{"127.0.0.1:0"}); err != nil {
+		t.Fatalf("SetListen: %v", err)
+	}
+	if f := c.ListenFailures(); len(f) != 0 {
+		t.Errorf("ListenFailures = %v, want none", f)
+	}
+	if err := c.SetListen([]string{"127.0.0.1:0", busy.String()}); err == nil {
+		t.Error("SetListen added a port in use")
+	}
+	closeAll(c.listeners)
+}

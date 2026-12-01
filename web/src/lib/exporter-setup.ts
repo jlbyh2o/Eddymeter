@@ -19,6 +19,8 @@ export interface ExporterSetup {
   sflow_ports: number[];
   /** The NetFlow and IPFIX port to suggest, or 0 if the collector isn't listening. */
   suggested_port: number;
+  /** Why configured ports are missing from `ports`, such as a port another program holds. */
+  listen_problems: string[];
 }
 
 /** RouterOS commands from /api/exporter-setup/mikrotik. */
