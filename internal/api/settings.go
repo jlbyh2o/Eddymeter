@@ -43,6 +43,7 @@ type ServerInfo struct {
 //	PUT /api/settings/collection       {"listen_addrs": ["2055", ":4739"], "sflow_listen_addrs": ["6343"]}
 //	PUT /api/settings/reference-data   {"geo_source": "dbip-lite"}
 //	PUT /api/settings/export           {"raw_row_cap": 1000000}
+//	PUT /api/settings/updates          {"check": true}
 //
 // A retention change without hourly_days keeps the current hourly retention,
 // and a collection change without sflow_listen_addrs the current sFlow ports.
@@ -75,6 +76,8 @@ func WithSettings(logger *slog.Logger, svc *settings.Service, info ServerInfo) O
 			updateSection(logger, info, svc.SetReferenceData))
 		rt.admin(http.MethodPut, "/api/settings/export",
 			updateSection(logger, info, svc.SetExport))
+		rt.admin(http.MethodPut, "/api/settings/updates",
+			updateSection(logger, info, svc.SetUpdates))
 	}
 }
 

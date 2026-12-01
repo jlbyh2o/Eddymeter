@@ -48,6 +48,7 @@ func TestSettingsAccess(t *testing.T) {
 		"/api/settings/collection":     `{"listen_addrs":["9995"]}`,
 		"/api/settings/reference-data": `{"geo_source":"dbip-lite"}`,
 		"/api/settings/export":         `{"raw_row_cap":5000}`,
+		"/api/settings/updates":        `{"check":false}`,
 	} {
 		expectStatus(t, viewer.do(http.MethodPut, path, payload), http.StatusForbidden)
 		expectStatus(t, anon.do(http.MethodPut, path, payload), http.StatusUnauthorized)
