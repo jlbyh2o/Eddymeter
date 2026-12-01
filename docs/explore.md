@@ -1,18 +1,19 @@
 # Explore
 
-The Explore page answers "who is using the network, and for what?" It is the
-page you land on after signing in. It shows traffic over time (or how it
-flows between dimensions, as a Sankey diagram) and a table of the top
-talkers for a time range, a filter, and the dimensions you group by.
+The Explore page answers "who is using the network, and for what?" Open it
+from the navigation, or from any widget on the [dashboard](dashboard.md). It
+shows traffic over time (or how it flows between dimensions, as a Sankey
+diagram) and a table of the top talkers for a time range, a filter, and the
+dimensions you group by.
 
 Everything on the page is in the URL, so you can bookmark a view or paste a
 link into a ticket or chat.
 
 ## Time range
 
-Pick a preset (last 15 minutes, hour, 24 hours, 7 days, or 30 days) or a
-custom range. Presets refresh every minute. Drag across the chart to zoom in
-on part of it; **Back to …** returns to the preset.
+Pick a preset (last 15 minutes, hour, 6 hours, 24 hours, 7 days, or 30
+days) or a custom range. Presets refresh every minute. Drag across the chart
+to zoom in on part of it; **Back to …** returns to the preset.
 
 Times are shown in the organization's time zone (see
 [Settings](settings.md)), or in your browser's time zone if none is set. A

@@ -128,7 +128,9 @@ components:
   table, or streams the matching flow records straight from ClickHouse to the
   download, up to a row cap (see [Export](explore.md#export)).
 - **API and UI:** a JSON API with session authentication, and a React
-  single-page app.
+  single-page app. The home dashboard is a set of ordinary Explore reports
+  that the app runs in parallel, so it needs no API of its own (see
+  [Dashboard](dashboard.md)).
 
 ## Storage
 
