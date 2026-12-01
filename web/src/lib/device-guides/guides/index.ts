@@ -4,6 +4,7 @@
 export { edgeos } from "./edgeos";
 export { mikrotik } from "./mikrotik";
 export { netflow } from "./netflow";
+export { openwrt } from "./openwrt";
 export { opnsense } from "./opnsense";
 export { pfsense } from "./pfsense";
 export { sflow } from "./sflow";

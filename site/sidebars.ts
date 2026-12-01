@@ -20,6 +20,7 @@ const sidebars: SidebarsConfig = {
       items: [
         "devices",
         { type: "doc", id: "exporters/mikrotik-routeros", label: "MikroTik RouterOS" },
+        { type: "doc", id: "exporters/openwrt", label: "OpenWrt" },
         "exporters/opnsense",
         "exporters/pfsense",
         { type: "doc", id: "exporters/ubiquiti-edgeos", label: "Ubiquiti EdgeRouter (EdgeOS)" },

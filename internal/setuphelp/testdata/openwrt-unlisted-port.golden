@@ -1,0 +1,25 @@
+# setup
+if command -v apk >/dev/null; then pkg=apk; add=add; else pkg=opkg; add=install; fi
+[ -x /usr/sbin/softflowd ] || { $pkg update && $pkg $add softflowd; }
+. /lib/functions/network.sh
+network_get_device lan_dev lan; lan_dev=${lan_dev:-br-lan}
+uci -q delete softflowd.eddymeter
+uci set softflowd.eddymeter=softflowd
+uci set softflowd.eddymeter.enabled='1'
+uci set softflowd.eddymeter.interface="$(cat /sys/class/net/$lan_dev/ifindex):$lan_dev"
+uci set softflowd.eddymeter.host_port='192.0.2.10:9995'
+uci set softflowd.eddymeter.export_version='10'
+uci set softflowd.eddymeter.timeout='maxlife=60'
+uci set softflowd.eddymeter.pid_file='/var/run/softflowd-eddymeter.pid'
+uci set softflowd.eddymeter.control_socket='/var/run/softflowd-eddymeter.ctl'
+uci commit softflowd
+/etc/init.d/softflowd enable
+/etc/init.d/softflowd restart
+# undo
+uci -q delete softflowd.eddymeter
+uci commit softflowd
+/etc/init.d/softflowd restart
+# verify
+uci show softflowd.eddymeter
+softflowctl -c /var/run/softflowd-eddymeter.ctl statistics
+uci show firewall | grep offloading

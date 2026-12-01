@@ -44,6 +44,7 @@ type Guide struct {
 var guides = []Guide{
 	EdgeOS,
 	MikroTik,
+	OpenWrt,
 }
 
 // LookupGuide returns the guide with the given ID.
