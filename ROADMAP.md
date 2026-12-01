@@ -1,62 +1,51 @@
 # Roadmap
 
-Eddymeter is in early development. This roadmap shows the planned order of
-work, not dates, and it may change. See [docs/architecture.md](docs/architecture.md)
-for the design.
+This roadmap shows what Eddymeter includes today and what is planned next. See
+[docs/architecture.md](docs/architecture.md) for how Eddymeter works under the
+hood.
 
-## Milestone 0: Foundation
+## Shipped
 
-- License, contribution guide, and DCO sign-off checks
-- Go and React project scaffold
-- CI: build, lint, tests, dependency license checks, automated dependency updates
-- Docker image and Docker Compose setup
-- Database migration framework for PostgreSQL and ClickHouse
+### Foundation
 
-## Milestone 1: First usable release
+- [x] License, contribution guide, and DCO sign-off checks
+- [x] Go and React project architecture
+- [x] CI: build, lint, tests, dependency license checks, automated dependency updates
+- [x] Docker image and Docker Compose deployment
+- [x] Automatic database migrations for PostgreSQL and ClickHouse
 
-- **Collection and devices:**
-  - NetFlow v5, v9, and IPFIX collection
-  - Automatic discovery of new exporters, with admin approval
-  - Setup helper with ready-to-paste MikroTik RouterOS v7 configuration
-- **Friendly names:**
-  - devices, interfaces, and subnet labels
-  - AS names, countries, services, and protocols
-- **Counting once:**
-  - Interface roles (WAN, LAN, ignore)
-  - Traffic direction
-  - Counting each conversation once
-- **Accounts and setup:**
-  - Local accounts with Admin and Viewer roles
-  - First-run setup wizard
-- **Explore page:**
-  - Visual filter builder and text filter language
-  - Traffic-over-time chart and Top-N table
-  - Shareable URLs
-- **Export:** CSV of summarized results and of raw flow records
+### Core collection & analysis
 
-## Milestone 2: Everyday use
+- [x] NetFlow v5, NetFlow v9, IPFIX, and sFlow v5 collection
+- [x] Automatic discovery of new exporters with admin approval
+- [x] Built-in setup helper with ready-to-paste MikroTik RouterOS v7 commands
+- [x] Friendly names for devices, interfaces, subnet labels, ASes, countries, services, and protocols
+- [x] Interface roles (WAN, LAN, ignore) and automatic traffic direction
+- [x] Local accounts with Admin and Viewer roles
+- [x] First-run setup wizard
+- [x] Home dashboard
+- [x] Explore page with visual filter builder, text filter language, charts, Sankey diagram, and shareable URLs
+- [x] Personal and shared saved views
+- [x] Hourly rollups for long time ranges
+- [x] CSV export of summarized results and raw flow records
 
-- Home dashboard
-- Saved views, personal and shared
-- Sankey diagram of who talks to whom
-- Hourly rollups for long time ranges
-- sFlow v5 collection
-- Optional SNMP polling for interface names
-- TOTP two-factor authentication
-- TLS certificate upload
-- "Update available" notice
-- Dark mode, following the system setting or chosen by each user
-- Layout that uses the full width of large screens
+### Operations & security
 
-## Milestone 3: Polish and operations
+- [x] Optional SNMP polling for interface names, descriptions, and speeds
+- [x] TOTP two-factor authentication
+- [x] TLS certificate upload
+- [x] "Update available" notice
+- [x] Dark mode (system-aware or per-user)
+- [x] Configuration backup and restore during setup
+- [x] Device health details (decode errors, duplicate-reporting checks)
+- [x] Disk usage estimates and retention guidance
+- [x] Optional DB-IP Lite, MaxMind GeoLite, IPinfo Lite, and IP2Location LITE reference data sources
+- [x] Audit log viewer
+- [x] Searchable user documentation site
 
-- Configuration backup, and restore during setup
-- Device health details (decode errors, duplicate-reporting hints)
-- Disk usage estimates and retention guidance
-- Optional MaxMind GeoLite2 and IPinfo data sources
-- Audit log viewer
-- User documentation
-- Setup guidance for more vendors
+## In progress
+
+- [ ] Setup guides for additional router, firewall, and switch vendors
 
 ## Ideas for later
 

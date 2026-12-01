@@ -1,103 +1,74 @@
 # Devices
 
-A device is a router or switch that sends flows to Eddymeter. It is
-identified by the source address of its export packets.
+A **device** is any router, firewall, or switch sending flow data to Eddymeter.
+Eddymeter identifies each device by the source IP address of its export
+packets.
 
-- A new exporter appears on the **Devices** page under **Waiting for
-  approval** a few seconds after its first packets arrive. Its flows are
-  discarded until an admin approves it and gives it a name.
-- An admin can **ignore** a device instead: its flows keep being discarded,
-  and it no longer waits for approval.
-- Deleting a device forgets it. If it is still sending, it comes back as a
-  new pending device.
+1. Point a router or switch at Eddymeter (see
+   [MikroTik RouterOS](exporters/mikrotik-routeros.md) or
+   [sFlow switches](exporters/sflow.md)).
+2. Within seconds, it appears on the **Devices** page under **Waiting for
+   approval**. Flows are discarded until an admin approves it and gives it a
+   name.
+3. Confirm each interface's role (**WAN** or **LAN**) on the device's page so
+   traffic directions and totals are accurate (see
+   [Interfaces and roles](interfaces.md)).
+
+You can also **ignore** a pending device to keep discarding its flows without
+cluttering the approval queue, or **delete** a device to forget it (it will
+reappear as pending if it keeps exporting).
 
 ![A device's page: its address, health, and flow rate history, with tabs for interfaces and SNMP](images/device-light.webp#gh-light-mode-only)
 ![A device's page: its address, health, and flow rate history, with tabs for interfaces and SNMP](images/device-dark.webp#gh-dark-mode-only)
 
-Setup guides: [MikroTik RouterOS](exporters/mikrotik-routeros.md) and
-[sFlow switches](exporters/sflow.md). Each device's interfaces need roles;
-see [Interfaces and roles](interfaces.md).
-
 ## Device health
 
-Device health tells you whether a device's data can be trusted: whether its
-flows arrive and decode, and whether any of its traffic is likely counted
-twice or in the wrong direction.
-
-### Status on the devices list
-
-Every approved device has a health status in the **Health** column:
+Every approved device gets a health status on the **Devices** list and a
+detailed **Health** card on its own page:
 
 | Status | Meaning |
 |---|---|
-| **OK** | Flows are arriving and no check found a problem. |
-| **Warning** | A collection problem in the last hour, or a counting check below found something. |
-| **Not receiving** | No packets from the device for 10 minutes or more. |
+| **OK** | Flows are arriving and no problems were detected. |
+| **Warning** | A decode/collection error occurred in the last hour, or a counting check flagged an issue. |
+| **Not receiving** | No packets have arrived from the device for 10 minutes or more. |
 
-Hover over or focus a status other than OK to see the reasons. Pending and
-ignored devices have no status, because their flows aren't stored.
+Hover over a non-OK status badge to see the exact reason.
 
-### Collection
+### Collection counters
 
-The **Health** card on a device's page shows:
-
-- **Packets** and **Flows**: export packets and flow records per second.
-- **Last packet**: when the latest packet arrived.
-- **Counters**, since the collector started tracking the device (when
-  Eddymeter started, or when the device resumed sending after an hour of
-  silence):
-  - **Decode errors**: packets that couldn't be decoded.
-  - **Unsupported packets**: packets of a protocol or version Eddymeter
-    doesn't decode, such as sFlow v4.
-  - **Template misses**: NetFlow v9 or IPFIX data that arrived before its
-    template. This is normal for a moment after the device or Eddymeter
-    restarts: the data is kept and decoded once the template arrives.
-  - **Dropped data sets**: data whose template never arrived, or didn't
-    match it.
-  - **Rejected templates**: templates ignored because the device sent too
-    many or used invalid template IDs.
-  - **Queue drops**: packets dropped because decoding fell behind.
-- **Latest problem**: the most recent error message, and when it happened.
-  A problem in the last hour makes the status Warning.
-- **Flow rate, last 24 hours**: flow records stored per second, in
-  5-minute steps. It is read from the stored flows, so it survives restarts
-  and shows gaps when the device stopped sending.
-- **Sampling rate, last 24 hours**: each sampling rate seen in the device's
-  records, how many records used it, and when it was last seen.
+The **Health** card shows live packet/flow rates, the 24-hour flow-rate chart,
+recent sampling rates, and error counters (decode errors, unsupported
+protocols, template misses, dropped data sets, rejected templates, and queue
+drops). Brief template misses right after a router or Eddymeter restart are
+normal—Eddymeter buffers those packets until the template arrives.
 
 ### Counting checks
 
-Eddymeter checks each approved device's recent traffic for signs that
-reports count it wrongly. The checks run over the last hour of traffic, at
-most once a minute, so a hint can take a minute to appear or go away. Hints
-about roles go away as soon as you set the role.
+Eddymeter periodically checks the last hour of traffic on each approved device
+for common setup mistakes that skew totals:
 
-| Hint | What it means | What to do |
+| Hint | What it means | How to fix it |
 |---|---|---|
-| **Interfaces carry traffic but have no role** | Traffic through these interfaces gets the direction *unknown*, so reports can't tell whether it is outbound, inbound, or internal, and leave it out of internet usage. If less than 1% of the device's traffic is affected, this is a note rather than a warning. | Give each interface a role. |
-| **No interface is marked WAN** | The device carries traffic between its interfaces, but none of them faces the internet. Eddymeter counts each conversation once where it crosses from a LAN to a WAN interface, so nothing counts as outbound or inbound. | Mark the interfaces that face the internet as WAN. |
-| **Conversations also reported by another device** | Another approved device reports many of the same conversations (same addresses, ports, and protocol in the same minute), so reports over both devices count them twice. Typical cause: a core switch and the edge router both export the same traffic. | Mark the interfaces facing the other device as Ignore on one of them, filter reports by device, or stop exporting from one of them. |
-| **Conversations reported twice** | The device reports the same conversation twice: on two interface pairs, or as two identical records (same interfaces, start time, and bytes). Typical cause: exporting flows both where traffic enters and where it leaves, on every interface. | Export flows in one direction only (ingress), or mark one side's interfaces as Ignore. |
-| **The sampling rate changed** | The device's records used one sampling rate earlier in the last day and another now: the old rate stopped before the new one started. Eddymeter scales traffic by each record's rate, so totals stay comparable, but their accuracy changed. | If you didn't change it, check the device's flow export settings. |
-| **Records use different sampling rates** (note) | Recent records use more than one rate. Some devices sample each interface at its own rate, which is fine. | Nothing, unless it's unexpected. |
+| **Interfaces carry traffic but have no role** | Traffic on unassigned interfaces gets the direction *unknown* and is omitted from internet totals. | Assign each active interface a role on the **Interfaces** tab. |
+| **No interface is marked WAN** | The device carries traffic, but nothing is marked as facing the internet, so outbound/inbound totals stay at zero. | Mark your internet-facing interface(s) as **WAN**. |
+| **Conversations also reported by another device** | Two approved devices (for example, a core switch and an edge router) are reporting the same traffic, causing double-counting. | Mark the overlapping interfaces as **Ignore** on one device, filter reports by device, or stop exporting from one of them. |
+| **Conversations reported twice** | One device exports the same conversation twice (usually both ingress and egress on every interface). | Export ingress only, or mark one side's interfaces as **Ignore**. |
+| **The sampling rate changed** | The device switched sampling rates during the last 24 hours. Totals remain scaled accurately, but precision changed. | Verify the change was intentional in the device's flow settings. |
+| **Records use different sampling rates** (note) | Multiple sampling rates are active (common when switches sample different port speeds at different rates). | No action needed unless unexpected. |
 
-A flow that the exporter splits into several records (for example every
-minute, with an active timeout) is not a duplicate: those records start at
-different times. Identical records are only compared for unsampled flows,
-because sampled records (sFlow) are single packets.
+<details>
+<summary>How duplicate-counting checks work</summary>
 
-The two duplicate checks look at a sample of about one conversation in 16,
-chosen by a hash of the conversation so every device samples the same ones.
-They warn only when at least 20 sampled conversations and 5% of the device's
-sampled conversations are affected. Conversations are compared from the LAN
-side: for records with post-NAT addresses, the post-NAT destination is used,
-so a router's record of inbound traffic matches a switch's record of the same
-packets behind it.
+Checks run at most once a minute over the last hour of traffic (role hints
+clear immediately when you assign a role). To keep overhead low, duplicate
+checks inspect a deterministic 1-in-16 sample of conversations and warn only
+when at least 20 sampled conversations and 5% of the device's traffic are
+affected. Comparisons use the LAN-side address (including post-NAT
+destinations), so a router's NATed record matches a switch behind it. Active
+flow timeouts that split a long connection into multiple records are not
+flagged as duplicates.
 
-### API
+</details>
 
-`GET /api/devices` includes a `health` object (`status` and `reasons`) for
-each approved device. `GET /api/devices/{id}/health` returns the full report:
-the device with its live counters, the flow-rate history (`flow_rate`), the
-sampling rates, and the hints, each with a `kind`, `severity` (`warning` or
-`note`), `title`, and `detail`.
+For programmatic access to device health, see
+[HTTP API](api.md#devices-and-health).

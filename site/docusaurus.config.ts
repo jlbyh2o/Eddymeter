@@ -11,6 +11,7 @@ const repo = "https://github.com/jlbyh2o/Eddymeter";
 const config: Config = {
   title: "Eddymeter",
   tagline: "Easy-to-use network flow analysis for business networks",
+  favicon: "img/logo.svg",
   url: "https://jlbyh2o.github.io",
   baseUrl: "/Eddymeter/",
   trailingSlash: false,
@@ -73,6 +74,10 @@ const config: Config = {
     },
     navbar: {
       title: "Eddymeter",
+      logo: {
+        alt: "Eddymeter",
+        src: "img/logo.svg",
+      },
       items: [
         { href: `${repo}/releases`, label: "Releases", position: "right" },
         { href: repo, label: "GitHub", position: "right" },

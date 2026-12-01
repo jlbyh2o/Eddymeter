@@ -1,8 +1,5 @@
 # Architecture
 
-> **Status:** Eddymeter is in early development. This document describes the
-> intended design; parts of it are not implemented yet and may change.
-
 Eddymeter collects flow data (NetFlow v5/v9, IPFIX, and sFlow) from routers
 and switches and turns it into fast, readable reports. It is built for typical
 business networks and runs as a small set of containers on a single machine.
