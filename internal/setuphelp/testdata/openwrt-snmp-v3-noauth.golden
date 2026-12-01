@@ -1,0 +1,33 @@
+# setup
+if command -v apk >/dev/null; then pkg=apk; add=add; else pkg=opkg; add=install; fi
+$pkg update && $pkg $add snmpd-ssl
+uci -q delete snmpd.eddymeter
+uci -q delete snmpd.eddymeter_v2c
+uci -q delete snmpd.eddymeter_view
+uci -q delete snmpd.eddymeter_access
+uci -q delete snmpd.eddymeter_v3
+uci set snmpd.general=snmpd
+[ "$(uci -q get snmpd.general.snmp_version)" = v3 ] || uci set snmpd.general.snmp_version='v1/v2c/v3'
+uci set snmpd.eddymeter_v3=v3
+uci set snmpd.eddymeter_v3.username='monitor'
+uci set snmpd.eddymeter_v3.allow_write='0'
+uci set snmpd.general.enabled='1'
+uci commit snmpd
+/etc/init.d/snmpd enable
+/etc/init.d/snmpd restart
+# restrict
+uci -q set snmpd.public.source='localhost'
+uci -q set snmpd.public6.source='localhost'
+uci commit snmpd
+/etc/init.d/snmpd restart
+# undo
+uci -q delete snmpd.eddymeter
+uci -q delete snmpd.eddymeter_v2c
+uci -q delete snmpd.eddymeter_view
+uci -q delete snmpd.eddymeter_access
+uci -q delete snmpd.eddymeter_v3
+uci commit snmpd
+/etc/init.d/snmpd restart
+# verify
+uci show snmpd | grep eddymeter
+grep -E '^(com2sec6?|rouser) ' /var/run/snmpd.conf

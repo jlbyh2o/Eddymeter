@@ -29,6 +29,7 @@ network, what they're talking to, and how much bandwidth it takes.
 
 - [Devices](devices.md) — approving exporters and reading device health
 - [MikroTik RouterOS](exporters/mikrotik-routeros.md) — quick IPFIX and SNMP setup for RouterOS v7
+- [OpenWrt](exporters/openwrt.md) — softflowd (IPFIX) and snmpd setup for OpenWrt 24.10 and 25.12
 - [OPNsense](exporters/opnsense.md) — NetFlow v9 export and the Net-SNMP plugin, set up in the web GUI
 - [pfSense](exporters/pfsense.md) — IPFIX export with the softflowd package, set up in the web GUI
 - [Ubiquiti EdgeRouter (EdgeOS)](exporters/ubiquiti-edgeos.md) — IPFIX and SNMP setup for EdgeOS 2.0 and 3.0
