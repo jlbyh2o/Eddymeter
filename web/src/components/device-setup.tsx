@@ -1,16 +1,28 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FlowPortProblems, GenericExporterGuidance } from "@/components/add-device";
+import { FlowPortProblems } from "@/components/add-device";
+import { DeviceGuideView } from "@/components/device-guide";
+import { DeviceTypePicker } from "@/components/device-type-picker";
 import { errorText, FormError } from "@/components/form-error";
-import { MikroTikSetupHelper } from "@/components/mikrotik-setup-helper";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  deviceGuides,
+  findGuide,
+  guideForDevice,
+  guideForVendorHint,
+} from "@/lib/device-guides/registry";
 import { type Device, devicesQueryKey } from "@/lib/devices";
-import { isMikroTik, setDeviceVendor, VENDOR_MIKROTIK } from "@/lib/exporter-setup";
+import { setDeviceVendor } from "@/lib/exporter-setup";
+
+/** The picker's value for a device whose type isn't one with a guide. */
+const OTHER = "other";
+
+/** Guides for a specific device type, which a device can be marked with. */
+const typedGuides = deviceGuides.filter((g) => g.vendorHint);
 
 /**
- * A device's setup instructions: the MikroTik helper for a device marked as
- * MikroTik, and general guidance otherwise. Admins can mark or unmark a
- * device as MikroTik.
+ * A device's setup instructions: the guide for the device's type, or the
+ * generic guide for the protocol it exports. Admins can set the device's
+ * type, which is stored as its vendor hint.
  */
 export function DeviceSetup({ device, canManage }: { device: Device; canManage: boolean }) {
   const queryClient = useQueryClient();
@@ -21,53 +33,40 @@ export function DeviceSetup({ device, canManage }: { device: Device; canManage: 
       return queryClient.invalidateQueries({ queryKey: devicesQueryKey });
     },
   });
-  const mikroTik = isMikroTik(device);
+  const typed = guideForVendorHint(device.vendor_hint);
+  const guide = guideForDevice(device);
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{mikroTik ? "MikroTik RouterOS setup" : "Setup"}</CardTitle>
-        <CardDescription>
-          {mikroTik
-            ? "Commands that send this router's Traffic Flow (IPFIX) to Eddymeter."
-            : "How to send this device's flows to Eddymeter."}
-        </CardDescription>
+        <CardTitle>{typed ? `${typed.label} setup` : "Setup"}</CardTitle>
+        <CardDescription>How to send this device's flows to Eddymeter.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <FormError message={errorText(vendor.error)} />
         {canManage && (
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            {mikroTik ? (
-              <>
-                <span className="text-muted-foreground">Marked as a MikroTik router.</span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={vendor.isPending}
-                  onClick={() => vendor.mutate("")}
-                >
-                  Not a MikroTik router
-                </Button>
-              </>
-            ) : (
-              <>
-                <span className="text-muted-foreground">
-                  Is this a MikroTik router? Mark it to see ready-to-paste RouterOS commands.
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={vendor.isPending}
-                  onClick={() => vendor.mutate(VENDOR_MIKROTIK)}
-                >
-                  Mark as MikroTik
-                </Button>
-              </>
-            )}
+          <div className="space-y-1.5">
+            <DeviceTypePicker
+              id={`device-${device.id}-type`}
+              value={typed?.id ?? OTHER}
+              guides={typedGuides}
+              extraItems={[{ value: OTHER, label: "Other or unknown" }]}
+              disabled={vendor.isPending}
+              onChange={(id) => {
+                const hint = findGuide(id)?.vendorHint ?? "";
+                if (hint !== device.vendor_hint) {
+                  vendor.mutate(hint);
+                }
+              }}
+            />
+            <p className="text-xs text-muted-foreground">
+              Set the device's type to see its own guide. Other devices get general guidance for the
+              protocol they export.
+            </p>
           </div>
         )}
         <FlowPortProblems />
-        {mikroTik ? <MikroTikSetupHelper /> : <GenericExporterGuidance />}
+        <DeviceGuideView guide={guide} />
       </CardContent>
     </Card>
   );

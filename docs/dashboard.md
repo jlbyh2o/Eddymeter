@@ -60,8 +60,8 @@ records or hourly totals match the Explore page exactly (see
 
 Until a router sends flows and an admin approves it, the dashboard says no
 flows have been recorded yet and links to the **Devices** page, where
-**Add a device** shows how to point a router at Eddymeter, with
-ready-to-paste commands for MikroTik RouterOS. If devices are approved but
+**Add a device** shows how to point a router at Eddymeter: choose the device
+type for its guide, with this server's address filled in. If devices are approved but
 none sent flows in the time range, the dashboard says so; check the devices
 or pick a longer range.
 

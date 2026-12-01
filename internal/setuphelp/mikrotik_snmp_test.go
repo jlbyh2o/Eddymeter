@@ -11,8 +11,6 @@ import (
 	"github.com/jlbyh2o/Eddymeter/internal/snmp"
 )
 
-var docAddr = netip.MustParseAddr("192.0.2.2")
-
 func TestMikroTikSNMPScriptGolden(t *testing.T) {
 	tests := []struct {
 		name string

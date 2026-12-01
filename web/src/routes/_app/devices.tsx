@@ -109,7 +109,10 @@ function DevicesPage() {
       )}
 
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        {/* Wide enough for a guide's longest commands (such as MikroTik's
+            /ip traffic-flow lines) on common screens; on smaller ones, the
+            commands scroll sideways inside their own box. */}
+        <DialogContent className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-3xl lg:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Add a device</DialogTitle>
             <DialogDescription>

@@ -42,13 +42,12 @@ import {
 import { UpdateNotice } from "@/components/update-notice";
 import { displayName, logout, type User } from "@/lib/auth";
 import { devicesQueryOptions } from "@/lib/devices";
+import { docsUrl } from "@/lib/links";
 import { type NavGroup, type NavItem, navItems, visibleNavGroups } from "@/lib/nav";
 import { settingsQueryOptions } from "@/lib/settings";
 import { ignoreShortcut } from "@/lib/shortcuts";
 import { setTheme, type Theme, themeOptions, useTheme } from "@/lib/theme";
 
-/** The user documentation site, built from docs/ in the repository. */
-const docsUrl = "https://jlbyh2o.github.io/Eddymeter/";
 const SIDEBAR_STORAGE_KEY = "eddymeter-sidebar-collapsed";
 
 const navIcons: Record<string, LucideIcon> = {

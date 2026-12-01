@@ -102,15 +102,26 @@ components:
     new pending device.
   - This keeps setup simple without accepting data from anything on the
     network.
-  - **Setup helpers.** The Devices page shows what to point an exporter at:
+  - **Device guides.** The Devices page shows what to point an exporter at:
     this server's addresses (from its network interfaces, best guess first)
     and the UDP ports the collector actually listens on; ports that couldn't
-    be opened are listed with the reason instead of offered. For MikroTik
-    RouterOS v7, it shows ready-to-paste commands to set up Traffic Flow
-    (IPFIX), check it, and undo it; the same helper appears on the page of
-    any device an admin marks as MikroTik. Other exporters get general
-    guidance. Eddymeter doesn't detect the vendor from flow data, because
-    IPFIX carries nothing that reliably identifies it.
+    be opened are listed with the reason instead of offered. The admin picks
+    a device type, and its guide shows how to set up export, check it, undo
+    it, and turn on SNMP, with the address and port filled in. Guides live
+    in a registry in the web UI (`web/src/lib/device-guides`, one file per
+    device type, grouped as routers and firewalls, switches, or generic).
+    A guide is either steps for a web interface, which are plain data, or a
+    command-line script, which `internal/setuphelp` writes on the server
+    (one `Guide` per device type, served at
+    `/api/exporter-setup/scripts/{id}` and, for SNMP, `.../{id}/snmp`) and
+    tests against golden files and the guide's docs page. Each guide shows
+    how well it is verified: tested on hardware, tested in a virtual
+    machine, or based on vendor documentation and untested. A device's
+    page shows the guide for the type an admin set (stored as its vendor
+    hint), or else the generic NetFlow/IPFIX or sFlow guide for the protocol
+    it exports. Eddymeter doesn't detect the vendor from flow data, because
+    IPFIX carries nothing that reliably identifies it. See
+    [Adding a device guide](adding-a-device-guide.md).
 - **Enricher:** adds facts that are true at the time of the flow: AS number
   and country for each address, and scaling by sampling rate (a record
   sampled 1 in 100 is stored with 100 times its bytes and packets).

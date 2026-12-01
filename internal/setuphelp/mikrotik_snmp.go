@@ -21,34 +21,8 @@ const (
 	DefaultSNMPUser = "eddymeter"
 )
 
-// MikroTikSNMPOptions configures MikroTikSNMPScript. Its credentials use
-// the names of internal/snmp. Empty secrets are written as placeholders.
-type MikroTikSNMPOptions struct {
-	// Addr is this server's address, as the router sees it: the only
-	// address the router answers SNMP requests from.
-	Addr netip.Addr
-	snmp.Credentials
-}
-
-// SNMPScript is a set of RouterOS commands that enable read-only SNMP.
-type SNMPScript struct {
-	// Setup adds a read-only community (for SNMPv3, a user) that only this
-	// server's address can use, and turns SNMP on. Pasting it again
-	// replaces the community rather than adding a second one.
-	Setup string
-	// Restrict limits RouterOS's default community (named "public" unless
-	// renamed; selected by its default flag, so a renamed one is found too)
-	// to the router itself and turns off its write access. Turning SNMP on
-	// otherwise lets any address read the router with it.
-	Restrict string
-	// Undo removes the community. SNMP stays on for other communities.
-	Undo string
-	// Verify prints the SNMP settings and communities.
-	Verify string
-	// Placeholders is true if the commands contain a placeholder for a
-	// community or key that wasn't entered.
-	Placeholders bool
-}
+// MikroTikSNMPOptions configures MikroTikSNMPScript.
+type MikroTikSNMPOptions = SNMPOptions
 
 // RouterOS names of the SNMPv3 protocols it supports. RouterOS v7 also
 // offers AES256, but which key localization it uses is not documented, so

@@ -2,7 +2,6 @@ package setuphelp
 
 import (
 	"fmt"
-	"net/netip"
 	"slices"
 	"strings"
 )
@@ -22,29 +21,17 @@ const (
 	MikroTikVersion = "ipfix"
 )
 
-// MikroTikOptions configures MikroTikScript.
-type MikroTikOptions struct {
-	// Addr is this server's address, as the router reaches it.
-	Addr netip.Addr
-	// Port is the UDP port the router sends to.
-	Port uint16
-	// ListenPorts are all the ports the collector listens on. Targets that
-	// point at Addr on any of them are replaced, so the router never sends
-	// Eddymeter the same flows twice. Port is always included.
-	ListenPorts []uint16
+// MikroTik is the guide for MikroTik RouterOS v7 routers.
+var MikroTik = Guide{
+	ID:       "mikrotik",
+	Docs:     "exporters/mikrotik-routeros.md",
+	Language: "routeros", //nolint:misspell // the code block language
+	Flow:     MikroTikScript,
+	SNMP:     MikroTikSNMPScript,
 }
 
-// Script is a set of RouterOS commands to paste into a terminal.
-type Script struct {
-	// Setup turns on Traffic Flow and sends it to this server. Pasting it
-	// again doesn't add a second target.
-	Setup string
-	// Undo stops sending flows to this server, and turns Traffic Flow off
-	// if no other targets remain.
-	Undo string
-	// Verify prints the Traffic Flow settings and targets.
-	Verify string
-}
+// MikroTikOptions configures MikroTikScript.
+type MikroTikOptions = FlowOptions
 
 // MikroTikScript returns RouterOS v7 commands that send Traffic Flow (IPFIX)
 // to this server.
@@ -55,7 +42,8 @@ type Script struct {
 // flow twice, without touching targets for other collectors. Traffic Flow
 // watches all interfaces: RouterOS reports each direction of a connection
 // once, with its input and output interfaces, so this doesn't duplicate
-// traffic.
+// traffic. Undo removes the same targets, and turns Traffic Flow off if no
+// other targets remain.
 func MikroTikScript(opts MikroTikOptions) (Script, error) {
 	if err := CheckAddress(opts.Addr); err != nil {
 		return Script{}, err

@@ -23,14 +23,14 @@ export interface ExporterSetup {
   listen_problems: string[];
 }
 
-/** RouterOS commands from /api/exporter-setup/mikrotik. */
-export interface MikroTikSetup {
+/** A device guide's commands, from /api/exporter-setup/scripts/{script}. */
+export interface ScriptSetup {
+  /** The script's ID, such as "mikrotik". */
+  guide: string;
   address: string;
   port: number;
   /** Whether the collector listens on port. */
   listening: boolean;
-  active_flow_timeout: string;
-  inactive_flow_timeout: string;
   setup: string;
   undo: string;
   verify: string;
@@ -42,24 +42,19 @@ export const exporterSetupQueryOptions = queryOptions({
   staleTime: 60_000,
 });
 
-export function mikroTikSetupQueryOptions(address: string, port: number) {
+/** The commands of a script guide (see ScriptGuide.script) for an address and port. */
+export function scriptSetupQueryOptions(script: string, address: string, port: number) {
   const params = new URLSearchParams({ address, port: String(port) });
   return queryOptions({
-    queryKey: ["exporter-setup", "mikrotik", address, port],
+    queryKey: ["exporter-setup", "scripts", script, address, port],
     queryFn: ({ signal }) =>
-      apiFetch<MikroTikSetup>(`/api/exporter-setup/mikrotik?${params}`, { signal }),
+      apiFetch<ScriptSetup>(`/api/exporter-setup/scripts/${encodeURIComponent(script)}?${params}`, {
+        signal,
+      }),
     staleTime: Number.POSITIVE_INFINITY,
     placeholderData: keepPreviousData,
     retry: false,
   });
-}
-
-/** The vendor hint of MikroTik RouterOS devices (internal/devices). */
-export const VENDOR_MIKROTIK = "MikroTik";
-
-/** Reports whether a device is marked as a MikroTik router. */
-export function isMikroTik(device: Pick<Device, "vendor_hint">): boolean {
-  return device.vendor_hint.toLowerCase() === VENDOR_MIKROTIK.toLowerCase();
 }
 
 /** Sets a device's vendor hint; an empty hint clears it. */

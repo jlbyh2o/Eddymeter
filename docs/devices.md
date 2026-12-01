@@ -4,9 +4,11 @@ A **device** is any router, firewall, or switch sending flow data to Eddymeter.
 Eddymeter identifies each device by the source IP address of its export
 packets.
 
-1. Point a router or switch at Eddymeter (see
-   [MikroTik RouterOS](exporters/mikrotik-routeros.md) or
-   [sFlow switches](exporters/sflow.md)).
+1. Point a router or switch at Eddymeter: open **Devices → Add a device** and
+   choose the device type for a guide with this server's address and port
+   filled in (see [MikroTik RouterOS](exporters/mikrotik-routeros.md) or
+   [sFlow switches](exporters/sflow.md)). If your device isn't listed, the
+   generic NetFlow/IPFIX and sFlow guides at the end of the list cover it.
 2. Within seconds, it appears on the **Devices** page under **Waiting for
    approval**. Flows are discarded until an admin approves it and gives it a
    name.

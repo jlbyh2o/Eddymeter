@@ -17,7 +17,7 @@ changed later in **Settings** or on the **Devices** page.
 | **3. Organization** | Sets your organization name and display time zone (pre-filled from your browser). |
 | **4. Collection** | Confirms the UDP flow ports (`2055`, `4739`, `6343`) and retention (30 days for flow records, 365 days for hourly totals). See [Storage](settings.md#storage). |
 | **5. Reference data** | Downloads free AS and country data (DB-IP Lite works with no account; MaxMind GeoLite, IPinfo Lite, and IP2Location LITE are also supported). Works offline too—AS and country fields simply show as unknown. |
-| **6. Add your first device** | Displays this server's IPs, active flow ports, and ready-to-paste MikroTik RouterOS commands. As soon as a router sends flows, approve it and give it a name. |
+| **6. Add your first device** | Shows the guide for the device type you choose, with this server's IPs and active flow ports filled in (ready-to-paste commands for MikroTik RouterOS). As soon as a router sends flows, approve it and give it a name. |
 | **7. Interfaces** | Confirms each interface's role (**WAN** for internet, **LAN** for internal networks). Eddymeter suggests roles automatically—click **Accept all suggestions** once interfaces appear (usually within a minute). |
 | **8. Done** | Reviews your setup and opens Eddymeter. |
 

@@ -14,21 +14,25 @@ import (
 
 // WithSNMP adds the SNMP API. Any signed-in user can see a device's SNMP
 // settings and poll status, which never include the community or keys;
-// changing, testing, and removing them is for admins, as is the MikroTik
-// helper, which echoes the secrets it is given.
+// changing, testing, and removing them is for admins, as are the commands
+// that enable SNMP on a device, which echo the secrets they are given.
 //
 //	GET    /api/devices/{id}/snmp                settings and the latest poll
 //	PUT    /api/devices/{id}/snmp                save settings; empty secrets keep the stored ones
 //	DELETE /api/devices/{id}/snmp                remove settings and stop polling
 //	POST   /api/devices/{id}/snmp/test           poll once with the given (unsaved) settings
-//	POST   /api/exporter-setup/mikrotik-snmp     RouterOS commands that enable read-only SNMP
+//	POST   /api/exporter-setup/scripts/{guide}/snmp
+//	                                             commands that enable read-only SNMP on a device;
+//	                                             guide is a setuphelp.Guide ID, such as "mikrotik"
+//	POST   /api/exporter-setup/mikrotik-snmp     the same for MikroTik RouterOS
 func WithSNMP(logger *slog.Logger, svc *snmp.Service) Option {
 	return func(rt *router) {
 		rt.user(http.MethodGet, "/api/devices/{id}/snmp", handleGetSNMP(logger, svc))
 		rt.admin(http.MethodPut, "/api/devices/{id}/snmp", handleSaveSNMP(logger, svc))
 		rt.admin(http.MethodDelete, "/api/devices/{id}/snmp", handleDeleteSNMP(logger, svc))
 		rt.admin(http.MethodPost, "/api/devices/{id}/snmp/test", handleTestSNMP(logger, svc))
-		rt.admin(http.MethodPost, "/api/exporter-setup/mikrotik-snmp", handleMikroTikSNMP(logger))
+		rt.admin(http.MethodPost, "/api/exporter-setup/scripts/{guide}/snmp", handleScriptSNMP(logger, ""))
+		rt.admin(http.MethodPost, "/api/exporter-setup/mikrotik-snmp", handleScriptSNMP(logger, setuphelp.MikroTik.ID))
 	}
 }
 
@@ -210,18 +214,19 @@ func handleTestSNMP(logger *slog.Logger, svc *snmp.Service) http.HandlerFunc {
 	}
 }
 
-// mikroTikSNMPRequest asks for RouterOS commands. Address is this server's
-// address as the router sees it; empty means the best guess. Empty secrets
-// are written as placeholders.
-type mikroTikSNMPRequest struct {
+// snmpScriptRequest asks for a guide's SNMP commands. Address is this
+// server's address as the device sees it; empty means the best guess.
+// Empty secrets are written as placeholders.
+type snmpScriptRequest struct {
 	Address string `json:"address"`
 	snmpSettingsRequest
 }
 
-type mikroTikSNMPResponse struct {
+type snmpScriptResponse struct {
 	Address string `json:"address"`
 	Setup   string `json:"setup"`
-	// Restrict limits RouterOS's default "public" community to the router.
+	// Restrict locks down the access the device grants by default, such as
+	// RouterOS's "public" community. It is empty if there is none.
 	Restrict string `json:"restrict"`
 	Undo     string `json:"undo"`
 	Verify   string `json:"verify"`
@@ -230,9 +235,20 @@ type mikroTikSNMPResponse struct {
 	Placeholders bool `json:"placeholders"`
 }
 
-func handleMikroTikSNMP(logger *slog.Logger) http.HandlerFunc {
+// handleScriptSNMP returns the SNMP commands of the guide with the given
+// ID, or, if id is empty, of the guide in the path.
+func handleScriptSNMP(logger *slog.Logger, id string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req mikroTikSNMPRequest
+		guideID := id
+		if guideID == "" {
+			guideID = r.PathValue("guide")
+		}
+		guide, ok := setuphelp.LookupGuide(guideID)
+		if !ok || guide.SNMP == nil {
+			writeJSON(w, http.StatusNotFound, errorResponse{Error: "there are no SNMP commands for this device type"})
+			return
+		}
+		var req snmpScriptRequest
 		if !decodeJSON(w, r, &req) {
 			return
 		}
@@ -256,7 +272,7 @@ func handleMikroTikSNMP(logger *slog.Logger) http.HandlerFunc {
 			addr = addrs[0].Addr
 		}
 		s := req.snmpSettingsRequest
-		script, err := setuphelp.MikroTikSNMPScript(setuphelp.MikroTikSNMPOptions{
+		script, err := guide.SNMP(setuphelp.SNMPOptions{
 			Addr: addr,
 			Credentials: snmp.Credentials{
 				Version: s.Version, Community: s.Community, SecurityLevel: s.SecurityLevel, Username: s.Username,
@@ -267,7 +283,7 @@ func handleMikroTikSNMP(logger *slog.Logger) http.HandlerFunc {
 			writeSetupError(w, logger, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, mikroTikSNMPResponse{
+		writeJSON(w, http.StatusOK, snmpScriptResponse{
 			Address: addr.String(), Setup: script.Setup, Restrict: script.Restrict,
 			Undo: script.Undo, Verify: script.Verify, Placeholders: script.Placeholders,
 		})

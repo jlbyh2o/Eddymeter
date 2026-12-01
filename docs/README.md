@@ -52,3 +52,4 @@ network, what they're talking to, and how much bandwidth it takes.
 
 - [HTTP API](api.md) — JSON endpoints used by the web UI and scripts
 - [Architecture](architecture.md) — how Eddymeter works under the hood
+- [Adding a device guide](adding-a-device-guide.md) — contributing setup instructions for another router, firewall, or switch

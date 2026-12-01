@@ -385,8 +385,8 @@ export function DeviceStep({ onBack, onNext }: StepProps) {
         <CardHeader>
           <CardTitle>Point a router at Eddymeter</CardTitle>
           <CardDescription>
-            Configure your router to send flows to this server. For a MikroTik router, Eddymeter
-            writes the commands for you.
+            Configure your router to send flows to this server. Choose your device to see how, with
+            this server's address filled in.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -1,0 +1,87 @@
+name: Device guide problem
+description: A device guide didn't work for your router, firewall, or switch, or worked and you can confirm it.
+title: "Device guide: "
+labels: [device-guide]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting how a device guide worked for you. Most guides
+        are written from vendor documentation, so reports from real devices
+        are how they get fixed and marked as tested.
+
+        Don't include passwords, SNMP communities or keys, or other secrets
+        from your device's configuration.
+  - type: input
+    id: guide
+    attributes:
+      label: Guide
+      description: The device type you picked in Add a device, such as "MikroTik RouterOS".
+    validations:
+      required: true
+  - type: input
+    id: vendor
+    attributes:
+      label: Vendor
+      placeholder: e.g. MikroTik
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: e.g. RB5009UG+S+IN
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware or OS version
+      placeholder: e.g. RouterOS 7.20
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Eddymeter version
+      description: Shown in the web UI, or run `docker compose exec eddymeter /eddymeter version`.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What went wrong?
+      description: |
+        Which step failed, and what you saw: an error from the device, no
+        device showing up in Eddymeter, wrong interface names, totals that
+        look too high or too low, and so on. If the guide worked, say so;
+        that helps too.
+    validations:
+      required: true
+  - type: textarea
+    id: changes
+    attributes:
+      label: What fixed it (if anything)
+      description: Commands or settings you had to change to make it work.
+      render: text
+  - type: textarea
+    id: capture
+    attributes:
+      label: Capture of the device's exports (optional)
+      description: |
+        A short capture of what the device sends helps fix decoding problems.
+        Record a minute or two on the Eddymeter host with
+        `tcpdump -i any -w device.pcap udp port 2055 and host <device address>`,
+        using the port the device sends to. Developers can use
+        `flowreplay record` instead (see CONTRIBUTING.md).
+
+        **A capture contains your network's IP addresses.** If you don't want
+        to share them publicly, say so here and a maintainer will arrange to
+        receive it privately instead. Otherwise, zip the file and attach it.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for this device and this hasn't been reported yet.
+          required: true

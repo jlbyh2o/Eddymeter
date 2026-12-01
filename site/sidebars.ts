@@ -43,7 +43,7 @@ const sidebars: SidebarsConfig = {
       label: "Reference",
       collapsible: true,
       collapsed: true,
-      items: ["api", "architecture"],
+      items: ["api", "architecture", "adding-a-device-guide"],
     },
   ],
 };

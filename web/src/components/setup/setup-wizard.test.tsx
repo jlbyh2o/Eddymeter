@@ -17,6 +17,7 @@ import type { StorageReport } from "@/lib/storage";
 import { device } from "@/test/devices";
 import { exporterSetupFetch } from "@/test/exporter-setup";
 import { deviceInterface, suggestedWAN } from "@/test/interfaces";
+import { pickOption } from "@/test/select";
 import { emptyStorageReport, storageReport } from "@/test/storage";
 import { SetupWizard } from "./setup-wizard";
 
@@ -419,7 +420,8 @@ describe("SetupWizard", () => {
     expect(await screen.findByText("Waiting for the first flows…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
     expect(screen.getByText(/Without an approved device/)).toBeInTheDocument();
-    // The MikroTik helper shows this server's address.
+    // The MikroTik guide shows this server's address.
+    await pickOption("Device type", "MikroTik RouterOS");
     expect(await screen.findAllByText(/192\.0\.2\.10/)).not.toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));

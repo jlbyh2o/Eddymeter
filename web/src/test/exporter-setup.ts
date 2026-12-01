@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ExporterSetup, MikroTikSetup } from "@/lib/exporter-setup";
+import type { ExporterSetup, ScriptSetup } from "@/lib/exporter-setup";
 
 export const serverSetup: ExporterSetup = {
   addresses: [
@@ -12,14 +12,13 @@ export const serverSetup: ExporterSetup = {
   listen_problems: [],
 };
 
-/** Returns what the server would send for a MikroTik helper request. */
-export function mikroTikSetup(address: string, port: number): MikroTikSetup {
+/** Returns what the server would send for a MikroTik script request. */
+export function mikroTikSetup(address: string, port: number): ScriptSetup {
   return {
+    guide: "mikrotik",
     address,
     port,
     listening: true,
-    active_flow_timeout: "1m",
-    inactive_flow_timeout: "15s",
     setup: `/ip traffic-flow target add dst-address=${address} port=${port} version=ipfix\n`,
     undo: `/ip traffic-flow target remove [find dst-address=${address}]\n`,
     verify: "/ip traffic-flow print\n",
@@ -39,7 +38,7 @@ export function exporterSetupFetch(
     if (url.pathname === "/api/exporter-setup") {
       return Response.json(serverSetup);
     }
-    if (url.pathname === "/api/exporter-setup/mikrotik") {
+    if (url.pathname === "/api/exporter-setup/scripts/mikrotik") {
       const address = url.searchParams.get("address") ?? "";
       if (address === "127.0.0.1") {
         return Response.json(
