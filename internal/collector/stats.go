@@ -102,18 +102,22 @@ type exporterError struct {
 	at      time.Time
 }
 
-// minErrorInterval is how often an exporter's latest problem is replaced by
-// the same kind of problem, so a flood of bad packets doesn't allocate a
-// new message for each one.
+// minErrorInterval is how often an exporter's latest problem is replaced,
+// so a flood of bad packets doesn't build and store a message for each one.
 const minErrorInterval = time.Second
 
-// noteError records message as the exporter's latest problem.
-func (e *exporter) noteError(message string, at time.Time) {
-	if last := e.lastError.Load(); last != nil && last.message == message && at.Sub(last.at) < minErrorInterval {
+// noteError records the message returned by message as the exporter's
+// latest problem, unless one was recorded less than minErrorInterval
+// before. message is called only when it is recorded.
+func (e *exporter) noteError(at time.Time, message func() string) {
+	if last := e.lastError.Load(); last != nil && at.Sub(last.at) < minErrorInterval && at.Sub(last.at) >= 0 {
 		return
 	}
-	e.lastError.Store(&exporterError{message: message, at: at.UTC()})
+	e.lastError.Store(&exporterError{message: message(), at: at.UTC()})
 }
+
+// constMessage returns a function that returns msg, for noteError.
+func constMessage(msg string) func() string { return func() string { return msg } }
 
 func (e *exporter) stats() ExporterStats {
 	version := e.version.Load()

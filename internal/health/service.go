@@ -55,9 +55,14 @@ type Service struct {
 	opts Options
 	log  *slog.Logger
 
-	// mu serializes runs of the traffic checks and guards checks.
-	mu     sync.Mutex
-	checks *checkResult
+	// read runs the traffic checks; nil without ClickHouse.
+	read func(ctx context.Context, ids []uint32, now time.Time) (map[uint32]*deviceData, error)
+
+	// mu guards checks, the latest run of the traffic checks, and
+	// refreshing, which is closed when the run in progress ends.
+	mu         sync.Mutex
+	checks     *checkResult
+	refreshing chan struct{}
 }
 
 // checkResult is one run of the traffic checks.
@@ -85,7 +90,13 @@ func New(opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	return &Service{opts: opts, log: opts.Logger.With(slog.String("component", "health"))}
+	s := &Service{opts: opts, log: opts.Logger.With(slog.String("component", "health"))}
+	if opts.Conn != nil {
+		s.read = func(ctx context.Context, ids []uint32, now time.Time) (map[uint32]*deviceData, error) {
+			return readChecks(ctx, opts.Conn, ids, now)
+		}
+	}
+	return s
 }
 
 // Summaries returns the status of every approved device, by ID. Devices
@@ -103,7 +114,7 @@ func (s *Service) Summaries(ctx context.Context) (map[uint32]Summary, error) {
 		if v.Status != devices.StatusApproved {
 			continue
 		}
-		sum, _ := evaluate(v, s.ifaces(v.ID), checks.forDevice(v.ID), names, now)
+		sum, _ := evaluate(v, s.ifaces(v.ID), checks.forDevice(v.ID), checks.failed(), names, now)
 		out[v.ID] = sum
 	}
 	return out, nil
@@ -131,12 +142,12 @@ func (s *Service) Report(ctx context.Context, id uint32) (Report, error) {
 	now := s.opts.Now().UTC()
 	r := Report{Device: v}
 	if v.Status != devices.StatusApproved {
-		r.Summary, r.Hints = evaluate(v, nil, nil, nil, now)
+		r.Summary, r.Hints = evaluate(v, nil, nil, false, nil, now)
 		return r, nil
 	}
 
 	checks := s.runChecks(ctx, views)
-	r.Summary, r.Hints = evaluate(v, s.ifaces(id), checks.forDevice(id), deviceNames(views), now)
+	r.Summary, r.Hints = evaluate(v, s.ifaces(id), checks.forDevice(id), checks.failed(), deviceNames(views), now)
 	if checks != nil {
 		r.CheckedAt = checks.at
 		r.Since = checks.at.Add(-HintWindow)
@@ -164,11 +175,16 @@ func (s *Service) ifaces(id uint32) []interfaces.Interface {
 	return s.opts.Interfaces.ListDevice(id)
 }
 
-// runChecks returns the traffic checks for the approved devices in views,
-// running them again if the cached run is older than CacheFor or misses a
-// device. It returns nil without a ClickHouse connection.
+// runChecks returns the traffic checks for the approved devices in views.
+// It returns nil without a ClickHouse connection, or if ctx ends while it
+// waits for the first run.
+//
+// Requests never run the queries themselves: when the cached run is older
+// than CacheFor, one background run starts and requests keep getting the
+// cached run meanwhile. Only a request for a device the cached run doesn't
+// cover, such as one just approved, waits for the new run.
 func (s *Service) runChecks(ctx context.Context, views []devices.View) *checkResult {
-	if s.opts.Conn == nil {
+	if s.read == nil {
 		return nil
 	}
 	var ids []uint32
@@ -179,28 +195,57 @@ func (s *Service) runChecks(ctx context.Context, views []devices.View) *checkRes
 	}
 
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	now := s.opts.Now().UTC()
-	if c := s.checks; c != nil && now.Sub(c.at) < s.opts.CacheFor && now.Sub(c.at) >= 0 && c.covers(ids) {
+	c := s.checks
+	covered := c != nil && c.covers(ids)
+	if covered && now.Sub(c.at) < s.opts.CacheFor && now.Sub(c.at) >= 0 {
+		s.mu.Unlock()
 		return c
 	}
-	if len(ids) == 0 {
-		return &checkResult{at: now}
+	if s.refreshing == nil {
+		done := make(chan struct{})
+		s.refreshing = done
+		// The run outlives the request that started it.
+		go s.refresh(context.WithoutCancel(ctx), ids, done)
 	}
-	qctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.opts.QueryTimeout)
-	defer cancel()
-	data, err := readChecks(qctx, s.opts.Conn, ids, now)
-	if err != nil {
-		s.logError(err)
+	done := s.refreshing
+	s.mu.Unlock()
+	if covered {
+		return c
 	}
-	c := &checkResult{at: now, ids: make(map[uint32]struct{}, len(ids)), devices: data, err: err}
+	select {
+	case <-done:
+	case <-ctx.Done():
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.checks
+}
+
+// refresh runs the traffic checks for ids, caches the result, and closes
+// done.
+func (s *Service) refresh(ctx context.Context, ids []uint32, done chan struct{}) {
+	now := s.opts.Now().UTC()
+	c := &checkResult{at: now, ids: make(map[uint32]struct{}, len(ids))}
 	for _, id := range ids {
 		c.ids[id] = struct{}{}
 	}
-	// A failed run is cached too, so a ClickHouse outage doesn't make every
-	// request wait for a query timeout.
+	if len(ids) > 0 {
+		ctx, cancel := context.WithTimeout(ctx, s.opts.QueryTimeout)
+		c.devices, c.err = s.read(ctx, ids, now)
+		cancel()
+		if c.err != nil {
+			s.logError(c.err)
+		}
+	}
+	s.mu.Lock()
+	// A failed run is cached too, so a ClickHouse outage doesn't start a
+	// run for every request.
 	s.checks = c
-	return c
+	s.refreshing = nil
+	s.mu.Unlock()
+	close(done)
 }
 
 func (c *checkResult) covers(ids []uint32) bool {
@@ -211,6 +256,9 @@ func (c *checkResult) covers(ids []uint32) bool {
 	}
 	return true
 }
+
+// failed reports whether the checks ran and failed.
+func (c *checkResult) failed() bool { return c != nil && c.err != nil }
 
 // forDevice returns what the checks found for a device: nil if they didn't
 // run, and empty data if the device had no traffic.

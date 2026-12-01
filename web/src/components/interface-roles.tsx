@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatAgo } from "@/lib/devices";
+import { devicesQueryKey, formatAgo } from "@/lib/devices";
 import {
   acceptRoleSuggestions,
   clearInterfaceRole,
@@ -67,11 +67,17 @@ export function InterfaceRoles({
   const interfaces = query.data ?? [];
   const summary = summarizeRoles(interfaces);
 
+  // Device health depends on roles and names, so it refreshes too.
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: interfacesQueryKey }),
+      queryClient.invalidateQueries({ queryKey: devicesQueryKey }),
+    ]);
   const replace = (updated: DeviceInterface) => {
     queryClient.setQueryData(deviceInterfacesQueryKey(deviceId), (old: DeviceInterface[] = []) =>
       old.map((iface) => (iface.ifindex === updated.ifindex ? updated : iface)),
     );
-    return queryClient.invalidateQueries({ queryKey: interfacesQueryKey });
+    return refresh();
   };
   const roleChange = useMutation({
     mutationFn: ({ ifindex, role }: { ifindex: number; role: InterfaceRole | null }) =>
@@ -84,7 +90,7 @@ export function InterfaceRoles({
     mutationFn: () => acceptRoleSuggestions(deviceId),
     onSuccess: (result) => {
       queryClient.setQueryData(deviceInterfacesQueryKey(deviceId), result.interfaces);
-      return queryClient.invalidateQueries({ queryKey: interfacesQueryKey });
+      return refresh();
     },
   });
 

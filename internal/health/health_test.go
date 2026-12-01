@@ -59,7 +59,7 @@ func TestEvaluateStatus(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sum, _ := evaluate(tt.view, nil, tt.data, nil, testNow)
+			sum, _ := evaluate(tt.view, nil, tt.data, false, nil, testNow)
 			if sum.Status != tt.want || strings.Join(sum.Reasons, "|") != strings.Join(tt.reasons, "|") {
 				t.Errorf("evaluate = %+v, want %s %q", sum, tt.want, tt.reasons)
 			}
@@ -170,8 +170,8 @@ func TestDuplicateHints(t *testing.T) {
 			want: []HintKind{HintOverlappingDevices, HintOverlappingDevices},
 		},
 		{name: "too few samples", d: duplicateStats{sampled: 30, shared: map[uint32]uint64{2: 19}}},
-		{name: "too small a share", d: duplicateStats{sampled: 100_000, shared: map[uint32]uint64{2: 4000}, twoPairs: 4000}},
-		{name: "two pairs", d: duplicateStats{sampled: 1000, twoPairs: 500}, want: []HintKind{HintDuplicateRecords}},
+		{name: "too small a share", d: duplicateStats{sampled: 100_000, shared: map[uint32]uint64{2: 4000}, twice: 4000}},
+		{name: "two pairs", d: duplicateStats{sampled: 1000, twice: 500}, want: []HintKind{HintDuplicateRecords}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -192,8 +192,13 @@ func TestDuplicateHints(t *testing.T) {
 }
 
 func TestSamplingHints(t *testing.T) {
-	rate := func(r uint32, last time.Duration) SamplingRate {
-		return SamplingRate{Rate: r, Records: 10, LastSeen: testNow.Add(-last)}
+	// rate is used from first until last before testNow.
+	rate := func(r uint32, last time.Duration, first ...time.Duration) SamplingRate {
+		f := last + time.Minute
+		if len(first) > 0 {
+			f = first[0]
+		}
+		return SamplingRate{Rate: r, Records: 10, FirstSeen: testNow.Add(-f), LastSeen: testNow.Add(-last)}
 	}
 	tests := []struct {
 		name   string
@@ -204,7 +209,7 @@ func TestSamplingHints(t *testing.T) {
 		{name: "none"},
 		{name: "one rate", rates: []SamplingRate{rate(1, time.Minute)}},
 		{
-			name: "changed", rates: []SamplingRate{rate(1000, time.Minute), rate(1, 3*time.Hour)},
+			name: "changed", rates: []SamplingRate{rate(1000, time.Minute, 2*time.Hour), rate(1, 3*time.Hour, 20*time.Hour)},
 			want: []HintKind{HintSamplingChanged}, detail: "used to be sampled 1 in 1 (unsampled) and are now sampled 1 in 1000",
 		},
 		{
@@ -213,10 +218,15 @@ func TestSamplingHints(t *testing.T) {
 		},
 		{
 			name:  "changed and mixed",
-			rates: []SamplingRate{rate(512, time.Minute), rate(256, 2*time.Minute), rate(1, 5*time.Hour)},
+			rates: []SamplingRate{rate(512, time.Minute, time.Hour), rate(256, 2*time.Minute, time.Hour), rate(1, 5*time.Hour)},
 			want:  []HintKind{HintSamplingChanged, HintSamplingMixed},
 		},
 		{name: "only old rates", rates: []SamplingRate{rate(512, 2*time.Hour), rate(256, 3*time.Hour)}},
+		{
+			// Two interfaces with their own rates; one went quiet.
+			name:  "a rate in use at the same time stopped",
+			rates: []SamplingRate{rate(1000, time.Minute, 20*time.Hour), rate(100, 3*time.Hour, 20*time.Hour)},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -235,10 +245,10 @@ func TestEvaluateOrdersWarningsFirst(t *testing.T) {
 	ifaces := []interfaces.Interface{iface(1, 1, "a", interfaces.RoleWAN), iface(1, 2, "b", interfaces.RoleLAN)}
 	data := &deviceData{
 		traffic:    []pairTraffic{{2, 1, 100}},
-		duplicates: duplicateStats{sampled: 1000, twoPairs: 500},
+		duplicates: duplicateStats{sampled: 1000, twice: 500},
 		sampling:   []SamplingRate{{Rate: 2, LastSeen: testNow}, {Rate: 4, LastSeen: testNow}},
 	}
-	sum, hints := evaluate(receiving(), ifaces, data, nil, testNow)
+	sum, hints := evaluate(receiving(), ifaces, data, false, nil, testNow)
 	if got := kinds(hints); len(got) != 2 || got[0] != HintDuplicateRecords || got[1] != HintSamplingMixed {
 		t.Errorf("hints %v", got)
 	}

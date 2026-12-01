@@ -190,7 +190,9 @@ function HealthDetails({ health }: { health: DeviceHealth }) {
           )}
           {!health.checks_failed && health.hints.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              No problems found in the last hour's traffic.
+              {health.checked_at
+                ? "No problems found in the last hour's traffic."
+                : "The traffic checks haven't run yet."}
             </p>
           )}
           {health.hints.length > 0 && (

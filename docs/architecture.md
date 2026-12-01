@@ -370,7 +370,7 @@ reports.
 To catch the problems roles can't fix on their own, each device's health
 card checks its recent traffic for interfaces carrying traffic without a
 role, a device with no WAN interface, conversations reported by two devices
-or on two interface pairs of one device, and sampling-rate changes. See
+or twice by one device, and sampling-rate changes. See
 [Device health](devices.md#counting-checks).
 
 ## Filtering

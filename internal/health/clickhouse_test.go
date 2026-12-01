@@ -85,13 +85,14 @@ type row struct {
 	bytes        uint64
 	samplingRate uint32
 	protocol     uint8
+	flowStart    time.Time
 }
 
 func insert(t *testing.T, conn driver.Conn, rows []row) {
 	t.Helper()
 	batch, err := conn.PrepareBatch(context.Background(), "INSERT INTO flows"+
 		" (time_received, device_id, in_if, out_if, src_addr, dst_addr, nat_dst_addr,"+
-		" src_port, dst_port, nat_dst_port, protocol, bytes, packets, sampling_rate)")
+		" src_port, dst_port, nat_dst_port, protocol, bytes, packets, sampling_rate, flow_start)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,8 +111,12 @@ func insert(t *testing.T, conn driver.Conn, rows []row) {
 		if proto == 0 {
 			proto = 6
 		}
+		start := r.flowStart
+		if start.IsZero() {
+			start = r.at.Add(-30 * time.Second)
+		}
 		if err := batch.Append(r.at, r.device, r.inIf, r.outIf, v6(r.src), v6(r.dst), v6(r.natDst),
-			r.srcPort, r.dstPort, r.natDstPort, proto, r.bytes, uint64(1), rate); err != nil {
+			r.srcPort, r.dstPort, r.natDstPort, proto, r.bytes, uint64(1), rate, start); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -220,6 +225,27 @@ func TestChecksWithClickHouse(t *testing.T) {
 		r.inIf, r.outIf = 3, 2
 		rows = append(rows, r)
 	}
+	// Device 6 reports every conversation twice with the same interfaces:
+	// identical records, as from exporting both ingress and egress.
+	same := conversations(400, 6, recent)
+	for i := range same {
+		same[i].srcPort += 30000
+	}
+	rows = append(rows, same...)
+	rows = append(rows, same...)
+	// Device 7 splits each conversation into two records with different
+	// start times, as an active timeout does; and device 8 is sampled, so
+	// equal records are different packets. Neither is a duplicate.
+	split := conversations(400, 7, recent)
+	sampled := conversations(400, 8, recent)
+	for i := range split {
+		split[i].srcPort += 40000
+		sampled[i].srcPort += 50000
+		sampled[i].samplingRate = 1000
+		rows = append(rows, split[i], sampled[i], sampled[i])
+		split[i].flowStart = recent.Add(-5 * time.Second)
+		rows = append(rows, split[i])
+	}
 	// Device 4 is quiet and stopped sending a day ago.
 	insert(t, conn, rows)
 
@@ -229,6 +255,9 @@ func TestChecksWithClickHouse(t *testing.T) {
 		approved(3, "Lab Router", now),
 		approved(4, "Old Router", now.Add(-26*time.Hour)),
 		{Device: devices.Device{ID: 5, Status: devices.StatusPending, Addr: netip.MustParseAddr("192.0.2.5"), LastSeen: now}},
+		approved(6, "Both Ways", now),
+		approved(7, "Split", now),
+		approved(8, "Sampled", now),
 	}
 	ifaces := fakeInterfaces{
 		1: {iface(1, 1, "ether1", interfaces.RoleWAN), iface(1, 2, "bridge", interfaces.RoleLAN), iface(1, 6, "wlan9", "")},
@@ -244,8 +273,8 @@ func TestChecksWithClickHouse(t *testing.T) {
 		t.Fatalf("Summaries: %v", err)
 	}
 	t.Logf("checks took %v", time.Since(start))
-	if len(sums) != 4 {
-		t.Errorf("summaries %+v, want the four approved devices", sums)
+	if len(sums) != 7 {
+		t.Errorf("summaries %+v, want the seven approved devices", sums)
 	}
 	if s := sums[4]; s.Status != StatusNotReceiving {
 		t.Errorf("device 4: %+v, want not receiving", s)
@@ -320,6 +349,16 @@ func TestChecksWithClickHouse(t *testing.T) {
 		t.Errorf("report 3: hints %v", kinds(r3.Hints))
 	}
 
+	for id, want := range map[uint32]bool{6: true, 7: false, 8: false} {
+		r, err := svc.Report(ctx, id)
+		if err != nil {
+			t.Fatalf("Report(%d): %v", id, err)
+		}
+		if got := hasKind(r.Hints, HintDuplicateRecords) != nil; got != want {
+			t.Errorf("device %d: duplicate hint %v, want %v; hints %v", id, got, want, kinds(r.Hints))
+		}
+	}
+
 	// A pending device gets no checks.
 	r5, err := svc.Report(ctx, 5)
 	if err != nil || len(r5.Hints) != 0 || r5.FlowRate != nil || !r5.CheckedAt.IsZero() {
@@ -357,8 +396,8 @@ func TestChecksQueryError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Report: %v", err)
 	}
-	if !r.ChecksFailed || r.Status != StatusOK || len(r.Hints) != 0 {
-		t.Errorf("report %+v, want OK with failed checks", r)
+	if !r.ChecksFailed || r.Status != StatusWarning || len(r.Hints) != 0 || len(r.Reasons) != 1 {
+		t.Errorf("report %+v, want a warning about the failed checks", r)
 	}
 	if len(r.FlowRate) != 288 {
 		t.Errorf("%d flow-rate points, want 288", len(r.FlowRate))

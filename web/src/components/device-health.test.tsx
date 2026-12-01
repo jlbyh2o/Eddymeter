@@ -180,6 +180,13 @@ describe("DeviceHealthCard", () => {
     expect(screen.getByText("No problems found in the last hour's traffic.")).toBeInTheDocument();
   });
 
+  it("doesn't claim the traffic is fine before the checks run", async () => {
+    await renderCard(
+      report({ status: "ok", reasons: [], hints: [], checked_at: null, since: null }),
+    );
+    expect(screen.getByText("The traffic checks haven't run yet.")).toBeInTheDocument();
+  });
+
   it("reports failed checks", async () => {
     await renderCard(report({ hints: [], checks_failed: true }));
     expect(screen.getByText(/The traffic checks couldn't run/)).toBeInTheDocument();

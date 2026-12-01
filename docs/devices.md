@@ -74,9 +74,14 @@ about roles go away as soon as you set the role.
 | **Interfaces carry traffic but have no role** | Traffic through these interfaces gets the direction *unknown*, so reports can't tell whether it is outbound, inbound, or internal, and leave it out of internet usage. If less than 1% of the device's traffic is affected, this is a note rather than a warning. | Give each interface a role. |
 | **No interface is marked WAN** | The device carries traffic between its interfaces, but none of them faces the internet. Flowalyzer counts each conversation once where it crosses from a LAN to a WAN interface, so nothing counts as outbound or inbound. | Mark the interfaces that face the internet as WAN. |
 | **Conversations also reported by another device** | Another approved device reports many of the same conversations (same addresses, ports, and protocol in the same minute), so reports over both devices count them twice. Typical cause: a core switch and the edge router both export the same traffic. | Mark the interfaces facing the other device as Ignore on one of them, filter reports by device, or stop exporting from one of them. |
-| **Conversations reported on two interfaces** | The device reports the same conversation more than once, on different interface pairs. Typical cause: exporting flows both where traffic enters and where it leaves, on every interface. | Export flows in one direction only (ingress), or mark one side's interfaces as Ignore. |
-| **The sampling rate changed** | The device's records used one sampling rate earlier in the last day and another now. Flowalyzer scales traffic by each record's rate, so totals stay comparable, but their accuracy changed. | If you didn't change it, check the device's flow export settings. |
+| **Conversations reported twice** | The device reports the same conversation twice: on two interface pairs, or as two identical records (same interfaces, start time, and bytes). Typical cause: exporting flows both where traffic enters and where it leaves, on every interface. | Export flows in one direction only (ingress), or mark one side's interfaces as Ignore. |
+| **The sampling rate changed** | The device's records used one sampling rate earlier in the last day and another now: the old rate stopped before the new one started. Flowalyzer scales traffic by each record's rate, so totals stay comparable, but their accuracy changed. | If you didn't change it, check the device's flow export settings. |
 | **Records use different sampling rates** (note) | Recent records use more than one rate. Some devices sample each interface at its own rate, which is fine. | Nothing, unless it's unexpected. |
+
+A flow that the exporter splits into several records (for example every
+minute, with an active timeout) is not a duplicate: those records start at
+different times. Identical records are only compared for unsampled flows,
+because sampled records (sFlow) are single packets.
 
 The two duplicate checks look at a sample of about one conversation in 16,
 chosen by a hash of the conversation so every device samples the same ones.

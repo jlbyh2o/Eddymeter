@@ -108,15 +108,15 @@ func (w *worker) handle(p packet) {
 	case err != nil:
 		if errors.Is(err, decode.ErrUnsupported) {
 			e.unsupported.Add(1)
-			e.noteError(err.Error(), p.received)
+			e.noteError(p.received, err.Error)
 		} else {
 			e.decodeErrors.Add(1)
-			e.noteError("can't decode a packet: "+err.Error(), p.received)
+			e.noteError(p.received, func() string { return "can't decode a packet: " + err.Error() })
 		}
 	case res.RejectedTemplates > 0:
-		e.noteError(msgRejectedTemplates, p.received)
+		e.noteError(p.received, constMessage(msgRejectedTemplates))
 	case res.DroppedSets > 0:
-		e.noteError(msgDroppedSets, p.received)
+		e.noteError(p.received, constMessage(msgDroppedSets))
 	}
 
 	if (err == nil && res.RejectedTemplates == 0) || p.received.Sub(s.lastErrLog) < errorLogInterval {
@@ -158,7 +158,7 @@ func (w *worker) housekeeping(now time.Time) {
 		if dropped > 0 {
 			if e := w.c.exporters.lookup(addr); e != nil {
 				e.droppedSets.Add(count(dropped))
-				e.noteError(msgDroppedSets, now)
+				e.noteError(now, constMessage(msgDroppedSets))
 			}
 		}
 	}

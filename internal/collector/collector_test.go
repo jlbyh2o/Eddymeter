@@ -415,20 +415,19 @@ func TestExporterNoteError(t *testing.T) {
 		t.Fatalf("new exporter: LastError %q at %v", s.LastError, s.LastErrorAt)
 	}
 	t0 := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	e.noteError("first", t0)
-	// The same problem again within a second keeps the first time.
-	e.noteError("first", t0.Add(500*time.Millisecond))
+	e.noteError(t0, constMessage("first"))
+	// Another problem within a second is not recorded, and its message is
+	// not built.
+	e.noteError(t0.Add(500*time.Millisecond), func() string {
+		t.Error("message built within minErrorInterval")
+		return "second"
+	})
 	if s := e.stats(); s.LastError != "first" || !s.LastErrorAt.Equal(t0) {
 		t.Errorf("LastError %q at %v, want first at %v", s.LastError, s.LastErrorAt, t0)
 	}
-	// A different problem replaces it right away.
-	e.noteError("second", t0.Add(600*time.Millisecond))
-	if s := e.stats(); s.LastError != "second" || !s.LastErrorAt.Equal(t0.Add(600*time.Millisecond)) {
+	// Later, it replaces the first.
+	e.noteError(t0.Add(2*time.Second), constMessage("second"))
+	if s := e.stats(); s.LastError != "second" || !s.LastErrorAt.Equal(t0.Add(2*time.Second)) {
 		t.Errorf("LastError %q at %v, want second", s.LastError, s.LastErrorAt)
-	}
-	// And the same one later updates the time.
-	e.noteError("second", t0.Add(2*time.Second))
-	if s := e.stats(); !s.LastErrorAt.Equal(t0.Add(2 * time.Second)) {
-		t.Errorf("LastErrorAt %v, want %v", s.LastErrorAt, t0.Add(2*time.Second))
 	}
 }

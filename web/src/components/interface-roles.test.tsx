@@ -14,7 +14,7 @@ function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) };
 }
 
 const unassigned = deviceInterface({ ifindex: 7, traffic_share: 0.25 });
@@ -119,7 +119,10 @@ describe("InterfaceRoles", () => {
 
   it("shows a suggestion with its reason and accepts it", async () => {
     const fetchMock = stubAPI([suggestedWAN], () => ({ ...suggestedWAN, role_source: "manual" }));
-    renderWithQuery(<InterfaceRoles deviceId={1} canManage />);
+    const { client } = renderWithQuery(<InterfaceRoles deviceId={1} canManage />);
+    // The device's health depends on roles.
+    const healthKey = ["devices", 1, "health"];
+    client.setQueryData(healthKey, { status: "warning" });
     expect(await screen.findByText("Suggested")).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -133,6 +136,7 @@ describe("InterfaceRoles", () => {
         { path: "/api/devices/1/interfaces/1/role", method: "PUT", body: '{"role":"wan"}' },
       ]),
     );
+    await waitFor(() => expect(client.getQueryState(healthKey)?.isInvalidated).toBe(true));
   });
 
   it("accepts all suggestions", async () => {

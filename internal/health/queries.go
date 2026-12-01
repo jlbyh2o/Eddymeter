@@ -64,21 +64,28 @@ const conversationKey = `cityHash64(src_addr, if(nat_dst_addr = toIPv6('::'), ds
 // duplicateQuery samples conversations of the last hour by key and counts,
 // per device, the sampled conversations (other = 0), those another device
 // also reported in the same minute (per other device), and those the
-// device reported on more than one interface pair (two_pairs, on the
-// other = 0 row).
+// device itself reported twice (twice, on the other = 0 row).
 //
 // Each inner row is one sampled conversation in one minute: the devices
-// that reported it, and which of them reported it on two or more interface
-// pairs.
+// that reported it, and which of them reported it twice. A device reported
+// a conversation twice when its records of it name more than one
+// interface pair, or when two of its unsampled records are the same: same
+// interfaces, same start second, same bytes. That is the mark of a device
+// that exports a flow both where it enters and where it leaves. A flow
+// split by the exporter's timeouts gives records with different start
+// times, and sampled records (sFlow) are single packets, so equal ones
+// prove nothing.
 var duplicateQuery = `
 SELECT pair.1 AS device, pair.2 AS other, count() AS n,
-       countIf(other = 0 AND has(multi, device)) AS two_pairs
+       countIf(other = 0 AND has(twice, device)) AS twice_count
 FROM (
     SELECT groupUniqArray(device_id) AS devs,
-           arrayFilter((d, p) -> p > 1, groupArray(device_id), groupArray(pairs)) AS multi
+           arrayFilter((d, t) -> t, groupArray(device_id), groupArray(dup)) AS twice
     FROM (
         SELECT toStartOfMinute(time_received) AS minute, ` + conversationKey + ` AS conv, device_id,
-               uniqExact(in_if, out_if) AS pairs
+               uniqExact(in_if, out_if) > 1
+                   OR uniqExactIf((in_if, out_if, toStartOfSecond(flow_start), bytes), sampling_rate <= 1)
+                      < countIf(sampling_rate <= 1) AS dup
         FROM flows
         WHERE time_received >= {since:DateTime} AND device_id IN {devices:Array(UInt32)}
           AND ` + conversationKey + ` % ` + strconv.Itoa(sampleModulus) + ` = 0
@@ -154,15 +161,15 @@ func readChecks(ctx context.Context, conn driver.Conn, ids []uint32, now time.Ti
 	}
 	for rows.Next() {
 		var id, other uint32
-		var n, twoPairs uint64
-		if err := rows.Scan(&id, &other, &n, &twoPairs); err != nil {
+		var n, twice uint64
+		if err := rows.Scan(&id, &other, &n, &twice); err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("look for duplicate records: %w", err)
 		}
 		d := data(id)
 		if other == 0 {
 			d.duplicates.sampled = n
-			d.duplicates.twoPairs = twoPairs
+			d.duplicates.twice = twice
 			continue
 		}
 		if d.duplicates.shared == nil {

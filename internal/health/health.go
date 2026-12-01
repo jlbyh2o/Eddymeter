@@ -12,13 +12,14 @@
 //     point at miscounting. Interfaces carrying traffic without a role (its
 //     direction is unknown); a device with no WAN interface (boundary
 //     counting can't work); conversations another approved device also
-//     reports, or that one device reports on two interface pairs (counted
-//     twice); and sampling rates that changed or differ between records.
+//     reports, or that one device reports twice (counted twice); and
+//     sampling rates that changed or differ between records.
 //   - Status: OK, Warning, or Not receiving, with the reasons, for the
 //     devices list.
 //
-// The ClickHouse checks cover every approved device at once and are cached
-// for a minute, so the devices list can show every device's status cheaply.
+// The ClickHouse checks cover every approved device at once, run at most
+// once a minute in the background, and are cached, so the devices list can
+// show every device's status without waiting on ClickHouse.
 // Interface roles are applied when a report is built, so setting a role
 // clears its hint right away.
 package health
@@ -70,8 +71,8 @@ const (
 	// HintOverlappingDevices: another approved device reports many of the
 	// same conversations.
 	HintOverlappingDevices HintKind = "overlapping_devices"
-	// HintDuplicateRecords: the device reports the same conversation on
-	// two interface pairs.
+	// HintDuplicateRecords: the device reports the same conversation
+	// twice, on two interface pairs or as two identical records.
 	HintDuplicateRecords HintKind = "duplicate_records"
 	// HintSamplingChanged: the device's sampling rate changed in the last
 	// day.
@@ -183,9 +184,9 @@ type duplicateStats struct {
 	// shared counts the sampled conversations also reported by each other
 	// device.
 	shared map[uint32]uint64
-	// twoPairs counts the sampled conversations the device reported on
-	// more than one interface pair.
-	twoPairs uint64
+	// twice counts the sampled conversations the device itself reported
+	// twice: on two interface pairs, or as two identical records.
+	twice uint64
 }
 
 // deviceData is what the ClickHouse checks found for one device.
@@ -196,9 +197,12 @@ type deviceData struct {
 }
 
 // evaluate builds a device's status and hints. v is the device, ifaces its
-// interfaces, data what the checks found (nil if they didn't run), and
-// names the names of every device by ID.
-func evaluate(v devices.View, ifaces []interfaces.Interface, data *deviceData, names map[uint32]string, now time.Time) (Summary, []Hint) {
+// interfaces, data what the checks found (nil if they didn't run or
+// failed), checksFailed whether they failed, and names the names of every
+// device by ID.
+func evaluate(v devices.View, ifaces []interfaces.Interface, data *deviceData, checksFailed bool,
+	names map[uint32]string, now time.Time,
+) (Summary, []Hint) {
 	var hints []Hint
 	if data != nil {
 		hints = append(hints, roleHints(ifaces, data.traffic)...)
@@ -220,6 +224,10 @@ func evaluate(v devices.View, ifaces []interfaces.Interface, data *deviceData, n
 	}
 	if l := v.Live; l != nil && l.LastError != "" && now.Sub(l.LastErrorAt) <= ErrorWindow {
 		sum.Reasons = append(sum.Reasons, "Collection problem: "+sentence(l.LastError))
+	}
+	if checksFailed {
+		// Without the checks, OK would claim more than is known.
+		sum.Reasons = append(sum.Reasons, "The counting checks couldn't run; the server log has the details.")
 	}
 	for _, h := range hints {
 		if h.Severity == SeverityWarning {
@@ -295,7 +303,10 @@ func roleHints(ifaces []interfaces.Interface, traffic []pairTraffic) []Hint {
 		for i, ix := range idx {
 			labels[i] = interfaceLabel(ix, names[ix])
 		}
-		share := float64(unknown) / float64(through)
+		share := 0.0
+		if through > 0 {
+			share = float64(unknown) / float64(through)
+		}
 		severity := SeverityWarning
 		if share < minUnknownShare {
 			severity = SeverityNote
@@ -367,15 +378,15 @@ func duplicateHints(d duplicateStats, names map[uint32]string) []Hint {
 				formatShare(share), name),
 		})
 	}
-	share := float64(d.twoPairs) / float64(d.sampled)
-	if d.twoPairs >= minSharedSamples && share >= minSharedShare {
+	share := float64(d.twice) / float64(d.sampled)
+	if d.twice >= minSharedSamples && share >= minSharedShare {
 		hints = append(hints, Hint{
 			Kind:     HintDuplicateRecords,
 			Severity: SeverityWarning,
-			Title:    fmt.Sprintf("About %s of conversations are reported on two interfaces.", formatShare(share)),
-			Detail: fmt.Sprintf("In the last hour, this device reported about %s of its conversations more than once, "+
-				"on different interface pairs, so they are counted twice. This happens when a device exports flows "+
-				"both where traffic enters and where it leaves, on each interface. Export flows in one direction "+
+			Title:    fmt.Sprintf("About %s of conversations are reported twice.", formatShare(share)),
+			Detail: fmt.Sprintf("In the last hour, this device reported about %s of its conversations twice, "+
+				"on two interface pairs or as two identical records, so they are counted twice. This happens when a "+
+				"device exports flows both where traffic enters and where it leaves, on each interface. Export flows in one direction "+
 				"only (ingress), or mark one side's interfaces as Ignore.", formatShare(share)),
 		})
 	}
@@ -388,16 +399,33 @@ func samplingHints(rates []SamplingRate, now time.Time) []Hint {
 	if len(rates) < 2 {
 		return nil
 	}
+	label := func(r SamplingRate) string {
+		if r.Rate <= 1 {
+			return "1 in 1 (unsampled)"
+		}
+		return fmt.Sprintf("1 in %d", r.Rate)
+	}
+	// A rate still in use is recent. An earlier rate counts as replaced
+	// only if it stopped before a recent rate started: a device that
+	// samples each interface at its own rate uses several at once, and an
+	// interface going quiet isn't a change.
+	var recentRates []SamplingRate
 	var recent, old []string
 	for _, r := range rates {
-		label := fmt.Sprintf("1 in %d", r.Rate)
-		if r.Rate <= 1 {
-			label = "1 in 1 (unsampled)"
-		}
 		if now.Sub(r.LastSeen) <= HintWindow {
-			recent = append(recent, label)
-		} else {
-			old = append(old, label)
+			recentRates = append(recentRates, r)
+			recent = append(recent, label(r))
+		}
+	}
+	for _, r := range rates {
+		if now.Sub(r.LastSeen) <= HintWindow {
+			continue
+		}
+		for _, n := range recentRates {
+			if !r.LastSeen.After(n.FirstSeen) {
+				old = append(old, label(r))
+				break
+			}
 		}
 	}
 	var hints []Hint
