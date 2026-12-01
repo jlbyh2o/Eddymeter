@@ -29,7 +29,8 @@ tab, and turn on **advanced mode** to show the timeouts. Then set:
 | **Active Timeout** | `60` | Reports long connections every minute. With the default of `1800` (30 minutes), a large download shows up late and all at once. |
 | **Inactive Timeout** | `15` (the default) | Reports a connection 15 seconds after it goes quiet. |
 
-Click **Apply**. Within a minute or two, the firewall appears on Eddymeter's
+Click **Apply**. Within 10 minutes (once OPNsense sends its first template;
+see [Known quirks](#known-quirks)), the firewall appears on Eddymeter's
 **Devices** page under **Waiting for approval**. Approve it, name it, and
 check its interface roles: the WAN as **WAN**, the internal interfaces and
 VLANs as **LAN**, and `lo0` as **Ignore** (see
@@ -120,7 +121,7 @@ On the firewall:
   (`samplicate`) running. It copies the flows to each destination.
 
 In Eddymeter, the firewall appears on the **Devices** page under **Waiting for
-approval** within a minute or two of its first export. If it doesn't, check
+approval** within 10 minutes of its first export. If it doesn't, check
 that UDP port 2055 (or the port you chose) is open from the firewall to the
 Eddymeter server.
 
@@ -160,8 +161,13 @@ and speeds instead of you entering them by hand (see
    - below it, a **Block** rule: protocol UDP, source any, destination
      **This Firewall**, destination port 161.
 
-   Keep both above the rules that allow other traffic (such as the default
-   rule that allows the LAN to reach anything). Rules apply per interface,
+   New rules are added below the existing ones, so move both above the
+   rules that allow other traffic, such as **Default allow LAN to any
+   rule**: drag them up, or give them a lower **Sequence** number. Otherwise
+   the allow rule matches first and every LAN host can query SNMP. If the
+   Eddymeter server reaches the firewall through its WAN from a private
+   address, also clear **Block private networks** under
+   **Interfaces → WAN**, which drops those requests before any rule. Rules apply per interface,
    so add the same block rule on every other interface whose hosts can
    reach the firewall (other LANs, VLANs, VPNs), then apply the changes.
 5. In Eddymeter, open the firewall on the **Devices** page, go to its
@@ -223,11 +229,15 @@ Service** or remove the plugin. Then delete the two firewall rules.
   host's address; the firewall's public address doesn't appear in forwarded
   traffic.
 - **Templates.** Each interface's probe sends its own v9 templates (ID 256
-  for IPv4, 257 for IPv6, observation domain 0) every 10 minutes or every
+  for IPv4, 259 for IPv6, observation domain 0) every 10 minutes or every
   500 export packets, whichever comes first; OPNsense doesn't let you change
-  this. After Eddymeter restarts, records from a quiet interface can wait up
-  to 10 minutes for a template; Eddymeter keeps them for 2 minutes, so the
-  first few minutes of such an interface may be lost. Busy interfaces reach
+  this. When export starts, or after Eddymeter restarts, records from a
+  quiet interface can wait up to 10 minutes for a template (in testing, the
+  first one arrived after about 6 minutes), so a new firewall can take that
+  long to appear under **Waiting for approval**. Eddymeter keeps records
+  waiting for a template for 2 minutes, so the first few minutes of such an
+  interface are lost, and the device's health card reports dropped data
+  sets until the collector's counters reset. Busy interfaces reach
   500 export packets, and resend templates, sooner.
 - **No sampling.** OPNsense records every packet, so records have no
   sampling rate.
@@ -242,9 +252,10 @@ Service** or remove the plugin. Then delete the two firewall rules.
 
 ## Sources
 
-This guide is **based on vendor documentation for OPNsense 26.7.10 and
-untested**; the menu names and NetFlow behavior are those of 26.7.10. It
-follows:
+This guide was **tested in a virtual machine on OPNsense 26.7.10**: export
+with the settings above (no double counting, internal hosts on both
+directions, `lo0` for traffic to the firewall itself) and SNMPv3 with the
+os-net-snmp plugin and the firewall rules above. It follows:
 
 - [Netflow Export & Analyses](https://docs.opnsense.org/manual/netflow.html),
   [Configure Netflow Exporter](https://docs.opnsense.org/manual/how-tos/netflow_exporter.html),

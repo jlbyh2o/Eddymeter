@@ -26,7 +26,7 @@ export const opnsense: StepsGuide = {
     "Don't select a WAN under **Listening interfaces** without also selecting it under **NAT interfaces**: inbound traffic would then be recorded with the firewall's public address instead of the internal host's.",
     "NetFlow can't capture on PPPoE, WireGuard, OpenVPN, or other non-Ethernet interfaces. Their traffic is still recorded where it crosses an internal interface.",
     "Traffic addressed to the firewall itself, such as DNS queries, is reported with `lo0` as its output interface. Give `lo0` the **Ignore** role in Eddymeter.",
-    "Within a minute or two, the firewall shows up on the Devices page waiting for approval. Its flows are stored once an admin approves it.",
+    "Within 10 minutes, once OPNsense sends its first template, the firewall shows up on the Devices page waiting for approval. Its flows are stored once an admin approves it.",
   ],
   check: [
     "**Reporting → NetFlow → Cache** lists a `netflow_` entry for each selected interface, with a growing packet count.",
@@ -41,9 +41,9 @@ export const opnsense: StepsGuide = {
     "Optional: install the **os-net-snmp** plugin under **System → Firmware → Plugins**.",
     "Under **Services → Net-SNMP → SNMPv3 Users**, add a user with a **Password** and an **Encryption Key** of 8 to 64 characters each, and leave **Allow Write Access** off.",
     "On the **General** tab, leave **SNMP Community** empty (so SNMPv2c stays off), set **Listen IPs** to the firewall address that {address} reaches, check **Enable SNMP Service**, and click **Save**.",
-    "The plugin can't limit SNMP to one client. Under **Firewall → Rules**, on that interface, add a rule that passes UDP from {address} to **This Firewall** port 161, then a rule that blocks UDP from any source to **This Firewall** port 161. Keep both above the rules that allow other traffic, and add the block rule on every other interface whose hosts can reach the firewall.",
+    "The plugin can't limit SNMP to one client. Under **Firewall → Rules**, on that interface, add a rule that passes UDP from {address} to **This Firewall** port 161, then a rule that blocks UDP from any source to **This Firewall** port 161. New rules go below the existing ones, so move both above the rules that allow other traffic, such as **Default allow LAN to any rule** (drag them, or lower their **Sequence**). Add the block rule on every other interface whose hosts can reach the firewall.",
     "Once the firewall is approved, enter the user on its **SNMP & setup** tab in Eddymeter: SNMPv3, **authPriv**, authentication **SHA (SHA-1)** with the password as its key, and privacy **AES (128-bit)** with the encryption key. If **Listen IPs** isn't the address the firewall sends flows from, enter it as the **Address**.",
   ],
   docs: "exporters/opnsense",
-  verification: { status: "vendor-docs", versions: "OPNsense 26.7.10" },
+  verification: { status: "vm", versions: "OPNsense 26.7.10" },
 };
