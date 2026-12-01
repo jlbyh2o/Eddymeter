@@ -1,0 +1,17 @@
+# setup
+configure
+set service snmp community 'r3ad-$ecret?;*' authorization ro
+set service snmp community 'r3ad-$ecret?;*' client 192.0.2.2
+commit
+save
+exit
+# undo
+configure
+delete service snmp community 'r3ad-$ecret?;*'
+commit
+save
+exit
+# verify
+configure
+show service snmp
+exit

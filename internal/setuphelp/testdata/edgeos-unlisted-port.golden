@@ -1,0 +1,29 @@
+# setup
+configure
+set system flow-accounting interface eth0
+set system flow-accounting interface eth1
+set system flow-accounting ingress-capture post-dnat
+set system flow-accounting disable-memory-table
+set system flow-accounting netflow version 10
+set system flow-accounting netflow server 192.0.2.10 port 9995
+set system flow-accounting netflow timeout expiry-interval 60
+set system flow-accounting netflow timeout flow-generic 60
+set system flow-accounting netflow timeout icmp 60
+set system flow-accounting netflow timeout max-active-life 60
+set system flow-accounting netflow timeout tcp-fin 10
+set system flow-accounting netflow timeout tcp-generic 60
+set system flow-accounting netflow timeout tcp-rst 10
+set system flow-accounting netflow timeout udp 60
+commit
+save
+exit
+# undo
+configure
+delete system flow-accounting netflow server 192.0.2.10
+commit
+save
+exit
+# verify
+configure
+show system flow-accounting
+exit

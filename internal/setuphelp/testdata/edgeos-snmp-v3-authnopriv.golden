@@ -1,0 +1,2 @@
+# error
+EdgeOS's documentation covers SHA and MD5 authentication, not SHA-512; use SHA
