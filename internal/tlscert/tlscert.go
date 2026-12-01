@@ -63,6 +63,11 @@ type Stored struct {
 	// KeyError is set by a Store that could not read the private key, such
 	// as when it cannot be decrypted.
 	KeyError error
+
+	// sealedKey is the encrypted key PostgresStore could not decrypt. Save
+	// writes it back unchanged, so saving a certificate whose key cannot be
+	// read does not lose the key.
+	sealedKey string
 }
 
 // Store loads and saves the certificate. Load returns ok == false when no
@@ -287,7 +292,7 @@ func (m *Manager) RevertToSelfSigned(ctx context.Context) (Info, error) {
 			return info, nil
 		}
 	}
-	if err := m.generate(ctx, true, ""); err != nil {
+	if err := m.generate(ctx); err != nil {
 		return Info{}, err
 	}
 	m.logger.Info("TLS certificate reverted to a new self-signed certificate")
@@ -362,7 +367,7 @@ func (m *Manager) refresh(ctx context.Context) error {
 				m.set(&active{cert: cur.cert, selfSigned: true, problem: problem})
 				return nil
 			}
-			return m.generate(ctx, false, problem)
+			return m.generateFallback(ctx, stored, problem)
 		case err != nil:
 			m.logger.Error("the stored TLS certificate cannot be used; generating a new self-signed certificate",
 				slog.Any("error", err))
@@ -377,34 +382,59 @@ func (m *Manager) refresh(ctx context.Context) error {
 		}
 	}
 
-	return m.generate(ctx, true, "")
+	return m.generate(ctx)
 }
 
-// generate creates a self-signed certificate and starts using it, saving it
-// to the store if save is true. problem is reported by Info.
-func (m *Manager) generate(ctx context.Context, save bool, problem string) error {
+// generate creates a self-signed certificate, saves it, and starts using
+// it.
+func (m *Manager) generate(ctx context.Context) error {
+	stored, cert, err := m.newSelfSigned()
+	if err != nil {
+		return err
+	}
+	if err := m.store.Save(ctx, stored); err != nil {
+		return fmt.Errorf("save TLS certificate: %w", err)
+	}
+	m.set(&active{cert: cert, selfSigned: true})
+	return nil
+}
+
+// generateFallback creates a self-signed certificate to serve while the
+// uploaded certificate in stored cannot be used, and saves it as the
+// upload's fallback, so restarts serve the same one until an admin fixes or
+// replaces the upload. The upload itself is kept. A failed save is logged,
+// not returned, since the certificate can still be served.
+func (m *Manager) generateFallback(ctx context.Context, stored Stored, problem string) error {
+	fallback, cert, err := m.newSelfSigned()
+	if err != nil {
+		return err
+	}
+	stored.Fallback = &fallback
+	if err := m.store.Save(ctx, stored); err != nil {
+		m.logger.Error("save the temporary self-signed TLS certificate", slog.Any("error", err))
+	}
+	m.set(&active{cert: cert, selfSigned: true, problem: problem})
+	return nil
+}
+
+// newSelfSigned generates a self-signed certificate for this host.
+func (m *Manager) newSelfSigned() (Stored, *tls.Certificate, error) {
 	names, ips := m.hosts()
 	certPEM, keyPEM, err := Generate(names, ips, m.now())
 	if err != nil {
-		return err
+		return Stored{}, nil, err
 	}
 	stored := Stored{CertificatePEM: string(certPEM), PrivateKeyPEM: string(keyPEM), SelfSigned: true}
 	cert, err := parse(stored)
 	if err != nil {
-		return fmt.Errorf("parse generated certificate: %w", err)
-	}
-	if save {
-		if err := m.store.Save(ctx, stored); err != nil {
-			return fmt.Errorf("save TLS certificate: %w", err)
-		}
+		return Stored{}, nil, fmt.Errorf("parse generated certificate: %w", err)
 	}
 	m.logger.Info("generated a self-signed TLS certificate",
 		slog.Any("names", names),
 		slog.Any("addresses", ips),
 		slog.Time("expires", cert.Leaf.NotAfter),
 	)
-	m.set(&active{cert: cert, selfSigned: true, problem: problem})
-	return nil
+	return stored, cert, nil
 }
 
 // set starts serving next, unless the same certificate is already being

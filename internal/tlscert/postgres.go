@@ -85,6 +85,7 @@ func (s *PostgresStore) fromRecord(rec record, associatedData string) Stored {
 		key, err := s.box.Open(rec.SealedKey, []byte(associatedData))
 		if err != nil {
 			stored.KeyError = fmt.Errorf("the private key cannot be decrypted: %w", err)
+			stored.sealedKey = string(rec.SealedKey)
 		} else {
 			stored.PrivateKeyPEM = string(key)
 		}
@@ -100,6 +101,10 @@ func (s *PostgresStore) toRecord(stored Stored, associatedData string) (record, 
 			return record{}, err
 		}
 		rec.SealedKey = sealed
+	} else if stored.sealedKey != "" {
+		// Keep a key that could not be decrypted, so an admin can still
+		// restore the encryption key that reads it.
+		rec.SealedKey = []byte(stored.sealedKey)
 	}
 	return rec, nil
 }
