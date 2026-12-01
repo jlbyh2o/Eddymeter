@@ -38,6 +38,53 @@ history; reports over long or old time ranges read them (see
 and deleted a whole month at a time, once the month's last hour is past the
 retention period.
 
+### Storage
+
+Below the retention settings, admins see how much disk space flow data uses
+and an estimate of what the retention needs:
+
+- **Current use:** the size on disk of flow records and hourly totals, with
+  their row counts, of Flowalyzer's other ClickHouse tables, and of its
+  PostgreSQL database.
+- **Free space** on the disk ClickHouse stores flows on, as ClickHouse
+  reports it. With Docker Compose this is the disk holding the
+  `clickhouse-data` volume.
+- **Growth per day** of flow records and of hourly totals, measured from the
+  flows received. It is the median of the last 7 full days. Until a week of
+  flows is stored, it uses the full days there are; until the first full
+  day, it extrapolates from the flows received so far, once there is at
+  least an hour of them. The card says which, and how much to trust the
+  estimate. A day counts as full when it is over (in UTC) and flows arrived
+  from its first hour.
+- **Estimate** of the disk space flow data will need once the retention is
+  reached, at the current rate. It changes as you edit the retention, before
+  you save:
+
+  ```
+  flow records  = flow records per day  × (flow record days + 1)
+  hourly totals = hourly totals per day × (hourly total days + 31)
+  ```
+
+  The extra day and month are there because flow records are deleted a
+  whole day at a time and hourly totals a whole month at a time, so up to
+  that much more than the retention stays on disk. The card compares the
+  estimate, less what is already on disk, with the free space, keeping a
+  reserve of 10% of the disk, and at least 5 GB, free.
+
+On a new install the card says an estimate appears once flows arrive. The
+setup wizard's collection step shows the same card.
+
+The estimate assumes traffic stays as it is. Leave room to spare: traffic
+grows, ClickHouse needs free space to merge data, and when its disk fills
+up it stops storing flows.
+
+Admins see a warning at the top of every page, with a link to this
+section, when the saved retention needs more space than is free at the
+current rate once the reserve is kept free, or when the ClickHouse disk
+already has less than the reserve (10% of the disk, or 5 GB if that is more)
+free. Shorten the retention or add disk space to clear it. Sizes are
+measured at most once a minute.
+
 ## Flow collection
 
 | Setting | Default |
@@ -220,6 +267,7 @@ The settings page uses these endpoints:
 | `PUT /api/settings/export` | admins | `{"raw_row_cap": 1000000}` |
 | `PUT /api/settings/updates` | admins | `{"check": true}`; without `check`, the setting is kept |
 | `GET /api/updates` | admins | The running version and the latest release: `{"enabled": true, "current_version": "1.2.3", "development_build": false, "update_available": true, "latest_release": {"version": "1.3.0", "tag": "v1.3.0", "url": "https://github.com/…", "published_at": "…"}, "checked_at": "…"}` |
+| `GET /api/storage` | admins | Disk use, growth per day, free space, and the estimate for the saved retention (see below) |
 | `POST /api/reference-data/check` | admins | Check for reference data updates now |
 | `GET /api/tls-certificate` | anyone signed in | The certificate in use, warnings, and upload limits |
 | `PUT /api/tls-certificate` | admins | `{"certificate": "-----BEGIN CERTIFICATE-----…", "private_key": "-----BEGIN PRIVATE KEY-----…"}` |
@@ -248,6 +296,41 @@ in the same form as `GET /api/tls-certificate`:
   "limits": {"max_certificate_bytes": 32768, "max_private_key_bytes": 16384}
 }
 ```
+
+`GET /api/storage` returns sizes in bytes. `disk` and `postgres_bytes` are
+`null` when they can't be read, `projection` is `null` until the growth
+is known (`growth.method` is then `none`), and `days` lists the last days
+with flows, oldest first:
+
+```json
+{
+  "measured_at": "2026-11-30T12:00:00Z",
+  "flows": {"bytes": 7000000000, "rows": 70000000},
+  "hourly": {"bytes": 1000000000, "rows": 1000000},
+  "other_clickhouse_bytes": 2000000,
+  "postgres_bytes": 12000000,
+  "disk": {"path": "/var/lib/clickhouse/", "free_bytes": 200000000000, "total_bytes": 500000000000},
+  "days": [{"date": "2026-11-29", "flow_bytes": 1000000000, "hourly_bytes": 100000000, "complete": true}],
+  "growth": {
+    "flow_bytes_per_day": 1000000000, "hourly_bytes_per_day": 100000000,
+    "method": "median", "complete_days": 7, "sample_hours": 0, "confidence": "high"
+  },
+  "retention": {"flow_days": 30, "hourly_days": 365},
+  "projection": {
+    "flow_days": 30, "hourly_days": 365, "flow_bytes": 31000000000, "hourly_bytes": 39600000000,
+    "total_bytes": 70600000000, "additional_bytes": 62600000000
+  },
+  "warnings": []
+}
+```
+
+`growth.method` is `median`, `latest_day`, `partial_day`, or `none`;
+`growth.confidence` is `high` (a week of full days), `medium` (2 to 6),
+`low` (one full day, or a partial-day extrapolation), or `none`.
+`warnings` may hold `projection_exceeds_free` (`projection.additional_bytes`
+doesn't fit in the free space less the reserve) and `low_free_space` (less
+than the reserve is free). If
+ClickHouse can't be reached, the request gets HTTP 503.
 
 `certificate.problem` explains why an uploaded certificate isn't being
 served, when it isn't. An upload that can't be used gets HTTP 400 in the

@@ -5,16 +5,18 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/lib/auth";
 import type { Device } from "@/lib/devices";
 import type { DeviceInterface } from "@/lib/interfaces";
 import type { SettingsResponse } from "@/lib/settings";
 import type { SetupProgress, StepId, SystemCheck } from "@/lib/setup-wizard";
+import type { StorageReport } from "@/lib/storage";
 import { device } from "@/test/devices";
 import { exporterSetupFetch } from "@/test/exporter-setup";
 import { deviceInterface, suggestedWAN } from "@/test/interfaces";
+import { emptyStorageReport, storageReport } from "@/test/storage";
 import { SetupWizard } from "./setup-wizard";
 
 afterEach(() => {
@@ -94,12 +96,18 @@ function progress(overrides: Partial<SetupProgress> = {}): SetupProgress {
 
 interface FakeServer {
   check?: SystemCheck;
+  storage?: StorageReport;
   devices?: Device[];
   interfaces?: DeviceInterface[];
 }
 
 /** A fetch mock that answers the APIs the wizard uses like the server. */
-function fakeServer({ check = systemCheck(), devices = [], interfaces = [] }: FakeServer = {}) {
+function fakeServer({
+  check = systemCheck(),
+  storage = emptyStorageReport(),
+  devices = [],
+  interfaces = [],
+}: FakeServer = {}) {
   return exporterSetupFetch(async (path, init) => {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(init.body as string) : null;
@@ -122,6 +130,8 @@ function fakeServer({ check = systemCheck(), devices = [], interfaces = [] }: Fa
         return Response.json({ interfaces: interfaces.filter((i) => i.device_id === 1) });
       case "GET /api/reference-data":
         return Response.json({ datasets: [], checking: false });
+      case "GET /api/storage":
+        return Response.json(storage);
     }
     return Response.json({ error: "not found" }, { status: 404 });
   });
@@ -272,6 +282,18 @@ describe("SetupWizard", () => {
     // Back keeps the skipped steps and saves the earlier step.
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(onStepChange).toHaveBeenLastCalledWith("organization");
+  });
+
+  it("estimates the disk space on the collection step once flows arrive", async () => {
+    vi.stubGlobal("fetch", fakeServer());
+    renderWizard("collection");
+    expect(await screen.findByText(/appears here once flows arrive/)).toBeInTheDocument();
+    cleanup();
+
+    vi.stubGlobal("fetch", fakeServer({ storage: storageReport() }));
+    renderWizard("collection");
+    const card = await screen.findByRole("region", { name: "Storage" });
+    expect(await within(card).findByText("70.6 GB")).toBeInTheDocument();
   });
 
   it("waits for a device and lets the admin skip the step", async () => {

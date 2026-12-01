@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
 import { SetupBanner } from "@/components/setup/setup-banner";
+import { StorageBanner } from "@/components/storage-banner";
 import { TLSCertificateBanner } from "@/components/tls-certificate-banner";
 import { meQueryOptions, setupStatusQueryOptions } from "@/lib/auth";
 import { settingsQueryOptions } from "@/lib/settings";
@@ -57,6 +58,7 @@ function AppLayout() {
         <>
           <SetupBanner />
           <TLSCertificateBanner />
+          <StorageBanner />
         </>
       )}
       <Outlet />

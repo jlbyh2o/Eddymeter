@@ -66,7 +66,9 @@ Setup guides: [MikroTik RouterOS](docs/exporters/mikrotik-routeros.md) and
 
 - x86_64 Linux host with Docker and Docker Compose
 - 4 GB RAM minimum, 8 GB recommended
-- Disk space sized to your traffic volume and retention period
+- Disk space sized to your traffic volume and retention period. Once flows
+  are arriving, Settings estimates the space your retention needs and warns
+  admins before the disk runs out (see [Storage](docs/settings.md#storage))
 
 ## Getting started
 

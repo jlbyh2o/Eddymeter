@@ -57,3 +57,13 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) ([]int64, error) {
 	}
 	return applied, nil
 }
+
+// DatabaseSize returns the disk space used by the connection's database, in
+// bytes.
+func DatabaseSize(ctx context.Context, pool *pgxpool.Pool) (uint64, error) {
+	var n int64
+	if err := pool.QueryRow(ctx, "SELECT pg_database_size(current_database())").Scan(&n); err != nil {
+		return 0, fmt.Errorf("read PostgreSQL database size: %w", err)
+	}
+	return uint64(max(n, 0)), nil
+}
