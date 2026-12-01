@@ -33,6 +33,7 @@ These pages are also published at
 - [Settings](settings.md): retention, flow ports, time zone, and more
 - [Two-factor authentication](two-factor.md): signing in with a code from your phone
 - [Audit log](audit-log.md): who signed in and changed what, and when
+- [Troubleshooting](troubleshooting.md): getting back in when you're locked out
 
 ## Reference
 

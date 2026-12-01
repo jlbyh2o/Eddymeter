@@ -35,7 +35,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Administration",
       collapsible: false,
-      items: ["settings", "two-factor", "audit-log"],
+      items: ["settings", "two-factor", "audit-log", "troubleshooting"],
     },
     {
       type: "category",
