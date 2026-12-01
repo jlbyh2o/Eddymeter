@@ -187,7 +187,8 @@ func (s *Service) Get(ctx context.Context, deviceID uint32) (View, error) {
 
 // Save stores a device's SNMP settings. An empty community or key keeps
 // the stored one, so admins don't have to enter secrets again to change
-// other settings. If polling is enabled, the device is polled right away.
+// other settings. The vendor detected by earlier polls is cleared. If
+// polling is enabled, the device is polled right away.
 func (s *Service) Save(ctx context.Context, deviceID uint32, in Settings) (View, error) {
 	if _, err := s.devices.Get(ctx, deviceID); err != nil {
 		return View{}, err

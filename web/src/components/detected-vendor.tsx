@@ -31,7 +31,6 @@ export function DetectedVendor({
     return null;
   }
   const guide = guideForDetected(detected);
-  const name = detected.vendor || "an unrecognized device";
 
   if (guide?.vendorHint && suggestsDetectedType(guide, device)) {
     const hint = guide.vendorHint;
@@ -41,10 +40,14 @@ export function DetectedVendor({
         <AlertTitle>This looks like {guide.label}</AlertTitle>
         <AlertDescription>
           <p>
-            Over SNMP, the device identifies itself as {name}
-            {detected.sys_descr && <> (“{detected.sys_descr}”)</>}. Set its type to see the{" "}
+            Over SNMP, the device identifies itself as {detected.vendor}. Set its type to see the{" "}
             {guide.label} guide.
           </p>
+          {detected.sys_descr && (
+            <p className="line-clamp-2 break-words text-xs" title={detected.sys_descr}>
+              {detected.sys_descr}
+            </p>
+          )}
           {canManage ? (
             <Button size="sm" className="mt-2" disabled={pending} onClick={() => onSetType(hint)}>
               Set type to {guide.label}

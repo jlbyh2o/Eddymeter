@@ -481,6 +481,11 @@ func TestPollRecordsSystem(t *testing.T) {
 	if v, _ := f.svc.Get(context.Background(), 1); v.Status.System != edgeOS {
 		t.Errorf("after the device changed: %+v", v.Status)
 	}
+
+	// New settings may reach another agent, so saving them forgets it.
+	if v := f.save(1, v2cSettings); v.Status.System != (snmp.System{}) {
+		t.Errorf("after saving the settings: %+v", v.Status)
+	}
 }
 
 func TestPollSoonAndPollFailures(t *testing.T) {

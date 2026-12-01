@@ -33,8 +33,9 @@ type Store interface {
 	Get(ctx context.Context, deviceID uint32) (Stored, error)
 	// List returns every device's settings, ordered by device ID.
 	List(ctx context.Context) ([]Stored, error)
-	// Save adds or replaces a device's settings, keeping its status. It
-	// returns ErrNoDevice if the device doesn't exist.
+	// Save adds or replaces a device's settings, keeping its status except
+	// for System, which is cleared: new settings may reach another agent.
+	// It returns ErrNoDevice if the device doesn't exist.
 	Save(ctx context.Context, s Stored) error
 	// Delete removes a device's settings.
 	Delete(ctx context.Context, deviceID uint32) error

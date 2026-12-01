@@ -56,7 +56,8 @@ shows what Eddymeter detected:
 - Eddymeter never changes a device's type by itself. If the device already
   has a type, the detected vendor is shown for information only.
 - A device that doesn't let Eddymeter read the system group still polls
-  normally, without detection. A failed poll keeps the last detected vendor.
+  normally, without detection. A failed poll keeps the last detected vendor;
+  saving the SNMP settings clears it until the next poll.
 
 Eddymeter recognizes these vendors; those in bold have a guide:
 

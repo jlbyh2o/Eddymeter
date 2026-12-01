@@ -130,6 +130,9 @@ func Poll(ctx context.Context, t Target, opts PollOptions) (Result, error) {
 // only a hint, so a device that doesn't answer, or answers with something
 // else, gets an empty System rather than a failed poll.
 func readSystem(client *gosnmp.GoSNMP) System {
+	// One try: the device has answered the walks, so a lost response
+	// isn't worth delaying the poll for.
+	client.Retries = 0
 	pkt, err := client.Get([]string{oidSysObjectID, oidSysDescr})
 	if err != nil || pkt == nil || pkt.Error != gosnmp.NoError {
 		return System{}

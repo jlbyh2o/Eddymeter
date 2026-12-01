@@ -100,6 +100,7 @@ func (s *Store) Save(_ context.Context, st snmp.Stored) error {
 	}
 	st = clone(st)
 	st.Status = s.settings[st.DeviceID].Status
+	st.Status.System = snmp.System{}
 	s.settings[st.DeviceID] = st
 	return nil
 }

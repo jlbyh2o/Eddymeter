@@ -121,7 +121,8 @@ func (p *PostgresStore) Save(ctx context.Context, s Stored) error {
 			version = EXCLUDED.version, security_level = EXCLUDED.security_level,
 			username = EXCLUDED.username, auth_protocol = EXCLUDED.auth_protocol,
 			priv_protocol = EXCLUDED.priv_protocol, community = EXCLUDED.community,
-			auth_key = EXCLUDED.auth_key, priv_key = EXCLUDED.priv_key, updated_at = EXCLUDED.updated_at`,
+			auth_key = EXCLUDED.auth_key, priv_key = EXCLUDED.priv_key, updated_at = EXCLUDED.updated_at,
+			sys_object_id = '', sys_descr = ''`,
 		int64(s.DeviceID), s.Enabled, int64(s.Port), target, string(s.Version), string(s.SecurityLevel),
 		s.Username, string(s.AuthProtocol), string(s.PrivProtocol), s.Community, s.AuthKey, s.PrivKey,
 		s.UpdatedAt)
