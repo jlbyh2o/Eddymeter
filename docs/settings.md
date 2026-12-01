@@ -201,7 +201,8 @@ key. Flowalyzer goes back to the self-signed certificate it used before the
 upload, so browsers that accepted it still do, or generates a new one if
 that one is close to expiry.
 
-Uploads and reverts are logged at info level with the admin's username.
+Uploads and reverts are logged at info level with the admin's username, and
+recorded in the [audit log](audit-log.md).
 
 ## Reference data
 
@@ -232,6 +233,17 @@ menu and says when an export was cut short; the API reports it in the
 limit makes bigger files and longer-running queries; ClickHouse sorts the
 records by time, spilling to disk when the sort needs more memory than its
 limit.
+
+## Audit log
+
+| Setting | Default | Range |
+|---|---|---|
+| Keep audit log entries for | 365 days | 1 to 3,650 days |
+
+Only admins see this section. The [audit log](audit-log.md) records
+sign-ins and configuration changes, including changes to these settings.
+Entries older than this are deleted when Flowalyzer starts and then every
+hour, so a shorter period takes effect within an hour.
 
 ## Updates
 
@@ -266,6 +278,7 @@ The settings page uses these endpoints:
 | `PUT /api/settings/reference-data` | admins | `{"geo_source": "dbip-lite"}` |
 | `PUT /api/settings/export` | admins | `{"raw_row_cap": 1000000}` |
 | `PUT /api/settings/updates` | admins | `{"check": true}`; without `check`, the setting is kept |
+| `PUT /api/settings/audit` | admins | `{"retention_days": 365}` |
 | `GET /api/updates` | admins | The running version and the latest release: `{"enabled": true, "current_version": "1.2.3", "development_build": false, "update_available": true, "latest_release": {"version": "1.3.0", "tag": "v1.3.0", "url": "https://github.com/…", "published_at": "…"}, "checked_at": "…"}` |
 | `GET /api/storage` | admins | Disk use, growth per day, free space, and the estimate for the saved retention (see below) |
 | `POST /api/reference-data/check` | admins | Check for reference data updates now |
@@ -273,7 +286,8 @@ The settings page uses these endpoints:
 | `PUT /api/tls-certificate` | admins | `{"certificate": "-----BEGIN CERTIFICATE-----…", "private_key": "-----BEGIN PRIVATE KEY-----…"}` |
 | `POST /api/tls-certificate/self-signed` | admins | Revert to a self-signed certificate |
 
-Each `PUT` replaces one section and returns the same body as `GET`. Invalid
+Each `PUT` replaces one section and returns the same body as `GET`, and a
+change is recorded in the [audit log](audit-log.md). Invalid
 input gets HTTP 400 with a message for each field:
 
 ```json
