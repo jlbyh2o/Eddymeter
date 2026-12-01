@@ -1,0 +1,3 @@
+# core-js only prints a banner after install; nothing needs to be built.
+allowBuilds:
+  core-js: false

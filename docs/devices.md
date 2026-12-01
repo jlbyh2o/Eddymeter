@@ -11,6 +11,9 @@ identified by the source address of its export packets.
 - Deleting a device forgets it. If it is still sending, it comes back as a
   new pending device.
 
+![A device's page: its address, health, flow rate history, and interfaces](images/device-light.webp#gh-light-mode-only)
+![A device's page: its address, health, flow rate history, and interfaces](images/device-dark.webp#gh-dark-mode-only)
+
 Setup guides: [MikroTik RouterOS](exporters/mikrotik-routeros.md) and
 [sFlow switches](exporters/sflow.md). Each device's interfaces need roles;
 see [Interfaces and roles](interfaces.md).

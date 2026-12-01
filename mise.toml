@@ -36,6 +36,23 @@ depends = ["web:install"]
 dir = "web"
 run = "pnpm dev"
 
+[tasks."docs:install"]
+description = "Install the documentation site's dependencies"
+dir = "site"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."docs:dev"]
+description = "Preview the documentation site with live reload"
+depends = ["docs:install"]
+dir = "site"
+run = "pnpm start"
+
+[tasks."docs:build"]
+description = "Build the documentation site into site/build (fails on broken links)"
+depends = ["docs:install"]
+dir = "site"
+run = "pnpm build"
+
 [tasks.build]
 description = "Build the flowalyzer binary with the web UI embedded"
 depends = ["web:build"]

@@ -6,6 +6,9 @@ shows traffic over time (or how it flows between dimensions, as a Sankey
 diagram) and a table of the top talkers for a time range, a filter, and the
 dimensions you group by.
 
+![Explore: traffic over time grouped by direction, with a table of totals](images/explore-light.webp#gh-light-mode-only)
+![Explore: traffic over time grouped by direction, with a table of totals](images/explore-dark.webp#gh-dark-mode-only)
+
 Everything on the page is in the URL, so you can bookmark a view or paste a
 link into a ticket or chat. To keep a view in Flowalyzer itself, save it
 (see [Saved views](#saved-views)).

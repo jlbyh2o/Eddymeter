@@ -72,7 +72,8 @@ Setup guides: [MikroTik RouterOS](docs/exporters/mikrotik-routeros.md) and
 
 ## Getting started
 
-Installation instructions will be published with the first release.
+See [Installation](docs/installation.md). Flowalyzer has no published
+release yet; the instructions apply once the first one is out.
 
 After installing, open `https://<server>:8443/` in a browser. A
 [first-run setup wizard](docs/setup-wizard.md) checks the server, creates
@@ -84,36 +85,20 @@ Settings.
 
 ## Upgrading
 
-Flowalyzer never updates itself. Admins see a notice in the web UI when a
-new release is out, with a link to its release notes (turn the check off
-under **Settings → Updates**). To upgrade, run this in the directory with
-Flowalyzer's `compose.yaml`:
-
-```sh
-docker compose pull && docker compose up -d
-```
-
-If your `.env` file pins a version with `FLOWALYZER_VERSION`, set it to the
-new version first; without it, Compose uses the `latest` release.
-Database schema changes are applied automatically when the new version
-starts. Read the release notes first for anything that needs your
-attention.
+Flowalyzer never updates itself; admins see a notice in the web UI when a
+new release is out. To upgrade, run
+`docker compose pull && docker compose up -d` next to `compose.yaml`. See
+[Upgrading](docs/upgrading.md) for details.
 
 ## Documentation
 
-- [Setup wizard](docs/setup-wizard.md): the first-run setup, step by step
-- [Architecture](docs/architecture.md): how Flowalyzer works
-- [Audit log](docs/audit-log.md): who signed in and changed what, and when
-- [Dashboard](docs/dashboard.md): internet traffic, top hosts, services, ASes, and countries at a glance
-- [Devices](docs/devices.md): approving exporters and checking their health
-- [Explore](docs/explore.md): traffic over time, top talkers, filters, and saved views
-- [Filter language](docs/filter-language.md): fields, operators, and examples
-- [Interfaces and roles](docs/interfaces.md): naming interfaces and marking them WAN or LAN
-- [Settings](docs/settings.md): retention, flow ports, time zone, and more
-- [Subnet labels](docs/subnet-labels.md): naming your networks
-- [Two-factor authentication](docs/two-factor.md): signing in with a code from your phone
-- [Troubleshooting](docs/troubleshooting.md): getting back in when you're locked out
-- [Roadmap](ROADMAP.md): what's planned and in what order
+The user documentation is published at
+**<https://jlbyh2o.github.io/Flowalyzer/>**, with search. The same pages
+are in the [docs](docs/README.md) directory, starting with
+[Installation](docs/installation.md) and the
+[setup wizard](docs/setup-wizard.md). [Architecture](docs/architecture.md)
+explains how Flowalyzer works, and the [roadmap](ROADMAP.md) what's planned
+and in what order.
 
 ## Contributing
 
