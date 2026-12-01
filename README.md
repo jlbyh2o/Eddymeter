@@ -80,6 +80,21 @@ router's flows so you can approve it and confirm its WAN and LAN
 interfaces. It takes a few minutes, and everything can be changed later in
 Settings.
 
+## Upgrading
+
+Flowalyzer never updates itself. Admins see a notice in the web UI when a
+new release is out, with a link to its release notes (turn the check off
+under **Settings → Updates**). To upgrade, run this in the directory with
+Flowalyzer's `compose.yaml`:
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+Database schema changes are applied automatically when the new version
+starts. Read the release notes first for anything that needs your
+attention.
+
 ## Documentation
 
 - [Setup wizard](docs/setup-wizard.md): the first-run setup, step by step

@@ -62,8 +62,13 @@ old ports keep working and the page says why.
 
 If a saved port can't be opened when Flowalyzer starts, for example
 because another program took it in the meantime, Flowalyzer starts anyway
-with the ports that work, and the Settings page says which port is missing
-and why, so you can choose another one.
+with the ports that work. The Settings page and the device setup
+instructions say which port is missing and why, and the setup instructions
+offer only the ports that are open. Such a port doesn't block other
+changes: you can still save the section, and each save, or **Try again**
+next to the message, tries to open it again. Choose another port, or stop
+the program that holds it. A port you add that can't be opened is still
+rejected, as above.
 
 The section also shows the ports Flowalyzer is listening on now and how to
 point your routers and switches at it: this server's addresses and ports,
@@ -181,6 +186,26 @@ limit makes bigger files and longer-running queries; ClickHouse sorts the
 records by time, spilling to disk when the sort needs more memory than its
 limit.
 
+## Updates
+
+| Setting | Default |
+|---|---|
+| Check for updates | on |
+
+Only admins see this section. While it is on, the server asks GitHub's
+public API for the latest Flowalyzer release shortly after it starts and
+then about once a day. The request names only the Flowalyzer version, in
+its `User-Agent`. When a newer release is out, admins see a notice at the
+top of every page with the new version, a link to its release notes, and
+the upgrade command; viewers see nothing. **Dismiss** hides the notice in
+that browser until the next release.
+
+Turn it off to make no requests at all. Without internet access the check
+fails quietly: the server logs it once, and the UI shows no error.
+Development builds, whose version isn't a release number, are never
+checked. Flowalyzer never updates itself; see
+[Upgrading](../README.md#upgrading).
+
 ## API
 
 The settings page uses these endpoints:
@@ -190,9 +215,11 @@ The settings page uses these endpoints:
 | `GET /api/settings` | anyone signed in | Every setting, its limits, and server details such as the ports in use |
 | `PUT /api/settings/organization` | admins | `{"name": "Example Co", "time_zone": "America/Denver"}` |
 | `PUT /api/settings/retention` | admins | `{"flow_days": 30, "hourly_days": 365}`; without `hourly_days`, the hourly retention is kept |
-| `PUT /api/settings/collection` | admins | `{"listen_addrs": ["2055", "192.0.2.1:4739"], "sflow_listen_addrs": ["6343"]}`; without `sflow_listen_addrs`, the sFlow ports are kept |
+| `PUT /api/settings/collection` | admins | `{"listen_addrs": ["2055", "192.0.2.1:4739"], "sflow_listen_addrs": ["6343"]}`; without `sflow_listen_addrs`, the sFlow ports are kept. Every successful save, even an unchanged one, retries ports that could not be opened |
 | `PUT /api/settings/reference-data` | admins | `{"geo_source": "dbip-lite"}` |
 | `PUT /api/settings/export` | admins | `{"raw_row_cap": 1000000}` |
+| `PUT /api/settings/updates` | admins | `{"check": true}` |
+| `GET /api/updates` | admins | The running version and the latest release: `{"enabled": true, "current_version": "1.2.3", "development_build": false, "update_available": true, "latest_release": {"version": "1.3.0", "tag": "v1.3.0", "url": "https://github.com/…", "published_at": "…"}, "checked_at": "…"}` |
 | `POST /api/reference-data/check` | admins | Check for reference data updates now |
 | `GET /api/tls-certificate` | anyone signed in | The certificate in use, warnings, and upload limits |
 | `PUT /api/tls-certificate` | admins | `{"certificate": "-----BEGIN CERTIFICATE-----…", "private_key": "-----BEGIN PRIVATE KEY-----…"}` |
