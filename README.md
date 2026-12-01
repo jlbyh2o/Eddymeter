@@ -105,6 +105,7 @@ attention.
 - [Architecture](docs/architecture.md): how Flowalyzer works
 - [Audit log](docs/audit-log.md): who signed in and changed what, and when
 - [Dashboard](docs/dashboard.md): internet traffic, top hosts, services, ASes, and countries at a glance
+- [Devices](docs/devices.md): approving exporters and checking their health
 - [Explore](docs/explore.md): traffic over time, top talkers, filters, and saved views
 - [Filter language](docs/filter-language.md): fields, operators, and examples
 - [Interfaces and roles](docs/interfaces.md): naming interfaces and marking them WAN or LAN

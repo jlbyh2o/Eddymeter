@@ -5,6 +5,8 @@ export type DeviceStatus = "pending" | "approved" | "ignored";
 
 /** The collector's counters for a device, since it started tracking it. */
 export interface DeviceLive {
+  /** When the collector started tracking the device; the counters start here. */
+  since: string;
   packets: number;
   bytes: number;
   flows: number;
@@ -12,7 +14,19 @@ export interface DeviceLive {
   unsupported: number;
   template_misses: number;
   dropped_sets: number;
+  rejected_templates: number;
   queue_drops: number;
+  /** The latest problem with the device's packets, or "". */
+  last_error: string;
+  last_error_at: string | null;
+}
+
+export type HealthStatus = "ok" | "warning" | "not_receiving";
+
+/** A device's health status and the reasons for it. */
+export interface HealthSummary {
+  status: HealthStatus;
+  reasons: string[];
 }
 
 /** A flow exporter, as returned by /api/devices. */
@@ -33,6 +47,8 @@ export interface Device {
   live: DeviceLive | null;
   created_at: string;
   updated_at: string;
+  /** Set in device lists for approved devices. */
+  health?: HealthSummary;
 }
 
 /** The server's maximum device name length (internal/devices). */

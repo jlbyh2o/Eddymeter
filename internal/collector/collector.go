@@ -688,6 +688,7 @@ func (c *Collector) dispatch(data []byte, addr netip.Addr, now time.Time, worker
 	default:
 		e.queueDrops.Add(1)
 		c.queueDrops.Add(1)
+		e.noteError(now, constMessage(msgQueueDrops))
 	}
 }
 

@@ -2,12 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeftIcon } from "lucide-react";
 import type * as React from "react";
+import { DeviceHealthCard } from "@/components/device-health";
 import { DeviceSetup } from "@/components/device-setup";
 import { errorText, FormError } from "@/components/form-error";
 import { InterfaceRoles } from "@/components/interface-roles";
 import { SNMPSettingsCard } from "@/components/snmp-settings";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { INTERFACES_SECTION_ID } from "@/lib/device-health";
 import { type Device, deviceLabel, deviceQueryOptions, formatAgo, formatRate } from "@/lib/devices";
 import { formatDateTime, useTimeZone } from "@/lib/settings";
 
@@ -36,6 +38,7 @@ function DevicePage() {
       {device.data && (
         <>
           <DeviceSummary device={device.data} />
+          <DeviceHealthCard deviceId={device.data.id} />
           <DeviceInterfaces device={device.data} canManage={user.role === "admin"} />
           <SNMPSettingsCard device={device.data} canManage={user.role === "admin"} />
           <DeviceSetup device={device.data} canManage={user.role === "admin"} />
@@ -85,7 +88,7 @@ function DeviceSummary({ device }: { device: Device }) {
 
 function DeviceInterfaces({ device, canManage }: { device: Device; canManage: boolean }) {
   return (
-    <Card>
+    <Card id={INTERFACES_SECTION_ID} className="scroll-mt-6">
       <CardHeader>
         <CardTitle>Interfaces</CardTitle>
         <CardDescription className="max-w-4xl">
