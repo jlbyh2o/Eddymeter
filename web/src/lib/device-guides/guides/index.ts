@@ -3,4 +3,5 @@
 // guides by group and label. See docs/adding-a-device-guide.md.
 export { mikrotik } from "./mikrotik";
 export { netflow } from "./netflow";
+export { opnsense } from "./opnsense";
 export { sflow } from "./sflow";

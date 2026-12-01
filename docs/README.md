@@ -29,6 +29,7 @@ network, what they're talking to, and how much bandwidth it takes.
 
 - [Devices](devices.md) — approving exporters and reading device health
 - [MikroTik RouterOS](exporters/mikrotik-routeros.md) — quick IPFIX and SNMP setup for RouterOS v7
+- [OPNsense](exporters/opnsense.md) — NetFlow v9 export and the Net-SNMP plugin, set up in the web GUI
 - [sFlow switches](exporters/sflow.md) — configuring sFlow v5 and picking a sampling rate
 - [Interfaces and roles](interfaces.md) — naming interfaces and marking them WAN, LAN, or Ignore
 - [SNMP polling](snmp.md) — automatically fetching interface names and speeds
