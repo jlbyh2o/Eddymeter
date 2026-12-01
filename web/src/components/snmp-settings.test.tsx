@@ -174,7 +174,8 @@ describe("SNMPSettingsCard", () => {
         ? Response.json({
             address: "192.0.2.10",
             setup: '/snmp community add name="s3cret" addresses=192.0.2.10/32\n',
-            restrict: "/snmp community set [find default=yes] addresses=127.0.0.1/32 write-access=no\n",
+            restrict:
+              "/snmp community set [find default=yes] addresses=127.0.0.1/32 write-access=no\n",
             undo: '/snmp community remove [find name="s3cret"]\n',
             verify: "/snmp print\n",
             placeholders: false,
