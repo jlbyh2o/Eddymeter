@@ -52,9 +52,16 @@ func TestSealOpen(t *testing.T) {
 	if bytes.Contains(raw, []byte("public-ish")) {
 		t.Error("the file contains a secret in plaintext")
 	}
+	if bytes.Contains(raw, []byte("$argon2id$")) {
+		t.Error("the file contains a password hash in plaintext")
+	}
 	h, data, sec, err := open(raw, testPassphrase)
 	if err != nil {
 		t.Fatalf("open: %v", err)
+	}
+	wantHash := "$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$aGFzaA"
+	if got := data.Users[0].PasswordHash; got != wantHash {
+		t.Errorf("password hash = %q, want %q", got, wantHash)
 	}
 	if h.Version != Version || h.FlowalyzerVersion != "1.2.3" || !h.CreatedAt.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) {
 		t.Errorf("header = %+v", h)

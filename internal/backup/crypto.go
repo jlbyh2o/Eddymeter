@@ -127,7 +127,13 @@ func seal(data *Data, sec *Secrets, passphrase, flowalyzerVersion string, now ti
 	if err != nil {
 		return nil, err
 	}
-	secretsJSON, err := json.Marshal(sec)
+	// Password hashes go with the secrets, under the passphrase.
+	withHashes := *sec
+	withHashes.PasswordHashes = make(map[int64]string, len(data.Users))
+	for _, u := range data.Users {
+		withHashes.PasswordHashes[u.ID] = u.PasswordHash
+	}
+	secretsJSON, err := json.Marshal(&withHashes)
 	if err != nil {
 		return nil, err
 	}
@@ -233,6 +239,14 @@ func open(raw []byte, passphrase string) (header, *Data, *Secrets, error) {
 	if err := strictUnmarshal(secretsJSON, &sec); err != nil {
 		return header{}, nil, nil, invalid("The backup's secrets can't be read: %v.", err)
 	}
+	for i := range data.Users {
+		u := &data.Users[i]
+		u.PasswordHash = sec.PasswordHashes[u.ID]
+	}
+	if len(sec.PasswordHashes) != len(data.Users) {
+		return header{}, nil, nil, invalid("The backup's password hashes don't match its users.")
+	}
+	sec.PasswordHashes = nil
 	return h, &data, &sec, nil
 }
 
