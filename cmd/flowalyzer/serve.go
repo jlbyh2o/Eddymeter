@@ -233,6 +233,7 @@ func serve() error {
 			FlowListening:      ingestPipeline.Listening,
 			FlowListenProblems: ingestPipeline.ListenProblems,
 		}),
+		api.WithTLSCertificate(logger, certs),
 		api.WithSetupWizard(logger, setupWizard, &wizard.SystemChecker{
 			PostgresVersion: func(ctx context.Context) (string, error) {
 				var v string
