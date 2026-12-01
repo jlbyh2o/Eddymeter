@@ -12,6 +12,13 @@ with your model and EdgeOS version.
 
 UniFi gateways run different software and aren't covered here.
 
+EdgeOS records each packet as it enters the router, before it's routed, so
+its records have no reliable output interface and Eddymeter can't tell
+inbound from outbound traffic by interface. This guide relies on Eddymeter
+deriving each flow's direction from its addresses instead: once the router
+is approved, set **Direction from** to **Addresses** on its **Interfaces**
+tab. See [Direction from addresses](#direction-from-addresses).
+
 ## Before you start: flow accounting slows the router
 
 Flow accounting runs on the router's CPU, so it costs throughput:
@@ -81,11 +88,15 @@ Why these settings?
   with another of Eddymeter's ports, replaces the port rather than adding a
   second entry, so the router never sends Eddymeter each flow twice.
   Entries for other collectors are left alone.
-- **`ingress-capture post-dnat`** captures packets after destination NAT, so
-  replies coming in from the internet show the internal host they're for
-  rather than the router's public address. (The default is `pre-dnat`.)
-  Outgoing traffic is captured as it enters the router from the LAN, before
-  source NAT, so it shows the internal host too.
+- **`ingress-capture post-dnat`** captures packets after destination NAT
+  (the default is `pre-dnat`, before it), so traffic to a port forward shows
+  the internal host it's forwarded to rather than the router's public
+  address. Outgoing traffic is captured as it enters the router from the
+  LAN, before source NAT, so it shows the internal host too. Replies to
+  outgoing connections should also show the internal host: Linux, which
+  EdgeOS runs on, restores their internal destination address at the same
+  point as destination NAT. Ubiquiti's documentation doesn't say so
+  outright, though; see [Known quirks](#known-quirks).
 - **`disable-memory-table`** stops EdgeOS from also keeping every flow in
   memory for `show flow-accounting`, which Ubiquiti staff recommend to lower
   CPU load. Eddymeter doesn't need the table.
@@ -128,11 +139,39 @@ reported twice. The setting applies to every collector, so if another
 collector already uses it, Eddymeter receives both copies too, and its
 device health card reports conversations counted twice.
 
-Once flows arrive, give the interfaces their roles in Eddymeter (see
-[Interfaces and roles](../interfaces.md)): the WAN interface (`eth0`,
-`pppoe0`) is **WAN**; LAN interfaces, `switch0`, and VLANs are **LAN**;
-tunnels such as WireGuard (`wg0`) or OpenVPN (`vtun0`) are **LAN** if they
-connect your own sites or clients, or **Ignore** to leave them out.
+### Direction from addresses
+
+Eddymeter normally tells outbound from inbound traffic by the roles of each
+flow's input and output interfaces (see [Interfaces and roles](../interfaces.md)).
+EdgeOS captures a packet as it enters an interface, before the router has
+decided where to send it, so the record can't name the interface it leaves
+by. Ubiquiti doesn't document what EdgeOS puts in the output interface
+field; exporters that capture this way report `0` or a placeholder, which
+interface roles can't use.
+
+Once the router is approved, open its **Interfaces** tab (admins only) and
+set **Direction from** to **Addresses**. (If you set the router's device
+type to **Ubiquiti EdgeRouter (EdgeOS)** on its **SNMP & setup** tab first,
+the **Interfaces** tab suggests the switch.) Eddymeter then checks whether
+each flow's addresses are internal: private, link-local, loopback,
+multicast, and broadcast addresses, and [subnet labels](../subnet-labels.md)
+marked **Internal network** (see
+[Direction from addresses](../interfaces.md#direction-from-addresses)).
+
+- A flow from an internal host to an external address is **outbound**, the
+  reverse is **inbound**, and the internal host is the LAN host either way.
+  With every routed interface listed and `ingress-capture post-dnat`, each
+  forwarded packet is recorded once, and inbound packets carry the internal
+  host's address.
+- A flow to or from the address Eddymeter receives the router's exports
+  from is **router**. Traffic to the router's other addresses is classified
+  like any other address: a private one is internal, a public one external.
+- Interface roles no longer matter, except **Ignore**: set a tunnel or other
+  interface you want to leave out to **Ignore**. The device's health no
+  longer asks for a WAN interface.
+
+If your internal networks use public addresses, add them as subnet labels
+with **Internal network** checked.
 
 ## Check
 
@@ -151,8 +190,8 @@ address and port. To see the exports leave the router, run
 Eddymeter and the port you chose) and press Ctrl+C after a few packets.
 
 Within a minute, the router appears on Eddymeter's **Devices** page as
-**Waiting for approval**. Approve it, name it, and confirm its interface
-roles.
+**Waiting for approval**. Approve it, name it, and set **Direction from**
+to **Addresses** on its **Interfaces** tab.
 
 ## Undo
 
@@ -294,15 +333,27 @@ If nothing else uses SNMP, `delete service snmp` turns it off.
 - **Interface numbers change.** EdgeOS reports interfaces by their Linux
   index, which is never reused: when a PPPoE, L2TP, or other dynamic
   interface reconnects, it comes back with a new number. Eddymeter then
-  shows a new interface that needs its role set again. SNMP names the new
-  number automatically, which is one more reason to turn it on.
+  shows a new interface; with direction from addresses it needs no role
+  (unless it should be **Ignore**), and SNMP names it automatically, which
+  is one more reason to turn it on.
 - **Only listed interfaces.** Traffic entering an interface that isn't
   listed isn't reported at all, so a new VLAN needs its own
   `set system flow-accounting interface` line.
-- **Output interfaces.** Ubiquiti doesn't document which interface fields
-  the records carry. If Eddymeter shows most of the router's traffic as
-  **Router** traffic (interface `0`) rather than inbound and outbound,
-  please [report it](https://github.com/jlbyh2o/Eddymeter/issues/new?template=device-guide-problem.yml).
+- **No usable output interface.** Records are captured as packets enter
+  the router, before routing, so their output interface doesn't say where
+  the packet went. That's why this guide derives direction from addresses
+  (see [Direction from addresses](#direction-from-addresses)).
+- **Replies after NAT.** Ubiquiti documents only that `post-dnat` captures
+  after destination NAT, not outright that replies to outgoing connections
+  then carry the internal host's address. If Eddymeter shows inbound
+  internet traffic as **transit** to the router's public address rather
+  than **inbound** to a LAN host, please
+  [report it](https://github.com/jlbyh2o/Eddymeter/issues/new?template=device-guide-problem.yml)
+  with your model and EdgeOS version.
+- **The router's own traffic.** Packets the router itself sends enter no
+  interface, so they aren't recorded. Packets it receives on its public
+  address count as **transit**, unless that's the address Eddymeter
+  receives exports from.
 - **Hardware NAT on the EdgeRouter X.** In 2016, Ubiquiti staff said NetFlow
   doesn't see packets that hardware NAT offloads; EdgeOS 2.0.3 made transit
   packets bypass offload whenever NetFlow is configured. On older firmware,
