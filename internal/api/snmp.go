@@ -17,7 +17,7 @@ import (
 // changing, testing, and removing them is for admins, as are the commands
 // that enable SNMP on a device, which echo the secrets they are given.
 //
-//	GET    /api/devices/{id}/snmp                settings and the latest poll
+//	GET    /api/devices/{id}/snmp                settings, the latest poll, and the vendor detected
 //	PUT    /api/devices/{id}/snmp                save settings; empty secrets keep the stored ones
 //	DELETE /api/devices/{id}/snmp                remove settings and stop polling
 //	POST   /api/devices/{id}/snmp/test           poll once with the given (unsaved) settings
@@ -61,6 +61,29 @@ type snmpSettingsJSON struct {
 	NextPoll        *time.Time `json:"next_poll"`
 	IntervalSeconds int        `json:"interval_seconds"`
 	UpdatedAt       *time.Time `json:"updated_at"`
+	// Detected is what the device's SNMP agent says about itself; null
+	// until a poll reads it.
+	Detected *detectedJSON `json:"detected"`
+}
+
+// detectedJSON is a device's vendor as detected over SNMP.
+type detectedJSON struct {
+	// Vendor is the vendor's name, such as "MikroTik RouterOS"; "" if the
+	// vendor table doesn't know the device.
+	Vendor string `json:"vendor"`
+	// Guide is the ID of the device guide for the vendor, as in the web
+	// UI's guide registry; "" if there is none.
+	Guide       string `json:"guide"`
+	SysObjectID string `json:"sys_object_id"`
+	SysDescr    string `json:"sys_descr"`
+}
+
+func detectedResponse(sys snmp.System) *detectedJSON {
+	if sys == (snmp.System{}) {
+		return nil
+	}
+	vendor, _ := sys.Vendor()
+	return &detectedJSON{Vendor: vendor.Name, Guide: vendor.Guide, SysObjectID: sys.ObjectID, SysDescr: sys.Descr}
 }
 
 func optionalTime(t time.Time) *time.Time {
@@ -79,7 +102,7 @@ func snmpResponse(v snmp.View, interval time.Duration) snmpSettingsJSON {
 		LastPoll: optionalTime(v.Status.LastPoll), LastSuccess: optionalTime(v.Status.LastSuccess),
 		LastError: v.Status.LastError, Interfaces: v.Status.Interfaces,
 		NextPoll: optionalTime(v.NextPoll), IntervalSeconds: int(interval / time.Second),
-		UpdatedAt: optionalTime(v.UpdatedAt),
+		UpdatedAt: optionalTime(v.UpdatedAt), Detected: detectedResponse(v.Status.System),
 	}
 	if v.Target.IsValid() {
 		out.Target = v.Target.String()
@@ -206,8 +229,8 @@ func handleTestSNMP(logger *slog.Logger, svc *snmp.Service) http.HandlerFunc {
 			writeSNMPError(w, logger, err)
 			return
 		}
-		resp := snmpTestResponse{Interfaces: make([]snmpInterfaceJSON, len(found))}
-		for i, f := range found {
+		resp := snmpTestResponse{Interfaces: make([]snmpInterfaceJSON, len(found.Interfaces))}
+		for i, f := range found.Interfaces {
 			resp.Interfaces[i] = snmpInterfaceJSON{IfIndex: f.IfIndex, Name: f.Name, Description: f.Description, Speed: f.Speed}
 		}
 		writeJSON(w, http.StatusOK, resp)

@@ -40,9 +40,9 @@ const (
 	DefaultRetries = 2
 )
 
-// PollFunc polls a device for its interfaces. Poll is the real one; tests
-// substitute their own.
-type PollFunc func(ctx context.Context, t Target, opts PollOptions) ([]Interface, error)
+// PollFunc polls a device for its interfaces and system description. Poll
+// is the real one; tests substitute their own.
+type PollFunc func(ctx context.Context, t Target, opts PollOptions) (Result, error)
 
 // MaxInterfaces bounds the interfaces one poll accepts, to keep a confused
 // device from filling the database.
@@ -53,6 +53,11 @@ const MaxInterfaces = 10_000
 const (
 	maxNameLength        = 64
 	maxDescriptionLength = 255
+	// maxSysDescrLength is sysDescr's own limit (SNMPv2-MIB).
+	maxSysDescrLength = 255
+	// maxObjectIDLength bounds a sysObjectID in characters; real ones are
+	// a few dozen.
+	maxObjectIDLength = 255
 )
 
 // maxRepetitions is the number of rows each GETBULK request asks for: few
@@ -66,6 +71,12 @@ const (
 	oidIfName      = ".1.3.6.1.2.1.31.1.1.1.1"
 	oidIfHighSpeed = ".1.3.6.1.2.1.31.1.1.1.15"
 	oidIfAlias     = ".1.3.6.1.2.1.31.1.1.1.18"
+)
+
+// SNMPv2-MIB system group objects read with one GET.
+const (
+	oidSysDescr    = ".1.3.6.1.2.1.1.1.0"
+	oidSysObjectID = ".1.3.6.1.2.1.1.2.0"
 )
 
 // ifSpeedMax is the ifSpeed value meaning "faster than ifSpeed can
@@ -82,9 +93,11 @@ func (e *PollError) Error() string { return e.Message }
 func (e *PollError) Unwrap() error { return e.Err }
 
 // Poll walks a device's interface table over SNMP and returns its
-// interfaces, ordered by ifIndex. Errors are *PollError, with a message
-// that says what to check.
-func Poll(ctx context.Context, t Target, opts PollOptions) ([]Interface, error) {
+// interfaces, ordered by ifIndex, and reads its sysObjectID and sysDescr
+// with one more request. Errors are *PollError, with a message that says
+// what to check; a device that doesn't answer for sysObjectID and sysDescr
+// still polls successfully, with an empty System.
+func Poll(ctx context.Context, t Target, opts PollOptions) (Result, error) {
 	if opts.Timeout <= 0 {
 		opts.Timeout = DefaultTimeout
 	}
@@ -93,24 +106,64 @@ func Poll(ctx context.Context, t Target, opts PollOptions) ([]Interface, error) 
 	}
 	client, err := newClient(ctx, t, opts)
 	if err != nil {
-		return nil, err
+		return Result{}, err
 	}
 	if err := client.Connect(); err != nil {
-		return nil, &PollError{Message: fmt.Sprintf("can't reach %s: %v", hostPort(t), err), Err: err}
+		return Result{}, &PollError{Message: fmt.Sprintf("can't reach %s: %v", hostPort(t), err), Err: err}
 	}
 	defer func() { _ = client.Conn.Close() }()
 
 	rows := map[uint32]*row{}
 	for _, oid := range []string{oidIfName, oidIfDescr, oidIfAlias, oidIfHighSpeed, oidIfSpeed} {
 		if err := walk(client, oid, rows); err != nil {
-			return nil, describe(ctx, t, opts, err)
+			return Result{}, describe(ctx, t, opts, err)
 		}
 	}
 	if len(rows) == 0 {
-		return nil, &PollError{Message: "the device answered but reported no interfaces; " +
+		return Result{}, &PollError{Message: "the device answered but reported no interfaces; " +
 			"check that its SNMP access includes the interface table (IF-MIB)"}
 	}
-	return interfacesFrom(rows), nil
+	return Result{System: readSystem(client), Interfaces: interfacesFrom(rows)}, nil
+}
+
+// readSystem reads sysObjectID.0 and sysDescr.0. Detecting the vendor is
+// only a hint, so a device that doesn't answer, or answers with something
+// else, gets an empty System rather than a failed poll.
+func readSystem(client *gosnmp.GoSNMP) System {
+	// One try: the device has answered the walks, so a lost response
+	// isn't worth delaying the poll for.
+	client.Retries = 0
+	pkt, err := client.Get([]string{oidSysObjectID, oidSysDescr})
+	if err != nil || pkt == nil || pkt.Error != gosnmp.NoError {
+		return System{}
+	}
+	var s System
+	for _, pdu := range pkt.Variables {
+		switch pdu.Name {
+		case oidSysObjectID:
+			if v, ok := pdu.Value.(string); ok && pdu.Type == gosnmp.ObjectIdentifier {
+				s.ObjectID = normalOID(v)
+			}
+		case oidSysDescr:
+			s.Descr = text(pdu, maxSysDescrLength)
+		}
+	}
+	return s
+}
+
+// normalOID returns an OID in dotted form without a leading dot, or "" if
+// it isn't one.
+func normalOID(oid string) string {
+	oid = strings.TrimPrefix(oid, ".")
+	if oid == "" || len(oid) > maxObjectIDLength {
+		return ""
+	}
+	for arc := range strings.SplitSeq(oid, ".") {
+		if arc == "" || strings.ContainsFunc(arc, func(r rune) bool { return r < '0' || r > '9' }) {
+			return ""
+		}
+	}
+	return oid
 }
 
 func newClient(ctx context.Context, t Target, opts PollOptions) (*gosnmp.GoSNMP, error) {

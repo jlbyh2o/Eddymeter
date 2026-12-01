@@ -23,8 +23,46 @@ func TestPollV2c(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Poll: %v", err)
 	}
-	if !slices.Equal(got, routerInterfaces) {
-		t.Errorf("Poll =\n%+v\nwant\n%+v", got, routerInterfaces)
+	if !slices.Equal(got.Interfaces, routerInterfaces) {
+		t.Errorf("Poll =\n%+v\nwant\n%+v", got.Interfaces, routerInterfaces)
+	}
+	// routerTable has no system group; the poll succeeds without it.
+	if got.System != (System{}) {
+		t.Errorf("System = %+v, want none", got.System)
+	}
+}
+
+func TestPollReadsSystem(t *testing.T) {
+	tests := []struct {
+		name string
+		vars []gosnmp.SnmpPDU
+		want System
+	}{
+		{"both", systemGroup("1.3.6.1.4.1.14988.1", "RouterOS RB5009UG+S+"),
+			System{ObjectID: "1.3.6.1.4.1.14988.1", Descr: "RouterOS RB5009UG+S+"}},
+		{"cleaned up", []gosnmp.SnmpPDU{
+			{Name: oidSysDescr, Type: gosnmp.OctetString, Value: []byte(" Linux gw 6.6.73\r\n" + strings.Repeat("x", 300))},
+			{Name: oidSysObjectID, Type: gosnmp.ObjectIdentifier, Value: "1.3.6.1.4.1.8072.3.2.10"},
+		}, System{ObjectID: "1.3.6.1.4.1.8072.3.2.10", Descr: ("Linux gw 6.6.73  " + strings.Repeat("x", 300))[:maxSysDescrLength]}},
+		{"wrong types", []gosnmp.SnmpPDU{
+			{Name: oidSysDescr, Type: gosnmp.Integer, Value: 5},
+			{Name: oidSysObjectID, Type: gosnmp.OctetString, Value: []byte("1.3.6.1.4.1.9")},
+		}, System{}},
+		{"descr only", []gosnmp.SnmpPDU{
+			{Name: oidSysDescr, Type: gosnmp.OctetString, Value: []byte("Switch")},
+		}, System{Descr: "Switch"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			agent := newV2cAgent(t, "public", append(slices.Clone(routerTable), tt.vars...))
+			got, err := Poll(context.Background(), agent.target(v2c("public")), fastPoll)
+			if err != nil {
+				t.Fatalf("Poll: %v", err)
+			}
+			if got.System != tt.want || !slices.Equal(got.Interfaces, routerInterfaces) {
+				t.Errorf("Poll = %+v, want system %+v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -43,7 +81,7 @@ func TestPollWithoutIfXTable(t *testing.T) {
 		// "unknown" without ifHighSpeed.
 		{IfIndex: 4, Name: "Port  4"},
 	}
-	if !slices.Equal(got, want) {
+	if !slices.Equal(got.Interfaces, want) {
 		t.Errorf("Poll = %+v, want %+v", got, want)
 	}
 }
@@ -55,10 +93,10 @@ func TestPollShortensLongStrings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Poll: %v", err)
 	}
-	if n := len([]rune(got[0].Name)); n != maxNameLength {
+	if n := len([]rune(got.Interfaces[0].Name)); n != maxNameLength {
 		t.Errorf("name has %d characters, want %d", n, maxNameLength)
 	}
-	if n := len([]rune(got[0].Description)); n != maxDescriptionLength {
+	if n := len([]rune(got.Interfaces[0].Description)); n != maxDescriptionLength {
 		t.Errorf("description has %d characters, want %d", n, maxDescriptionLength)
 	}
 }
@@ -154,7 +192,7 @@ func TestPollV3(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Poll: %v", err)
 			}
-			if !slices.Equal(got, routerInterfaces) {
+			if !slices.Equal(got.Interfaces, routerInterfaces) {
 				t.Errorf("Poll = %+v", got)
 			}
 		})

@@ -8,10 +8,12 @@ import {
   fillPlaceholders,
   findGuide,
   groupedGuides,
+  guideForDetected,
   guideForDevice,
   isIPAddress,
   suggestedPort,
   suggestsAddresses,
+  suggestsDetectedType,
   verificationLabel,
 } from "./registry";
 
@@ -178,5 +180,25 @@ describe("suggestsAddresses", () => {
     expect(suggestsAddresses(guide("addresses"), { direction_from: "addresses" })).toBe(false);
     expect(suggestsAddresses(guide(), { direction_from: "interfaces" })).toBe(false);
     expect(suggestsAddresses(undefined, { direction_from: "interfaces" })).toBe(false);
+  });
+});
+
+describe("guideForDetected and suggestsDetectedType", () => {
+  it("finds the device-type guide a detected vendor points to", () => {
+    expect(guideForDetected({ guide: "mikrotik" })?.label).toBe("MikroTik RouterOS");
+    expect(guideForDetected({ guide: "" })).toBeUndefined();
+    expect(guideForDetected(null)).toBeUndefined();
+    // Unknown guides, and generic guides that aren't a device type, don't count.
+    expect(guideForDetected({ guide: "no-such-guide" })).toBeUndefined();
+    expect(guideForDetected({ guide: "netflow" })).toBeUndefined();
+  });
+
+  it("suggests a type only for a device that has none", () => {
+    const mikrotik = guideForDetected({ guide: "mikrotik" });
+    expect(suggestsDetectedType(mikrotik, { vendor_hint: "" })).toBe(true);
+    expect(suggestsDetectedType(mikrotik, { vendor_hint: "  " })).toBe(true);
+    expect(suggestsDetectedType(mikrotik, { vendor_hint: "MikroTik" })).toBe(false);
+    expect(suggestsDetectedType(mikrotik, { vendor_hint: "EdgeOS" })).toBe(false);
+    expect(suggestsDetectedType(undefined, { vendor_hint: "" })).toBe(false);
   });
 });

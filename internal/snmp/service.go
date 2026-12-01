@@ -187,7 +187,8 @@ func (s *Service) Get(ctx context.Context, deviceID uint32) (View, error) {
 
 // Save stores a device's SNMP settings. An empty community or key keeps
 // the stored one, so admins don't have to enter secrets again to change
-// other settings. If polling is enabled, the device is polled right away.
+// other settings. The vendor detected by earlier polls is cleared. If
+// polling is enabled, the device is polled right away.
 func (s *Service) Save(ctx context.Context, deviceID uint32, in Settings) (View, error) {
 	if _, err := s.devices.Get(ctx, deviceID); err != nil {
 		return View{}, err
@@ -244,17 +245,17 @@ func (s *Service) Delete(ctx context.Context, deviceID uint32) error {
 }
 
 // Test polls a device once with settings that need not be saved, and
-// returns the interfaces found. As with Save, an empty community or key
-// means the stored one. Nothing is stored. A failed poll returns a
-// *PollError whose message says what to check.
-func (s *Service) Test(ctx context.Context, deviceID uint32, in Settings) ([]Interface, error) {
+// returns what it read. As with Save, an empty community or key means the
+// stored one. Nothing is stored. A failed poll returns a *PollError whose
+// message says what to check.
+func (s *Service) Test(ctx context.Context, deviceID uint32, in Settings) (Result, error) {
 	dev, err := s.devices.Get(ctx, deviceID)
 	if err != nil {
-		return nil, err
+		return Result{}, err
 	}
 	settings, err := s.complete(ctx, deviceID, in)
 	if err != nil {
-		return nil, err
+		return Result{}, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, pollTimeout)
 	defer cancel()
@@ -450,10 +451,10 @@ func (s *Service) pollDevice(ctx context.Context, st Stored) {
 		return
 	}
 
-	status := Status{LastSuccess: st.Status.LastSuccess, Interfaces: st.Status.Interfaces}
+	status := Status{LastSuccess: st.Status.LastSuccess, Interfaces: st.Status.Interfaces, System: st.Status.System}
 	found, err := s.pollStored(ctx, st, dev.Addr)
 	if err == nil {
-		err = s.interfaces.ApplySNMP(ctx, st.DeviceID, interfaceData(found))
+		err = s.interfaces.ApplySNMP(ctx, st.DeviceID, interfaceData(found.Interfaces))
 		if err != nil {
 			s.log.Error("could not save interfaces found over SNMP",
 				slog.Uint64("device_id", uint64(st.DeviceID)), slog.Any("error", err))
@@ -471,7 +472,10 @@ func (s *Service) pollDevice(ctx context.Context, st Stored) {
 				slog.String("device", dev.Name), slog.String("error", status.LastError))
 		}
 	} else {
-		status.LastSuccess, status.Interfaces = status.LastPoll, len(found)
+		status.LastSuccess, status.Interfaces = status.LastPoll, len(found.Interfaces)
+		if found.System != (System{}) {
+			status.System = found.System
+		}
 		if st.Status.LastError != "" {
 			s.log.Info("SNMP poll succeeded again", slog.Uint64("device_id", uint64(st.DeviceID)),
 				slog.String("device", dev.Name))
@@ -483,10 +487,10 @@ func (s *Service) pollDevice(ctx context.Context, st Stored) {
 	}
 }
 
-func (s *Service) pollStored(ctx context.Context, st Stored, deviceAddr netip.Addr) ([]Interface, error) {
+func (s *Service) pollStored(ctx context.Context, st Stored, deviceAddr netip.Addr) (Result, error) {
 	creds, err := s.open(st)
 	if err != nil {
-		return nil, err
+		return Result{}, err
 	}
 	settings := Settings{Enabled: st.Enabled, Port: st.Port, Target: st.Target, Credentials: creds}
 	ctx, cancel := context.WithTimeout(ctx, pollTimeout)

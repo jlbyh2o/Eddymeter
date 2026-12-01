@@ -18,6 +18,11 @@ packets.
    report usable interfaces, set **Direction from** to **Addresses** on its
    **Interfaces** tab instead.
 
+With [SNMP](snmp.md) set up, Eddymeter also reads the device's vendor and,
+if the device has no type yet, suggests the matching guide on its **SNMP &
+setup** tab (see [Detecting the device's vendor](snmp.md#detecting-the-devices-vendor)).
+It never changes a device's type by itself.
+
 You can also **ignore** a pending device to keep discarding its flows without
 cluttering the approval queue, or **delete** a device to forget it (it will
 reappear as pending if it keeps exporting).

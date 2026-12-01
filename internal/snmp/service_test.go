@@ -86,6 +86,7 @@ type fixture struct {
 	mu      sync.Mutex
 	calls   []pollCall
 	pollErr error
+	system  snmp.System
 	running atomic.Int32
 	maxRun  atomic.Int32
 	delay   time.Duration
@@ -128,7 +129,7 @@ func newFixture(t *testing.T, opts snmp.Options) *fixture {
 	return f
 }
 
-func (f *fixture) poll(ctx context.Context, t snmp.Target, opts snmp.PollOptions) ([]snmp.Interface, error) {
+func (f *fixture) poll(ctx context.Context, t snmp.Target, opts snmp.PollOptions) (snmp.Result, error) {
 	n := f.running.Add(1)
 	defer f.running.Add(-1)
 	for {
@@ -141,16 +142,22 @@ func (f *fixture) poll(ctx context.Context, t snmp.Target, opts snmp.PollOptions
 		select {
 		case <-time.After(f.delay):
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return snmp.Result{}, ctx.Err()
 		}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, pollCall{target: t, opts: opts})
 	if f.pollErr != nil {
-		return nil, f.pollErr
+		return snmp.Result{}, f.pollErr
 	}
-	return slices.Clone(found), nil
+	return snmp.Result{System: f.system, Interfaces: slices.Clone(found)}, nil
+}
+
+func (f *fixture) setSystem(s snmp.System) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.system = s
 }
 
 func (f *fixture) advance(d time.Duration) {
@@ -352,7 +359,7 @@ func TestGetAndDelete(t *testing.T) {
 func TestTestPollsWithoutSaving(t *testing.T) {
 	f := newFixture(t, snmp.Options{PollOptions: snmp.PollOptions{Timeout: time.Second, Retries: 1}})
 	got, err := f.svc.Test(context.Background(), 3, v2cSettings)
-	if err != nil || !slices.Equal(got, found) {
+	if err != nil || !slices.Equal(got.Interfaces, found) {
 		t.Fatalf("Test = %+v, %v", got, err)
 	}
 	call := f.lastCall()
@@ -436,6 +443,48 @@ func TestPollDue(t *testing.T) {
 	}
 	if v, _ := f.svc.Get(context.Background(), 1); v.Status.LastError != "" {
 		t.Errorf("status after saving and polling = %+v", v.Status)
+	}
+}
+
+// TestPollRecordsSystem checks that a poll stores what the device says
+// about itself, and that a failed poll, or one that couldn't read it,
+// keeps the previous value.
+func TestPollRecordsSystem(t *testing.T) {
+	f := newFixture(t, snmp.Options{Interval: 15 * time.Minute})
+	routerOS := snmp.System{ObjectID: "1.3.6.1.4.1.14988.1", Descr: "RouterOS RB5009UG+S+"}
+	f.setSystem(routerOS)
+	f.save(1, v2cSettings)
+	f.pollDue()
+	if v, _ := f.svc.Get(context.Background(), 1); v.Status.System != routerOS {
+		t.Errorf("system = %+v, want %+v", v.Status.System, routerOS)
+	}
+
+	f.advance(15 * time.Minute)
+	f.pollErr = &snmp.PollError{Message: "no response"}
+	f.pollDue()
+	if v, _ := f.svc.Get(context.Background(), 1); v.Status.LastError == "" || v.Status.System != routerOS {
+		t.Errorf("after a failed poll: %+v", v.Status)
+	}
+
+	f.advance(15 * time.Minute)
+	f.pollErr = nil
+	f.setSystem(snmp.System{})
+	f.pollDue()
+	if v, _ := f.svc.Get(context.Background(), 1); v.Status.LastError != "" || v.Status.System != routerOS {
+		t.Errorf("after a poll without the system group: %+v", v.Status)
+	}
+
+	f.advance(15 * time.Minute)
+	edgeOS := snmp.System{ObjectID: "1.3.6.1.4.1.41112.1.5", Descr: "EdgeOS v2.0.9-hotfix.7"}
+	f.setSystem(edgeOS)
+	f.pollDue()
+	if v, _ := f.svc.Get(context.Background(), 1); v.Status.System != edgeOS {
+		t.Errorf("after the device changed: %+v", v.Status)
+	}
+
+	// New settings may reach another agent, so saving them forgets it.
+	if v := f.save(1, v2cSettings); v.Status.System != (snmp.System{}) {
+		t.Errorf("after saving the settings: %+v", v.Status)
 	}
 }
 
@@ -541,8 +590,11 @@ func TestEndToEnd(t *testing.T) {
 	s := v2cSettings
 	s.Target, s.Port = agent.Addr(), agent.Port()
 	got, err := f.svc.Test(context.Background(), 1, s)
-	if err != nil || len(got) != 1 || got[0].Name != "ether1" {
+	if err != nil || len(got.Interfaces) != 1 || got.Interfaces[0].Name != "ether1" {
 		t.Fatalf("Test = %+v, %v", got, err)
+	}
+	if v, ok := got.System.Vendor(); !ok || v.Guide != "mikrotik" {
+		t.Errorf("Test read system %+v, vendor %+v", got.System, v)
 	}
 	s.Community = "wrong"
 	_, err = f.svc.Test(context.Background(), 1, s)
