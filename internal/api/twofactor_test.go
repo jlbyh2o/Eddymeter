@@ -53,10 +53,10 @@ type twoFactorFixture struct {
 	viewer *client
 }
 
-func newTwoFactorFixture(t *testing.T) *twoFactorFixture {
+func newTwoFactorFixture(t *testing.T, extra ...Option) *twoFactorFixture {
 	t.Helper()
 	clock := &testClock{t: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)}
-	h, _ := newTestHandlerWithClock(clock.now, nil)
+	h, _ := newTestHandlerWithClock(clock.now, nil, extra...)
 	admin := &client{t: t, h: h}
 	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
 		`{"username":"admin","password":"`+adminPassword+`"}`), http.StatusCreated)

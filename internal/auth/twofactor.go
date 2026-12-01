@@ -142,7 +142,9 @@ type SecondFactor struct {
 // *TwoFactorRequiredError. It checks the code against the account and starts
 // a session. It returns ErrChallengeExpired if the challenge is unknown or
 // expired, ErrInvalidCode if the code is wrong or was already used, and
-// *RateLimitError if too many codes have failed recently.
+// *RateLimitError if too many codes have failed recently. When checking the
+// code fails, it also returns the account the challenge is for, so the
+// failed sign-in can be recorded; no session is started.
 func (s *Service) LoginTwoFactor(ctx context.Context, challengeToken string, factor SecondFactor, remoteAddr string) (User, string, error) {
 	if challengeToken == "" || len(challengeToken) > 2*tokenBytes {
 		return User{}, "", ErrChallengeExpired
@@ -168,7 +170,8 @@ func (s *Service) LoginTwoFactor(ctx context.Context, challengeToken string, fac
 	}
 
 	if err := s.checkSecondFactor(ctx, user, factor, remoteAddr); err != nil {
-		return User{}, "", err
+		// The account is returned so the failure can be recorded.
+		return user, "", err
 	}
 	s.challenges.remove(key)
 	s.users.reset(user.Username)

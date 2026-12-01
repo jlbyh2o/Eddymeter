@@ -17,6 +17,7 @@ function settingsWithZone(timeZone: string): Settings {
     reference_data: { geo_source: "dbip-lite" },
     export: { raw_row_cap: 1_000_000 },
     updates: { check: true },
+    audit: { retention_days: 365 },
   };
 }
 

@@ -15,6 +15,7 @@ import { Route as SetupRouteImport } from './routes/setup'
 import { Route as TwoFactorSetupRouteImport } from './routes/two-factor-setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppAuditLogRouteImport } from './routes/_app/audit-log'
 import { Route as AppDevicesRouteImport } from './routes/_app/devices'
 import { Route as AppExploreRouteImport } from './routes/_app/explore'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
@@ -49,6 +50,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAccountRoute = AppAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAuditLogRoute = AppAuditLogRouteImport.update({
+  id: '/audit-log',
+  path: '/audit-log',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDevicesRoute = AppDevicesRouteImport.update({
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/two-factor-setup': typeof TwoFactorSetupRoute
   '/account': typeof AppAccountRoute
+  '/audit-log': typeof AppAuditLogRoute
   '/devices': typeof AppDevicesRoute
   '/explore': typeof AppExploreRoute
   '/settings': typeof AppSettingsRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/two-factor-setup': typeof TwoFactorSetupRoute
   '/account': typeof AppAccountRoute
+  '/audit-log': typeof AppAuditLogRoute
   '/devices': typeof AppDevicesRoute
   '/explore': typeof AppExploreRoute
   '/settings': typeof AppSettingsRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/two-factor-setup': typeof TwoFactorSetupRoute
   '/_app/account': typeof AppAccountRoute
+  '/_app/audit-log': typeof AppAuditLogRoute
   '/_app/devices': typeof AppDevicesRoute
   '/_app/explore': typeof AppExploreRoute
   '/_app/settings': typeof AppSettingsRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/two-factor-setup'
     | '/account'
+    | '/audit-log'
     | '/devices'
     | '/explore'
     | '/settings'
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/two-factor-setup'
     | '/account'
+    | '/audit-log'
     | '/devices'
     | '/explore'
     | '/settings'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/two-factor-setup'
     | '/_app/account'
+    | '/_app/audit-log'
     | '/_app/devices'
     | '/_app/explore'
     | '/_app/settings'
@@ -217,6 +229,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/audit-log': {
+      id: '/_app/audit-log'
+      path: '/audit-log'
+      fullPath: '/audit-log'
+      preLoaderRoute: typeof AppAuditLogRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/devices': {
       id: '/_app/devices'
       path: '/devices'
@@ -264,6 +283,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
+  AppAuditLogRoute: typeof AppAuditLogRoute
   AppDevicesRoute: typeof AppDevicesRoute
   AppExploreRoute: typeof AppExploreRoute
   AppSettingsRoute: typeof AppSettingsRoute
@@ -275,6 +295,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
+  AppAuditLogRoute: AppAuditLogRoute,
   AppDevicesRoute: AppDevicesRoute,
   AppExploreRoute: AppExploreRoute,
   AppSettingsRoute: AppSettingsRoute,

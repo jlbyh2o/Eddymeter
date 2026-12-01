@@ -46,7 +46,11 @@ func NewHandler(logger *slog.Logger, ui http.Handler, checks map[string]HealthCh
 	rt.mux.HandleFunc("/api/", handleNotFound)
 	rt.mux.Handle("/", ui)
 
-	return logRequests(logger, securityHeaders(crossOriginProtection(rt.mux)))
+	var h http.Handler = rt.mux
+	if rt.audit != nil {
+		h = rt.audit.middleware(h)
+	}
+	return logRequests(logger, securityHeaders(crossOriginProtection(h)))
 }
 
 // crossOriginProtection rejects state-changing requests (POST, PUT, PATCH,
@@ -80,6 +84,8 @@ type router struct {
 	mux     *http.ServeMux
 	authn   *auth.Service
 	allowed map[string][]string
+	// audit records changes in the audit log; nil without WithAudit.
+	audit *auditRecorder
 }
 
 func newRouter(authn *auth.Service) *router {

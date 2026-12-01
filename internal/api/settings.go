@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/jlbyh2o/Flowalyzer/internal/audit"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings"
 )
@@ -44,6 +45,7 @@ type ServerInfo struct {
 //	PUT /api/settings/reference-data   {"geo_source": "dbip-lite"}
 //	PUT /api/settings/export           {"raw_row_cap": 1000000}
 //	PUT /api/settings/updates          {"check": true}
+//	PUT /api/settings/audit            {"retention_days": 365}
 //
 // A retention change without hourly_days keeps the current hourly retention,
 // and a collection change without sflow_listen_addrs the current sFlow ports.
@@ -60,9 +62,9 @@ func WithSettings(logger *slog.Logger, svc *settings.Service, info ServerInfo) O
 		}
 		rt.user(http.MethodGet, "/api/settings", get)
 		rt.admin(http.MethodPut, "/api/settings/organization",
-			updateSection(logger, info, svc.SetOrganization))
+			updateSection(logger, info, svc, svc.SetOrganization))
 		rt.admin(http.MethodPut, "/api/settings/retention",
-			updateSection(logger, info, svc.SetRetention))
+			updateSection(logger, info, svc, svc.SetRetention))
 		setCollection := func(ctx context.Context, c settings.Collection) (settings.Settings, error) {
 			updated, err := svc.SetCollection(ctx, c)
 			if err == nil && info.RetryFlowListen != nil {
@@ -71,11 +73,11 @@ func WithSettings(logger *slog.Logger, svc *settings.Service, info ServerInfo) O
 			return updated, err
 		}
 		rt.admin(http.MethodPut, "/api/settings/collection",
-			updateSection(logger, info, setCollection))
+			updateSection(logger, info, svc, setCollection))
 		rt.admin(http.MethodPut, "/api/settings/reference-data",
-			updateSection(logger, info, svc.SetReferenceData))
+			updateSection(logger, info, svc, svc.SetReferenceData))
 		rt.admin(http.MethodPut, "/api/settings/export",
-			updateSection(logger, info, svc.SetExport))
+			updateSection(logger, info, svc, svc.SetExport))
 		// A request without "check" keeps the current value.
 		setUpdates := func(ctx context.Context, in updatesInput) (settings.Settings, error) {
 			u := svc.Get().Updates
@@ -85,7 +87,9 @@ func WithSettings(logger *slog.Logger, svc *settings.Service, info ServerInfo) O
 			return svc.SetUpdates(ctx, u)
 		}
 		rt.admin(http.MethodPut, "/api/settings/updates",
-			updateSection(logger, info, setUpdates))
+			updateSection(logger, info, svc, setUpdates))
+		rt.admin(http.MethodPut, "/api/settings/audit",
+			updateSection(logger, info, svc, svc.SetAudit))
 	}
 }
 
@@ -109,6 +113,8 @@ type settingsLimits struct {
 	MaxHourlyRetentionDays int                  `json:"max_hourly_retention_days"`
 	MaxListenAddrs         int                  `json:"max_listen_addrs"`
 	MaxRawRowCap           int                  `json:"max_raw_row_cap"`
+	MinAuditRetentionDays  int                  `json:"min_audit_retention_days"`
+	MaxAuditRetentionDays  int                  `json:"max_audit_retention_days"`
 	GeoSources             []settings.GeoSource `json:"geo_sources"`
 }
 
@@ -145,6 +151,8 @@ func settingsResponseFor(s settings.Settings, info ServerInfo) settingsResponse 
 			MaxHourlyRetentionDays: settings.MaxHourlyRetentionDays,
 			MaxListenAddrs:         settings.MaxListenAddrs,
 			MaxRawRowCap:           settings.MaxRawRowCap,
+			MinAuditRetentionDays:  audit.MinRetentionDays,
+			MaxAuditRetentionDays:  audit.MaxRetentionDays,
 			GeoSources:             settings.GeoSources,
 		},
 		Server: serverJSON{
@@ -163,8 +171,9 @@ type settingsErrorResponse struct {
 	Fields map[string]string `json:"fields,omitempty"`
 }
 
-// updateSection handles a PUT that replaces one settings section.
-func updateSection[T any](logger *slog.Logger, info ServerInfo,
+// updateSection handles a PUT that replaces one settings section, and
+// records the change in the audit log.
+func updateSection[T any](logger *slog.Logger, info ServerInfo, svc *settings.Service,
 	set func(context.Context, T) (settings.Settings, error),
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -172,11 +181,13 @@ func updateSection[T any](logger *slog.Logger, info ServerInfo,
 		if !decodeJSON(w, r, &section) {
 			return
 		}
+		old := svc.Get()
 		updated, err := set(r.Context(), section)
 		if err != nil {
 			writeSettingsError(w, logger, err)
 			return
 		}
+		recordSettingsChange(r, old, updated)
 		writeJSON(w, http.StatusOK, settingsResponseFor(updated, info))
 	}
 }

@@ -156,6 +156,7 @@ func handleCreateView(logger *slog.Logger, svc *savedviews.Service, authn *auth.
 			writeViewError(w, logger, err)
 			return
 		}
+		recordViewChange(r, "saved_view.create", v, "Saved shared view %q")
 		writeViews(w, r, logger, authn, http.StatusCreated, a, v)
 	}
 }
@@ -187,11 +188,13 @@ func handleUpdateView(logger *slog.Logger, svc *savedviews.Service, authn *auth.
 			return
 		}
 		a := viewActor(r)
+		old, _ := svc.Get(r.Context(), a, id)
 		v, err := svc.Update(r.Context(), a, id, savedviews.Update{Name: req.Name, Shared: req.Shared, State: req.State})
 		if err != nil {
 			writeViewError(w, logger, err)
 			return
 		}
+		recordViewUpdate(r, old, v)
 		writeViews(w, r, logger, authn, http.StatusOK, a, v)
 	}
 }
@@ -202,10 +205,12 @@ func handleDeleteView(logger *slog.Logger, svc *savedviews.Service) http.Handler
 		if !ok {
 			return
 		}
+		old, _ := svc.Get(r.Context(), viewActor(r), id)
 		if err := svc.Delete(r.Context(), viewActor(r), id); err != nil {
 			writeViewError(w, logger, err)
 			return
 		}
+		recordViewChange(r, "saved_view.delete", old, "Deleted shared view %q")
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

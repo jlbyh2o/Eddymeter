@@ -202,6 +202,11 @@ func (s *Service) SetUpdates(ctx context.Context, u Updates) (Settings, error) {
 	return s.update(ctx, updatesFields, func(st *Settings) { st.Updates = u })
 }
 
+// SetAudit changes the audit log section.
+func (s *Service) SetAudit(ctx context.Context, a Audit) (Settings, error) {
+	return s.update(ctx, auditFields, func(st *Settings) { st.Audit = a })
+}
+
 // update validates a change to one section, applies it, saves it, and
 // notifies subscribers. It returns the resulting settings.
 func (s *Service) update(ctx context.Context, fields []field, change func(*Settings)) (Settings, error) {

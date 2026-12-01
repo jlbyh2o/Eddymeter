@@ -266,7 +266,13 @@ func (s *Service) Login(ctx context.Context, username, password, remoteAddr stri
 		return User{}, "", err
 	}
 	if !match || !exists {
-		s.logger.Info("failed login", slog.String("username", userKey), slog.String("client", clientKey))
+		// The typed username is logged only if an account has it: people
+		// sometimes type their password into the username box.
+		logged := "(unknown username)"
+		if exists {
+			logged = user.Username
+		}
+		s.logger.Info("failed login", slog.String("username", logged), slog.String("client", clientKey))
 		return User{}, "", ErrInvalidCredentials
 	}
 

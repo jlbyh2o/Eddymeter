@@ -37,6 +37,7 @@ func TestDefaults(t *testing.T) {
 		ReferenceData: settings.ReferenceData{GeoSource: settings.GeoSourceDBIPLite},
 		Export:        settings.Export{RawRowCap: 1_000_000},
 		Updates:       settings.Updates{Check: true},
+		Audit:         settings.Audit{RetentionDays: 365},
 	}
 	if !got.Equal(want) {
 		t.Errorf("defaults = %+v, want %+v", got, want)
@@ -451,5 +452,23 @@ func TestUpdatesSetting(t *testing.T) {
 	}
 	if got, err := svc.SetUpdates(context.Background(), settings.Updates{Check: true}); err != nil || !got.Updates.Check {
 		t.Errorf("SetUpdates(on) = %+v, %v", got.Updates, err)
+	}
+}
+
+func TestAuditSetting(t *testing.T) {
+	store := settingstest.NewStore()
+	svc := newService(t, store)
+	got, err := svc.SetAudit(context.Background(), settings.Audit{RetentionDays: 90})
+	if err != nil || got.Audit.RetentionDays != 90 {
+		t.Fatalf("SetAudit(90) = %+v, %v", got.Audit, err)
+	}
+	if reloaded := newService(t, store).Get(); reloaded.Audit.RetentionDays != 90 {
+		t.Errorf("audit retention after a reload = %d, want 90", reloaded.Audit.RetentionDays)
+	}
+	for _, days := range []int{0, -1, 3651} {
+		_, err := svc.SetAudit(context.Background(), settings.Audit{RetentionDays: days})
+		if fields := fieldErrors(t, err); fields["retention_days"] == "" {
+			t.Errorf("SetAudit(%d) fields = %v, want a retention_days message", days, fields)
+		}
 	}
 }

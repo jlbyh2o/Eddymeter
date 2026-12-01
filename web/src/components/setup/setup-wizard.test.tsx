@@ -69,6 +69,7 @@ const settings: SettingsResponse = {
     reference_data: { geo_source: "dbip-lite" },
     export: { raw_row_cap: 1_000_000 },
     updates: { check: true },
+    audit: { retention_days: 365 },
   },
   limits: {
     max_organization_name: 100,
@@ -78,6 +79,8 @@ const settings: SettingsResponse = {
     max_hourly_retention_days: 3650,
     max_listen_addrs: 16,
     max_raw_row_cap: 100_000_000,
+    min_audit_retention_days: 1,
+    max_audit_retention_days: 3650,
     geo_sources: [{ id: "dbip-lite", name: "DB-IP Lite" }],
   },
   server: {

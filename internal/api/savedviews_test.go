@@ -25,10 +25,10 @@ type viewJSON struct {
 // viewClients returns signed-in clients for an admin and two viewers
 // (alice, and bob with the display name "Bob B") for a handler with the
 // saved view API.
-func viewClients(t *testing.T) (admin, alice, bob *client) {
+func viewClients(t *testing.T, extra ...Option) (admin, alice, bob *client) {
 	t.Helper()
 	svc := savedviews.NewService(savedviewstest.NewStore(), savedviews.Options{})
-	h, _ := newTestHandlerWithAuth(nil, WithSavedViews(slog.New(slog.DiscardHandler), svc))
+	h, _ := newTestHandlerWithAuth(nil, append(extra, WithSavedViews(slog.New(slog.DiscardHandler), svc))...)
 	admin = &client{t: t, h: h}
 	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
 		`{"username":"admin","password":"`+adminPassword+`"}`), http.StatusCreated)

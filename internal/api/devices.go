@@ -26,11 +26,11 @@ func WithDevices(logger *slog.Logger, svc *devices.Service) Option {
 	return func(rt *router) {
 		rt.user(http.MethodGet, "/api/devices", handleListDevices(logger, svc))
 		rt.user(http.MethodGet, "/api/devices/{id}", handleGetDevice(logger, svc))
-		rt.admin(http.MethodPatch, "/api/devices/{id}", handleNamedDeviceAction(logger, svc.Rename))
+		rt.admin(http.MethodPatch, "/api/devices/{id}", handleNamedDeviceAction(logger, "device.rename", "Renamed device %s to %q", svc.Rename))
 		rt.admin(http.MethodDelete, "/api/devices/{id}", handleDeleteDevice(logger, svc))
-		rt.admin(http.MethodPost, "/api/devices/{id}/approve", handleNamedDeviceAction(logger, svc.Approve))
-		rt.admin(http.MethodPost, "/api/devices/{id}/ignore", handleDeviceAction(logger, svc.Ignore))
-		rt.admin(http.MethodPost, "/api/devices/{id}/unignore", handleDeviceAction(logger, svc.Unignore))
+		rt.admin(http.MethodPost, "/api/devices/{id}/approve", handleNamedDeviceAction(logger, "device.approve", "Approved device %s as %q", svc.Approve))
+		rt.admin(http.MethodPost, "/api/devices/{id}/ignore", handleDeviceAction(logger, "device.ignore", "Ignored device %s (%q)", svc.Ignore))
+		rt.admin(http.MethodPost, "/api/devices/{id}/unignore", handleDeviceAction(logger, "device.unignore", "Moved ignored device %s (%q) back to pending", svc.Unignore))
 		rt.admin(http.MethodPut, "/api/devices/{id}/vendor", handleSetVendorHint(logger, svc))
 	}
 }
@@ -133,7 +133,8 @@ type deviceNameRequest struct {
 }
 
 // handleNamedDeviceAction handles approve and rename, which take a name.
-func handleNamedDeviceAction(logger *slog.Logger,
+// auditFormat describes the change, given the device's address and name.
+func handleNamedDeviceAction(logger *slog.Logger, auditAction, auditFormat string,
 	action func(ctx context.Context, id uint32, name string) (devices.View, error),
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -150,12 +151,14 @@ func handleNamedDeviceAction(logger *slog.Logger,
 			writeDeviceError(w, logger, err)
 			return
 		}
+		recordAudit(r, auditAction, auditTarget("device", id), auditFormat, v.Addr, v.Name)
 		writeJSON(w, http.StatusOK, deviceResponse(v))
 	}
 }
 
-// handleDeviceAction handles ignore and unignore.
-func handleDeviceAction(logger *slog.Logger,
+// handleDeviceAction handles ignore and unignore. auditFormat describes the
+// change, given the device's address and name.
+func handleDeviceAction(logger *slog.Logger, auditAction, auditFormat string,
 	action func(ctx context.Context, id uint32) (devices.View, error),
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -168,6 +171,7 @@ func handleDeviceAction(logger *slog.Logger,
 			writeDeviceError(w, logger, err)
 			return
 		}
+		recordAudit(r, auditAction, auditTarget("device", id), auditFormat, v.Addr, v.Name)
 		writeJSON(w, http.StatusOK, deviceResponse(v))
 	}
 }
@@ -191,6 +195,7 @@ func handleSetVendorHint(logger *slog.Logger, svc *devices.Service) http.Handler
 			writeDeviceError(w, logger, err)
 			return
 		}
+		recordAudit(r, "device.vendor", auditTarget("device", id), "Set the vendor of device %s (%q) to %q", v.Addr, v.Name, v.VendorHint)
 		writeJSON(w, http.StatusOK, deviceResponse(v))
 	}
 }
@@ -201,10 +206,12 @@ func handleDeleteDevice(logger *slog.Logger, svc *devices.Service) http.HandlerF
 		if !ok {
 			return
 		}
+		old, _ := svc.Get(r.Context(), id)
 		if err := svc.Delete(r.Context(), id); err != nil {
 			writeDeviceError(w, logger, err)
 			return
 		}
+		recordAudit(r, "device.delete", auditTarget("device", id), "Deleted device %s", deviceLabel(old))
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

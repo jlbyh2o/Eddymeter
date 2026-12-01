@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { errorText, FormError } from "@/components/form-error";
+import { AuditSettings } from "@/components/settings/audit-settings";
 import { CollectionSettings, WebInterfaceInfo } from "@/components/settings/collection-settings";
 import { ExportSettings } from "@/components/settings/export-settings";
 import { OrganizationSettings } from "@/components/settings/organization-settings";
@@ -41,6 +42,7 @@ function SettingsPage() {
           <TLSCertificateSettings canEdit={canEdit} />
           <ReferenceDataSettings data={data} canEdit={canEdit} />
           <ExportSettings data={data} canEdit={canEdit} />
+          {canEdit && <AuditSettings data={data} canEdit={canEdit} />}
           {canEdit && <UpdateSettings data={data} canEdit={canEdit} />}
         </>
       )}

@@ -149,6 +149,13 @@ components:
 - **Saved views** (`internal/savedviews`): named Explore views, personal or
   shared, stored in PostgreSQL as versioned JSON of the page's URL state (see
   [Saved views](explore.md#saved-views)).
+- **Audit log** (`internal/audit`): records sign-ins and configuration
+  changes in PostgreSQL, with the user, client address, a stable action
+  code, and a summary that never contains secrets. API handlers record a
+  change with one call after it succeeds; the recorder travels in the
+  request context, and a failure to record is logged, not returned. Entries
+  past the retention setting are deleted hourly (see
+  [Audit log](audit-log.md)).
 - **API and UI:** a JSON API with session authentication, and a React
   single-page app. The home dashboard is a set of ordinary Explore reports
   that the app runs in parallel, so it needs no API of its own (see
@@ -160,7 +167,7 @@ Flowalyzer uses two databases, each for the kind of data it handles best.
 
 | | PostgreSQL | ClickHouse |
 |---|---|---|
-| Holds | Users, settings, devices, interfaces, subnet labels, saved views | Flow records and hourly rollups |
+| Holds | Users, settings, devices, interfaces, subnet labels, saved views, the audit log | Flow records and hourly rollups |
 | Size | Small | Billions of rows |
 | Pattern | Reads and edits with transactions | Continuous inserts, large aggregations |
 
@@ -470,6 +477,10 @@ own):
   credentials, and stored ones are used only with the address and user they
   were saved with. Recovery codes (80 random bits each) are stored as
   SHA-256 hashes.
+- **Audit log:** sign-ins, failed sign-ins, and every configuration change
+  are recorded with the username and client address, and shown to admins.
+  Entries keep the username after the account is deleted and never hold
+  secrets. See [Audit log](audit-log.md).
 - **First run:** until the first admin account exists, the web UI shows only
   the [setup wizard](setup-wizard.md), and the only account that can be
   created is that admin. The wizard's progress is stored in PostgreSQL, and
