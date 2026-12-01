@@ -274,7 +274,7 @@ export function CollectionStep({ onBack, onNext, unsaved }: StepProps) {
       {settings.data ? (
         <>
           <CollectionSettings data={settings.data} canEdit />
-          <RetentionSettings data={settings.data} canEdit />
+          <RetentionSettings data={settings.data} canEdit showStorage />
         </>
       ) : (
         <SettingsLoading error={settings.error} />

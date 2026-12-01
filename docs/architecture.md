@@ -409,7 +409,11 @@ tells admins when a new release is out (see
 [Upgrading](../README.md#upgrading)).
 
 Host requirements: x86_64 Linux with Docker, 4 GB RAM minimum (8 GB
-recommended), and disk sized for flow volume and retention.
+recommended), and disk sized for flow volume and retention. The
+`internal/storage` package reads table sizes, daily partition sizes, and
+free disk space from ClickHouse's `system.parts` and `system.disks`, and
+projects the space the retention needs; see
+[Storage](settings.md#storage).
 
 ClickHouse's defaults assume a large, dedicated server, so `compose.yaml`
 includes settings for a small host (under `configs`, so the file works on its

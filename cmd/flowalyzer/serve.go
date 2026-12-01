@@ -30,6 +30,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings"
 	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
+	"github.com/jlbyh2o/Flowalyzer/internal/storage"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
@@ -282,6 +283,15 @@ func serve() error {
 			DataDir: cfg.DataDir,
 		}),
 		api.WithUpdates(updateChecker.Status),
+		api.WithStorage(logger, storage.New(storage.Options{
+			ClickHouse:   ch,
+			PostgresSize: func(ctx context.Context) (uint64, error) { return postgres.DatabaseSize(ctx, pg) },
+			Retention: func() storage.Retention {
+				r := appSettings.Get().Retention
+				return storage.Retention{FlowDays: r.FlowDays, HourlyDays: r.HourlyDays}
+			},
+			Logger: logger,
+		}).Report),
 		api.WithFilter(logger, engine), api.WithExplore(logger, engine, reports),
 		api.WithExport(logger, api.ExportOptions{
 			Engine: engine, Reports: reports, Records: api.ServiceRecords(reports),

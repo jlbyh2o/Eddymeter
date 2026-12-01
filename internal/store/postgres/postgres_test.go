@@ -45,3 +45,20 @@ func TestMigrateIsIdempotent(t *testing.T) {
 		t.Error("settings table does not exist after migrating")
 	}
 }
+
+func TestDatabaseSize(t *testing.T) {
+	ctx := context.Background()
+	pool, err := Open(ctx, testURL(t))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer pool.Close()
+	n, err := DatabaseSize(ctx, pool)
+	if err != nil {
+		t.Fatalf("DatabaseSize: %v", err)
+	}
+	// Even an empty database has its system catalogs.
+	if n < 1<<20 {
+		t.Errorf("DatabaseSize = %d, want at least 1 MiB", n)
+	}
+}

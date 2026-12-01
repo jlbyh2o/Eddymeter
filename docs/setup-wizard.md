@@ -24,8 +24,10 @@ until you install your own, so your browser asks you to accept it first.
    suggested from your browser; reports show times in it for everyone.
 4. **Collection.** The UDP ports flows are received on (2055 and 4739 for
    NetFlow and IPFIX, and 6343 for sFlow, by default) and how long flow
-   records and hourly totals are kept (30 and 365 days by default). See
-   [Settings](settings.md).
+   records and hourly totals are kept (30 and 365 days by default). Once
+   flows are arriving, for example when you come back to this step later,
+   it also estimates the disk space the retention needs; see
+   [Storage](settings.md#storage). See [Settings](settings.md).
 5. **Reference data.** Flowalyzer downloads free AS and country data
    (DB-IP Lite) and keeps it up to date. The step shows the download's
    progress. Without internet access, it explains what is limited: AS
@@ -77,4 +79,4 @@ skipped steps: **Finish setup** opens the wizard at the first one, and
   host's memory. Disk space is that of the file system holding the data
   directory (`FLOWALYZER_DATA_DIR`, `/var/lib/flowalyzer` by default).
   ClickHouse keeps flow data in its own volume, which may be on another
-  disk.
+  disk; [Storage](settings.md#storage) shows the space on that disk.

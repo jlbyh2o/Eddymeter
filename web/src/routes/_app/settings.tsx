@@ -35,7 +35,7 @@ function SettingsPage() {
       {data && (
         <>
           <OrganizationSettings data={data} canEdit={canEdit} />
-          <RetentionSettings data={data} canEdit={canEdit} />
+          <RetentionSettings data={data} canEdit={canEdit} showStorage={canEdit} />
           <CollectionSettings data={data} canEdit={canEdit} />
           <WebInterfaceInfo data={data} />
           <TLSCertificateSettings canEdit={canEdit} />

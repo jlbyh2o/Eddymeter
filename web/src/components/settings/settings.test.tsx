@@ -5,11 +5,13 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SettingsResponse } from "@/lib/settings";
+import type { StorageReport } from "@/lib/storage";
 import { exporterSetupFetch } from "@/test/exporter-setup";
+import { emptyStorageReport, storageReport } from "@/test/storage";
 import { CollectionSettings } from "./collection-settings";
 import { OrganizationSettings } from "./organization-settings";
 import { ReferenceDataStatus } from "./reference-data-settings";
@@ -428,5 +430,76 @@ describe("ReferenceDataStatus", () => {
     renderWithQuery(<ReferenceDataStatus canCheck={false} />);
     expect(await screen.findByText("AS numbers and names")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check for updates now" })).toBeNull();
+  });
+});
+
+describe("RetentionSettings with storage", () => {
+  function storageFetch(report: StorageReport) {
+    return vi.fn(async (path: string) =>
+      path === "/api/storage"
+        ? Response.json(report)
+        : Response.json({ error: "not found" }, { status: 404 }),
+    );
+  }
+
+  it("shows the disk use and updates the estimate as the retention changes", async () => {
+    vi.stubGlobal("fetch", storageFetch(storageReport()));
+    renderWithQuery(<RetentionSettings data={response()} canEdit showStorage />);
+    const card = await screen.findByRole("region", { name: "Storage" });
+    expect(await within(card).findByText("7.00 GB (70,000,000 records)")).toBeInTheDocument();
+    expect(within(card).getByText("1.00 GB (1,000,000 rows)")).toBeInTheDocument();
+    expect(within(card).getByText("12.0 MB")).toBeInTheDocument();
+    expect(within(card).getByText("200 GB of 500 GB (40%)")).toBeInTheDocument();
+    expect(card).toHaveTextContent("grows by about 1.10 GB a day");
+    expect(card).toHaveTextContent("Confidence: high");
+    // 31 days of flow records and 396 of hourly totals.
+    expect(within(card).getByText("70.6 GB")).toBeInTheDocument();
+    expect(card).toHaveTextContent("That is 62.6 GB more than now, and 200 GB is free.");
+
+    fireEvent.change(screen.getByLabelText("Keep flow records for (days)"), {
+      target: { value: "7" },
+    });
+    expect(within(card).getByText("47.6 GB")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Keep flow records for (days)"), {
+      target: { value: "" },
+    });
+    expect(card).toHaveTextContent("Enter the retention to see an estimate.");
+  });
+
+  it("warns when the estimate doesn't fit in the free space", async () => {
+    vi.stubGlobal(
+      "fetch",
+      storageFetch(storageReport({ disk: { path: "/", free_bytes: 100e9, total_bytes: 400e9 } })),
+    );
+    renderWithQuery(<RetentionSettings data={response()} canEdit showStorage />);
+    const card = await screen.findByRole("region", { name: "Storage" });
+    expect(await within(card).findByRole("alert")).toHaveTextContent(
+      "That is 62.6 GB more than now, but 100 GB is free and 40.0 GB of it should stay free. Shorten the retention or add disk space.",
+    );
+
+    fireEvent.change(screen.getByLabelText("Keep flow records for (days)"), {
+      target: { value: "7" },
+    });
+    expect(within(card).queryByRole("alert")).toBeNull();
+    expect(card).toHaveTextContent("That is 39.6 GB more than now, and 100 GB is free.");
+  });
+
+  it("explains that the estimate needs flows", async () => {
+    vi.stubGlobal(
+      "fetch",
+      storageFetch({
+        ...emptyStorageReport(),
+        disk: { path: "/", free_bytes: 3e9, total_bytes: 20e9 },
+      }),
+    );
+    renderWithQuery(<RetentionSettings data={response()} canEdit showStorage />);
+    expect(
+      await screen.findByText(
+        /An estimate of the disk space the retention needs appears here once flows arrive/,
+      ),
+    ).toBeInTheDocument();
+    // A disk that is almost full is reported even without an estimate.
+    expect(screen.getByRole("alert")).toHaveTextContent("The ClickHouse disk is almost full");
   });
 });
