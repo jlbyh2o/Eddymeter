@@ -6,8 +6,8 @@ the settings; only admins can change them. The page is split into
 and (for admins) **Backup & restore**. Each form has its own **Save**
 button, and a saved change takes effect at once, without a restart.
 
-![The Settings page: organization, data retention, and storage](images/settings-light.webp#gh-light-mode-only)
-![The Settings page: organization, data retention, and storage](images/settings-dark.webp#gh-dark-mode-only)
+![The Settings page: its sections, with the organization and update settings open](images/settings-light.webp#gh-light-mode-only)
+![The Settings page: its sections, with the organization and update settings open](images/settings-dark.webp#gh-dark-mode-only)
 
 Settings are stored in PostgreSQL. A setting that was never saved uses the
 default listed below.
