@@ -9,23 +9,36 @@ import (
 	"time"
 
 	"github.com/jlbyh2o/Flowalyzer/internal/devices"
+	"github.com/jlbyh2o/Flowalyzer/internal/health"
 )
 
-// WithDevices adds the device API. Any signed-in user can list devices;
-// approving, renaming, ignoring, and deleting them is for admins.
+// DeviceHealth reports device health. *health.Service implements it.
+type DeviceHealth interface {
+	Summaries(ctx context.Context) (map[uint32]health.Summary, error)
+	Report(ctx context.Context, id uint32) (health.Report, error)
+}
+
+// WithDevices adds the device API. Any signed-in user can list devices and
+// see their health; approving, renaming, ignoring, and deleting them is for
+// admins. With a nil DeviceHealth, devices are listed without a health
+// summary and the health route is not added.
 //
-//	GET    /api/devices                 list devices with their activity
+//	GET    /api/devices                 list devices with their activity and health summary
 //	GET    /api/devices/{id}            one device
+//	GET    /api/devices/{id}/health     one device's health report
 //	PATCH  /api/devices/{id}            rename: {"name": "..."}
 //	DELETE /api/devices/{id}            delete
 //	POST   /api/devices/{id}/approve    approve and name: {"name": "..."}
 //	POST   /api/devices/{id}/ignore     ignore (discard its flows)
 //	POST   /api/devices/{id}/unignore   move an ignored device back to pending
 //	PUT    /api/devices/{id}/vendor     set the vendor hint: {"vendor_hint": "MikroTik"}
-func WithDevices(logger *slog.Logger, svc *devices.Service) Option {
+func WithDevices(logger *slog.Logger, svc *devices.Service, deviceHealth DeviceHealth) Option {
 	return func(rt *router) {
-		rt.user(http.MethodGet, "/api/devices", handleListDevices(logger, svc))
+		rt.user(http.MethodGet, "/api/devices", handleListDevices(logger, svc, deviceHealth))
 		rt.user(http.MethodGet, "/api/devices/{id}", handleGetDevice(logger, svc))
+		if deviceHealth != nil {
+			rt.user(http.MethodGet, "/api/devices/{id}/health", handleDeviceHealth(logger, deviceHealth))
+		}
 		rt.admin(http.MethodPatch, "/api/devices/{id}", handleNamedDeviceAction(logger, "device.rename", "Renamed device %s to %q", svc.Rename))
 		rt.admin(http.MethodDelete, "/api/devices/{id}", handleDeleteDevice(logger, svc))
 		rt.admin(http.MethodPost, "/api/devices/{id}/approve", handleNamedDeviceAction(logger, "device.approve", "Approved device %s as %q", svc.Approve))
@@ -49,19 +62,25 @@ type deviceJSON struct {
 	Live       *deviceLiveJSON `json:"live"`
 	CreatedAt  time.Time       `json:"created_at"`
 	UpdatedAt  time.Time       `json:"updated_at"`
+	// Health is set in device lists, for approved devices.
+	Health *healthSummaryJSON `json:"health,omitempty"`
 }
 
 // deviceLiveJSON holds the collector's counters for a device, counted since
 // the collector started tracking it.
 type deviceLiveJSON struct {
-	Packets        uint64 `json:"packets"`
-	Bytes          uint64 `json:"bytes"`
-	Flows          uint64 `json:"flows"`
-	DecodeErrors   uint64 `json:"decode_errors"`
-	Unsupported    uint64 `json:"unsupported"`
-	TemplateMisses uint64 `json:"template_misses"`
-	DroppedSets    uint64 `json:"dropped_sets"`
-	QueueDrops     uint64 `json:"queue_drops"`
+	Since             time.Time  `json:"since"`
+	Packets           uint64     `json:"packets"`
+	Bytes             uint64     `json:"bytes"`
+	Flows             uint64     `json:"flows"`
+	DecodeErrors      uint64     `json:"decode_errors"`
+	Unsupported       uint64     `json:"unsupported"`
+	TemplateMisses    uint64     `json:"template_misses"`
+	DroppedSets       uint64     `json:"dropped_sets"`
+	RejectedTemplates uint64     `json:"rejected_templates"`
+	QueueDrops        uint64     `json:"queue_drops"`
+	LastError         string     `json:"last_error"`
+	LastErrorAt       *time.Time `json:"last_error_at"`
 }
 
 func deviceResponse(v devices.View) deviceJSON {
@@ -81,14 +100,18 @@ func deviceResponse(v devices.View) deviceJSON {
 	}
 	if l := v.Live; l != nil {
 		out.Live = &deviceLiveJSON{
-			Packets:        l.Packets,
-			Bytes:          l.Bytes,
-			Flows:          l.Flows,
-			DecodeErrors:   l.DecodeErrors,
-			Unsupported:    l.Unsupported,
-			TemplateMisses: l.TemplateMisses,
-			DroppedSets:    l.DroppedSets,
-			QueueDrops:     l.QueueDrops,
+			Since:             l.Since,
+			Packets:           l.Packets,
+			Bytes:             l.Bytes,
+			Flows:             l.Flows,
+			DecodeErrors:      l.DecodeErrors,
+			Unsupported:       l.Unsupported,
+			TemplateMisses:    l.TemplateMisses,
+			DroppedSets:       l.DroppedSets,
+			RejectedTemplates: l.RejectedTemplates,
+			QueueDrops:        l.QueueDrops,
+			LastError:         l.LastError,
+			LastErrorAt:       optionalTime(l.LastErrorAt),
 		}
 	}
 	return out
@@ -98,16 +121,26 @@ type devicesResponse struct {
 	Devices []deviceJSON `json:"devices"`
 }
 
-func handleListDevices(logger *slog.Logger, svc *devices.Service) http.HandlerFunc {
+func handleListDevices(logger *slog.Logger, svc *devices.Service, deviceHealth DeviceHealth) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		views, err := svc.List(r.Context())
 		if err != nil {
 			writeDeviceError(w, logger, err)
 			return
 		}
+		var summaries map[uint32]health.Summary
+		if deviceHealth != nil {
+			// The list is still useful without health summaries.
+			if summaries, err = deviceHealth.Summaries(r.Context()); err != nil {
+				logger.Error("could not summarize device health", slog.Any("error", err))
+			}
+		}
 		resp := devicesResponse{Devices: make([]deviceJSON, len(views))}
 		for i, v := range views {
 			resp.Devices[i] = deviceResponse(v)
+			if sum, ok := summaries[v.ID]; ok {
+				resp.Devices[i].Health = healthSummaryResponse(sum)
+			}
 		}
 		writeJSON(w, http.StatusOK, resp)
 	}

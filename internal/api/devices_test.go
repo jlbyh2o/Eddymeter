@@ -45,7 +45,7 @@ func setupDevices(t *testing.T, extra ...Option) (admin, viewer *client, svc *de
 		t.Fatalf("List: %v, %v", views, err)
 	}
 
-	h, _ := newTestHandlerWithAuth(nil, append(extra, WithDevices(slog.New(slog.DiscardHandler), svc))...)
+	h, _ := newTestHandlerWithAuth(nil, append(extra, WithDevices(slog.New(slog.DiscardHandler), svc, nil))...)
 	admin = &client{t: t, h: h}
 	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
 		`{"username":"admin","display_name":"Admin","password":"`+adminPassword+`"}`), http.StatusCreated)

@@ -23,6 +23,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
 	"github.com/jlbyh2o/Flowalyzer/internal/explore"
+	"github.com/jlbyh2o/Flowalyzer/internal/health"
 	"github.com/jlbyh2o/Flowalyzer/internal/labels"
 	"github.com/jlbyh2o/Flowalyzer/internal/namesync"
 	"github.com/jlbyh2o/Flowalyzer/internal/query"
@@ -234,6 +235,10 @@ func serve() error {
 		},
 	})
 
+	deviceHealth := health.New(health.Options{
+		Devices: ingestPipeline.devices, Interfaces: ingestPipeline.interfaces, Conn: reportConn, Logger: logger,
+	})
+
 	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg, box), logger)
 	if err := certs.Init(ctx); err != nil {
 		return err
@@ -265,7 +270,7 @@ func serve() error {
 		api.WithAudit(logger, auditLog),
 		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels),
 		api.WithSavedViews(logger, savedviews.NewService(savedviews.NewPostgresStore(pg), savedviews.Options{})),
-		api.WithDevices(logger, ingestPipeline.devices),
+		api.WithDevices(logger, ingestPipeline.devices, deviceHealth),
 		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs, ingestPipeline.SFlowPorts,
 			ingestPipeline.ListenProblems),
 		api.WithInterfaces(logger, ingestPipeline.interfaces, ingestPipeline.devices),
