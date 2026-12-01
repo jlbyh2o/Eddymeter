@@ -183,3 +183,17 @@ func TestSettingsCollectionSaveRetriesFailedPorts(t *testing.T) {
 		t.Errorf("retries = %d, want 2", retries)
 	}
 }
+
+func TestSettingsUpdatesKeepsAMissingField(t *testing.T) {
+	admin, _, svc := setupSettings(t, ServerInfo{})
+	expectStatus(t, admin.do(http.MethodPut, "/api/settings/updates", `{}`), http.StatusOK)
+	if !svc.Get().Updates.Check {
+		t.Error("a request without check turned the update check off")
+	}
+	rec := admin.do(http.MethodPut, "/api/settings/updates", `{"check":false}`)
+	expectStatus(t, rec, http.StatusOK)
+	if decode[settingsResponse](t, rec).Settings.Updates.Check || svc.Get().Updates.Check {
+		t.Error("the update check is still on")
+	}
+	expectStatus(t, admin.do(http.MethodPut, "/api/settings/updates", `{"check":"yes"}`), http.StatusBadRequest)
+}

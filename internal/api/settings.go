@@ -76,9 +76,22 @@ func WithSettings(logger *slog.Logger, svc *settings.Service, info ServerInfo) O
 			updateSection(logger, info, svc.SetReferenceData))
 		rt.admin(http.MethodPut, "/api/settings/export",
 			updateSection(logger, info, svc.SetExport))
+		// A request without "check" keeps the current value.
+		setUpdates := func(ctx context.Context, in updatesInput) (settings.Settings, error) {
+			u := svc.Get().Updates
+			if in.Check != nil {
+				u.Check = *in.Check
+			}
+			return svc.SetUpdates(ctx, u)
+		}
 		rt.admin(http.MethodPut, "/api/settings/updates",
-			updateSection(logger, info, svc.SetUpdates))
+			updateSection(logger, info, setUpdates))
 	}
+}
+
+// updatesInput is the body of PUT /api/settings/updates.
+type updatesInput struct {
+	Check *bool `json:"check"`
 }
 
 type settingsResponse struct {

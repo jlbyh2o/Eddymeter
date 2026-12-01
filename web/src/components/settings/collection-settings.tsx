@@ -58,7 +58,7 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
       dirty={dirty}
       pending={mutation.isPending}
       saved={mutation.isSuccess}
-      error={generalError(mutation.error)}
+      error={generalError(mutation.error) ?? generalError(retry.error)}
       submitLabel={submitLabel}
       onSubmit={() => {
         const addrs = parseListenAddrs(text);
@@ -67,6 +67,7 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
           return;
         }
         setProblem(null);
+        retry.reset();
         mutation.mutate({ listen_addrs: addrs, sflow_listen_addrs: parseListenAddrs(sflowText) });
       }}
     >

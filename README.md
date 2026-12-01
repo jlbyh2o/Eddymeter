@@ -91,6 +91,8 @@ Flowalyzer's `compose.yaml`:
 docker compose pull && docker compose up -d
 ```
 
+If your `.env` file pins a version with `FLOWALYZER_VERSION`, set it to the
+new version first; without it, Compose uses the `latest` release.
 Database schema changes are applied automatically when the new version
 starts. Read the release notes first for anything that needs your
 attention.

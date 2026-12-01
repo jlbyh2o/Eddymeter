@@ -50,7 +50,7 @@ export function UpdateNotice({ user }: { user: User }) {
         <div className="w-full max-w-xl text-foreground">
           <CommandBlock
             title="Upgrade"
-            description="Run this in the directory with Flowalyzer's compose.yaml. Database changes are applied automatically when it starts."
+            description={`Run this in the directory with Flowalyzer's compose.yaml. If its .env file pins FLOWALYZER_VERSION, set it to ${release.version} first. Database changes are applied automatically when it starts.`}
             code={UPGRADE_COMMAND}
           />
         </div>

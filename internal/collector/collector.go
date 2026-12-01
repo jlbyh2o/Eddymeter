@@ -210,7 +210,8 @@ func (c *Collector) Listen() error {
 // returns an error for each one it can't. Unlike Listen, it leaves the
 // collector listening on the addresses that worked, even if none did, so
 // flow collection can start with a port that another program has taken.
-// ListenFailures reports the missing addresses until SetListen succeeds.
+// ListenFailures reports the missing addresses until they are opened, by
+// SetListen or RetryFailed, or removed from the configuration.
 func (c *Collector) ListenAvailable() []error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -430,12 +431,15 @@ func (c *Collector) setListenLocked(addrs []string) error {
 		}
 		next = append(next, l)
 	}
+	changed := !slices.Equal(c.cfg.Listen, addrs) || len(removed) > 0 || len(opened) > 0
 	c.listeners = next
 	c.cfg.Listen = addrs
 	c.failures = failed
-	c.log.Info("collector listen addresses changed", slog.Any("udp", c.listenAddrsLocked()))
+	if changed {
+		c.log.Info("collector listen addresses changed", slog.Any("udp", c.listenAddrsLocked()))
+	}
 	for _, f := range failed {
-		c.log.Warn("still can't open a flow port", slog.Any("error", f))
+		c.log.Debug("still can't open a flow port", slog.Any("error", f))
 	}
 	return nil
 }

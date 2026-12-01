@@ -287,6 +287,25 @@ describe("CollectionSettings", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  it("says when trying again fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      exporterSetupFetch(async () =>
+        Response.json({ error: "could not apply the change: boom" }, { status: 500 }),
+      ),
+    );
+    renderInRouter(
+      <CollectionSettings
+        data={response({
+          flow_listen_problems: ["UDP port 6343 is already in use by another program."],
+        })}
+        canEdit
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/boom/)).toBeInTheDocument();
+  });
+
   it("says when an environment variable overrides the ports", async () => {
     vi.stubGlobal("fetch", exporterSetupFetch());
     renderInRouter(
