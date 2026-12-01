@@ -146,6 +146,7 @@ func handleSaveSNMP(logger *slog.Logger, svc *snmp.Service) http.HandlerFunc {
 		if err == nil {
 			var v snmp.View
 			if v, err = svc.Save(r.Context(), id, settings); err == nil {
+				recordAudit(r, "snmp.save", auditTarget("device", id), "Saved the SNMP settings: %s", snmpSummary(v, req))
 				writeJSON(w, http.StatusOK, snmpResponse(v, svc.Interval()))
 				return
 			}
@@ -164,6 +165,7 @@ func handleDeleteSNMP(logger *slog.Logger, svc *snmp.Service) http.HandlerFunc {
 			writeSNMPError(w, logger, err)
 			return
 		}
+		recordAudit(r, "snmp.delete", auditTarget("device", id), "Removed the SNMP settings and stopped polling")
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

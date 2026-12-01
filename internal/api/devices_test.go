@@ -24,7 +24,7 @@ var testExporter = netip.MustParseAddr("192.0.2.77")
 
 // setupDevices returns signed-in admin and viewer clients for a handler
 // with the device API, and the device service with one pending device.
-func setupDevices(t *testing.T) (admin, viewer *client, svc *devices.Service, id uint32) {
+func setupDevices(t *testing.T, extra ...Option) (admin, viewer *client, svc *devices.Service, id uint32) {
 	t.Helper()
 	ctx := context.Background()
 	svc = devices.New(devices.Options{Store: devicestest.NewStore()})
@@ -45,7 +45,7 @@ func setupDevices(t *testing.T) (admin, viewer *client, svc *devices.Service, id
 		t.Fatalf("List: %v, %v", views, err)
 	}
 
-	h, _ := newTestHandlerWithAuth(nil, WithDevices(slog.New(slog.DiscardHandler), svc))
+	h, _ := newTestHandlerWithAuth(nil, append(extra, WithDevices(slog.New(slog.DiscardHandler), svc))...)
 	admin = &client{t: t, h: h}
 	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
 		`{"username":"admin","display_name":"Admin","password":"`+adminPassword+`"}`), http.StatusCreated)

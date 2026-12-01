@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/jlbyh2o/Flowalyzer/internal/audit"
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 )
 
@@ -74,6 +75,7 @@ func handleSetupAdmin(logger *slog.Logger, authn *auth.Service) http.HandlerFunc
 			writeError(w, logger, err)
 			return
 		}
+		recordAuditAs(r, auditActor(user), "user.create", auditTarget("user", user.ID), "Created the first admin account, %q", user.Username)
 		auth.SetSessionCookie(w, token, authn.SessionExpiry())
 		writeMe(w, r, logger, authn, http.StatusCreated, user)
 	}
@@ -96,10 +98,14 @@ func handleLogin(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
 			writeJSON(w, http.StatusOK, twoFactorRequiredResponse{TwoFactorRequired: true})
 			return
 		}
+		if errors.Is(err, auth.ErrInvalidCredentials) {
+			recordAuditAs(r, audit.Actor{Name: auth.NormalizeUsername(req.Username)}, "auth.login_failed", noTarget, "Sign-in failed: wrong username or password")
+		}
 		if err != nil {
 			writeError(w, logger, err)
 			return
 		}
+		recordAuditAs(r, auditActor(user), "auth.login", auditTarget("user", user.ID), "Signed in")
 		startSession(w, r, logger, authn, token)
 		writeMe(w, r, logger, authn, http.StatusOK, user)
 	}
@@ -140,11 +146,15 @@ func handleLoginTwoFactor(logger *slog.Logger, authn *auth.Service) http.Handler
 		if errors.Is(err, auth.ErrChallengeExpired) {
 			auth.ClearChallengeCookie(w)
 		}
+		if errors.Is(err, auth.ErrInvalidCode) {
+			recordAuditAs(r, auditActor(user), "auth.login_failed", auditTarget("user", user.ID), "Sign-in failed: wrong two-factor code")
+		}
 		if err != nil {
 			writeError(w, logger, err)
 			return
 		}
 		auth.ClearChallengeCookie(w)
+		recordAuditAs(r, auditActor(user), "auth.login", auditTarget("user", user.ID), "Signed in with two-factor")
 		startSession(w, r, logger, authn, token)
 		writeMe(w, r, logger, authn, http.StatusOK, user)
 	}
@@ -208,6 +218,7 @@ func handleChangePassword(logger *slog.Logger, authn *auth.Service) http.Handler
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "auth.password_change", auditTarget("user", user.ID), "Changed their own password")
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

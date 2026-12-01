@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jlbyh2o/Flowalyzer/internal/api"
+	"github.com/jlbyh2o/Flowalyzer/internal/audit"
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
 	"github.com/jlbyh2o/Flowalyzer/internal/explore"
@@ -148,6 +149,14 @@ func serve() error {
 	}
 	go subnetLabels.Run(ctx)
 
+	// The audit log records configuration changes and sign-ins, and drops
+	// entries older than its retention setting.
+	auditLog := audit.NewService(audit.NewPostgresStore(pg), audit.Options{
+		RetentionDays: func() int { return appSettings.Get().Audit.RetentionDays },
+		Logger:        logger,
+	})
+	go auditLog.Run(ctx)
+
 	// Flow collection starts before the web server. A UDP port from
 	// FLOWALYZER_FLOW_ADDRS that is already in use stops startup with a
 	// clear error; one from the settings is reported on the Settings page.
@@ -253,6 +262,7 @@ func serve() error {
 	// shutdown.
 	requestCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
 	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn,
+		api.WithAudit(logger, auditLog),
 		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels),
 		api.WithSavedViews(logger, savedviews.NewService(savedviews.NewPostgresStore(pg), savedviews.Options{})),
 		api.WithDevices(logger, ingestPipeline.devices),

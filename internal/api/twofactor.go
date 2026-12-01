@@ -60,6 +60,7 @@ func handleConfirmEnrollment(logger *slog.Logger, authn *auth.Service) http.Hand
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "auth.two_factor_enable", auditTarget("user", user.ID), "Turned on two-factor authentication")
 		writeJSON(w, http.StatusOK, recoveryCodesResponse{RecoveryCodes: codes})
 	}
 }
@@ -81,6 +82,7 @@ func handleDisableTwoFactor(logger *slog.Logger, authn *auth.Service) http.Handl
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "auth.two_factor_disable", auditTarget("user", user.ID), "Turned off two-factor authentication")
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -99,6 +101,7 @@ func handleRegenerateRecoveryCodes(logger *slog.Logger, authn *auth.Service) htt
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "auth.recovery_codes", auditTarget("user", user.ID), "Replaced their two-factor recovery codes")
 		writeJSON(w, http.StatusOK, recoveryCodesResponse{RecoveryCodes: codes})
 	}
 }
@@ -124,6 +127,7 @@ func handleSetTwoFactorPolicy(logger *slog.Logger, authn *auth.Service) http.Han
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "auth.two_factor_policy", noTarget, "%s", twoFactorPolicySummary(*req.Required))
 		writeJSON(w, http.StatusOK, req)
 	}
 }
@@ -142,6 +146,7 @@ func handleResetTwoFactor(logger *slog.Logger, authn *auth.Service) http.Handler
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "user.two_factor_reset", auditTarget("user", id), "Reset two-factor authentication for user %q", usernameFor(r, authn, id))
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

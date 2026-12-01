@@ -50,13 +50,13 @@ func uploadBody(t *testing.T, names ...string) string {
 
 // setupTLSCertificate returns signed-in admin and viewer clients for a
 // handler with the TLS certificate API.
-func setupTLSCertificate(t *testing.T) (admin, viewer *client) {
+func setupTLSCertificate(t *testing.T, extra ...Option) (admin, viewer *client) {
 	t.Helper()
 	certs := tlscert.NewManager(&memoryCertStore{}, slog.New(slog.DiscardHandler))
 	if err := certs.Init(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := newTestHandlerWithAuth(nil, WithTLSCertificate(slog.New(slog.DiscardHandler), certs))
+	h, _ := newTestHandlerWithAuth(nil, append(extra, WithTLSCertificate(slog.New(slog.DiscardHandler), certs))...)
 	admin = &client{t: t, h: h}
 	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
 		`{"username":"admin","display_name":"Admin","password":"`+adminPassword+`"}`), http.StatusCreated)

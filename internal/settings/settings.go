@@ -1,7 +1,7 @@
 // Package settings holds the application settings that admins change in the
 // web UI: the organization's name and time zone, flow retention, the flow
-// listener addresses, the reference data source, the raw export row cap, and
-// whether to check for new releases.
+// listener addresses, the reference data source, the raw export row cap,
+// whether to check for new releases, and how long the audit log is kept.
 //
 // Settings are stored in PostgreSQL's settings table, one JSON value per key,
 // and cached in memory by a Service. Values that were never saved take their
@@ -24,6 +24,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jlbyh2o/Flowalyzer/internal/audit"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
@@ -41,6 +42,7 @@ type Settings struct {
 	ReferenceData ReferenceData `json:"reference_data"`
 	Export        Export        `json:"export"`
 	Updates       Updates       `json:"updates"`
+	Audit         Audit         `json:"audit"`
 }
 
 // Organization describes the organization the install belongs to.
@@ -123,6 +125,12 @@ type Updates struct {
 	Check bool `json:"check"`
 }
 
+// Audit configures the audit log.
+type Audit struct {
+	// RetentionDays is how many days audit log entries are kept.
+	RetentionDays int `json:"retention_days"`
+}
+
 // GeoSource describes an AS and country data source.
 type GeoSource struct {
 	ID   string `json:"id"`
@@ -170,6 +178,7 @@ func Defaults() Settings {
 		ReferenceData: ReferenceData{GeoSource: GeoSourceDBIPLite},
 		Export:        Export{RawRowCap: DefaultRawRowCap},
 		Updates:       Updates{Check: true},
+		Audit:         Audit{RetentionDays: audit.DefaultRetentionDays},
 	}
 }
 
@@ -187,7 +196,8 @@ func (s Settings) Equal(o Settings) bool {
 		slices.Equal(s.Collection.SFlowListenAddrs, o.Collection.SFlowListenAddrs) &&
 		s.ReferenceData == o.ReferenceData &&
 		s.Export == o.Export &&
-		s.Updates == o.Updates
+		s.Updates == o.Updates &&
+		s.Audit == o.Audit
 }
 
 // ValidationError reports invalid settings. Fields maps each invalid field,
@@ -244,6 +254,7 @@ const (
 	KeyGeoSource           = "geo_source"
 	KeyRawExportRowCap     = "raw_export_row_cap"
 	KeyCheckForUpdates     = "check_for_updates"
+	KeyAuditRetentionDays  = "audit_retention_days"
 )
 
 // Fields by section.
@@ -346,8 +357,15 @@ var (
 			ptr:       func(s *Settings) any { return &s.Updates.Check },
 			normalize: func(*Settings) string { return "" }},
 	}
+	auditFields = []field{
+		{key: KeyAuditRetentionDays, name: "retention_days",
+			ptr: func(s *Settings) any { return &s.Audit.RetentionDays },
+			normalize: func(s *Settings) string {
+				return checkRange(s.Audit.RetentionDays, audit.MinRetentionDays, audit.MaxRetentionDays, "days")
+			}},
+	}
 	allFields = slices.Concat(organizationFields, retentionFields, collectionFields, referenceDataFields,
-		exportFields, updatesFields)
+		exportFields, updatesFields, auditFields)
 )
 
 // normalizeFields normalizes the given fields of s and returns a

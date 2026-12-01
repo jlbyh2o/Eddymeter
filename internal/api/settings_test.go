@@ -14,13 +14,13 @@ import (
 
 // setupSettings returns signed-in admin and viewer clients for a handler
 // with the settings API, and the settings service.
-func setupSettings(t *testing.T, info ServerInfo) (admin, viewer *client, svc *settings.Service) {
+func setupSettings(t *testing.T, info ServerInfo, extra ...Option) (admin, viewer *client, svc *settings.Service) {
 	t.Helper()
 	svc = settings.New(settings.Options{Store: settingstest.NewStore(), Logger: slog.New(slog.DiscardHandler)})
 	if err := svc.Load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := newTestHandlerWithAuth(nil, WithSettings(slog.New(slog.DiscardHandler), svc, info))
+	h, _ := newTestHandlerWithAuth(nil, append(extra, WithSettings(slog.New(slog.DiscardHandler), svc, info))...)
 	admin = &client{t: t, h: h}
 	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
 		`{"username":"admin","display_name":"Admin","password":"`+adminPassword+`"}`), http.StatusCreated)

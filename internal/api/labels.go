@@ -76,6 +76,7 @@ func handleCreateLabel(logger *slog.Logger, svc *labels.Service) http.HandlerFun
 			writeLabelError(w, logger, err)
 			return
 		}
+		recordAudit(r, "subnet_label.create", labelTarget(label), "Created subnet label %q with %s", label.Name, prefixList(label.CIDRs))
 		writeJSON(w, http.StatusCreated, label)
 	}
 }
@@ -119,6 +120,7 @@ func handleUpdateLabel(logger *slog.Logger, svc *labels.Service) http.HandlerFun
 			writeLabelError(w, logger, err)
 			return
 		}
+		recordAudit(r, "subnet_label.update", labelTarget(label), "Updated subnet label %q, now with %s", label.Name, prefixList(label.CIDRs))
 		writeJSON(w, http.StatusOK, label)
 	}
 }
@@ -129,10 +131,12 @@ func handleDeleteLabel(logger *slog.Logger, svc *labels.Service) http.HandlerFun
 		if !ok {
 			return
 		}
+		old, _ := svc.Get(id)
 		if err := svc.Delete(r.Context(), id); err != nil {
 			writeLabelError(w, logger, err)
 			return
 		}
+		recordAudit(r, "subnet_label.delete", auditTarget("subnet_label", id), "Deleted subnet label %q", old.Name)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -161,6 +165,7 @@ func handleAddLabelCIDR(logger *slog.Logger, svc *labels.Service) http.HandlerFu
 			writeLabelError(w, logger, err)
 			return
 		}
+		recordAudit(r, "subnet_label.add_network", labelTarget(label), "Added %s to subnet label %q", p, label.Name)
 		writeJSON(w, http.StatusOK, label)
 	}
 }
@@ -181,6 +186,7 @@ func handleRemoveLabelCIDR(logger *slog.Logger, svc *labels.Service) http.Handle
 			writeLabelError(w, logger, err)
 			return
 		}
+		recordAudit(r, "subnet_label.remove_network", labelTarget(label), "Removed %s from subnet label %q", p, label.Name)
 		writeJSON(w, http.StatusOK, label)
 	}
 }

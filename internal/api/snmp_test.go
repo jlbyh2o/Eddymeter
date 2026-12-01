@@ -44,7 +44,7 @@ func (f *fakeSNMPPoll) last() snmp.Target {
 
 // setupSNMP returns signed-in admin and viewer clients for a handler with
 // the SNMP API, and the path of a pending device.
-func setupSNMP(t *testing.T) (admin, viewer *client, poll *fakeSNMPPoll, path string) {
+func setupSNMP(t *testing.T, extra ...Option) (admin, viewer *client, poll *fakeSNMPPoll, path string) {
 	t.Helper()
 	ctx := context.Background()
 	devs := devices.New(devices.Options{Store: devicestest.NewStore()})
@@ -76,7 +76,7 @@ func setupSNMP(t *testing.T) (admin, viewer *client, poll *fakeSNMPPoll, path st
 		Logger: slog.New(slog.DiscardHandler),
 	})
 
-	h, _ := newTestHandlerWithAuth(nil, WithSNMP(slog.New(slog.DiscardHandler), svc))
+	h, _ := newTestHandlerWithAuth(nil, append(extra, WithSNMP(slog.New(slog.DiscardHandler), svc))...)
 	admin = &client{t: t, h: h}
 	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
 		`{"username":"admin","display_name":"Admin","password":"`+adminPassword+`"}`), http.StatusCreated)

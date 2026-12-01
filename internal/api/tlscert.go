@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
 	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
@@ -117,6 +118,7 @@ func handleUploadCertificate(logger *slog.Logger, certs TLSCertificates) http.Ha
 			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal error"})
 			return
 		}
+		recordAudit(r, "tls.upload", noTarget, "Uploaded a TLS certificate for %s, valid until %s", info.Subject, info.NotAfter.UTC().Format(time.DateOnly))
 		user, _ := auth.UserFromContext(r.Context())
 		logger.Info("an admin uploaded a TLS certificate",
 			slog.String("admin", user.Username), slog.String("subject", info.Subject))
@@ -132,6 +134,7 @@ func handleRevertCertificate(logger *slog.Logger, certs TLSCertificates) http.Ha
 			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal error"})
 			return
 		}
+		recordAudit(r, "tls.revert", noTarget, "Switched to a self-signed TLS certificate")
 		user, _ := auth.UserFromContext(r.Context())
 		logger.Info("an admin reverted to a self-signed TLS certificate", slog.String("admin", user.Username))
 		writeJSON(w, http.StatusOK, tlsCertificateResponseFor(r, info))

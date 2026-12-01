@@ -28,7 +28,7 @@ func WithInterfaces(logger *slog.Logger, svc *interfaces.Service, devs *devices.
 		rt.admin(http.MethodPatch, "/api/devices/{id}/interfaces/{ifindex}", handleRenameInterface(logger, svc))
 		rt.admin(http.MethodPut, "/api/devices/{id}/interfaces/{ifindex}/role", handleSetInterfaceRole(logger, svc))
 		rt.admin(http.MethodDelete, "/api/devices/{id}/interfaces/{ifindex}/role",
-			handleInterfaceChange(logger, svc, svc.ClearRole))
+			handleInterfaceChange(logger, svc, "interface.role_clear", "Cleared the role of interface %s", svc.ClearRole))
 		rt.admin(http.MethodPost, "/api/devices/{id}/accept-role-suggestions",
 			handleAcceptRoleSuggestions(logger, svc, devs))
 	}
@@ -166,6 +166,7 @@ func handleRenameInterface(logger *slog.Logger, svc *interfaces.Service) http.Ha
 			writeInterfaceError(w, logger, err)
 			return
 		}
+		recordAudit(r, "interface.rename", interfaceTarget(key), "Named interface %s %q", interfaceLabel(in), in.Name)
 		writeJSON(w, http.StatusOK, oneInterfaceResponse(svc, in))
 	}
 }
@@ -189,11 +190,14 @@ func handleSetInterfaceRole(logger *slog.Logger, svc *interfaces.Service) http.H
 			writeInterfaceError(w, logger, err)
 			return
 		}
+		recordAudit(r, "interface.role", interfaceTarget(key), "Set the role of interface %s to %s", interfaceLabel(in), in.Role)
 		writeJSON(w, http.StatusOK, oneInterfaceResponse(svc, in))
 	}
 }
 
-func handleInterfaceChange(logger *slog.Logger, svc *interfaces.Service,
+// handleInterfaceChange handles a change that takes no input. auditFormat
+// describes it, given the interface.
+func handleInterfaceChange(logger *slog.Logger, svc *interfaces.Service, auditAction, auditFormat string,
 	change func(ctx context.Context, key interfaces.Key) (interfaces.Interface, error),
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -206,6 +210,7 @@ func handleInterfaceChange(logger *slog.Logger, svc *interfaces.Service,
 			writeInterfaceError(w, logger, err)
 			return
 		}
+		recordAudit(r, auditAction, interfaceTarget(key), auditFormat, interfaceLabel(in))
 		writeJSON(w, http.StatusOK, oneInterfaceResponse(svc, in))
 	}
 }
@@ -230,6 +235,7 @@ func handleAcceptRoleSuggestions(logger *slog.Logger, svc *interfaces.Service, d
 			writeInterfaceError(w, logger, err)
 			return
 		}
+		recordAudit(r, "interface.accept_suggestions", auditTarget("device", id), "Accepted %d suggested interface roles", n)
 		writeJSON(w, http.StatusOK, acceptSuggestionsResponse{
 			Accepted:   n,
 			Interfaces: interfacesResponse(svc.ListDevice(id)),

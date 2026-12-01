@@ -48,6 +48,7 @@ func handleCreateUser(logger *slog.Logger, authn *auth.Service) http.HandlerFunc
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "user.create", auditTarget("user", user.ID), "Created user %q with the %s role", user.Username, user.Role)
 		writeJSON(w, http.StatusCreated, user)
 	}
 }
@@ -73,6 +74,7 @@ func handleUpdateUser(logger *slog.Logger, authn *auth.Service) http.HandlerFunc
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "user.update", auditTarget("user", id), "Updated user %q: %s", user.Username, userUpdateSummary(user, req))
 		writeJSON(w, http.StatusOK, user)
 	}
 }
@@ -85,10 +87,12 @@ func handleDeleteUser(logger *slog.Logger, authn *auth.Service) http.HandlerFunc
 			return
 		}
 		actor, _ := auth.UserFromContext(r.Context())
+		name := usernameFor(r, authn, id)
 		if err := authn.DeleteUser(r.Context(), actor.ID, id); err != nil {
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "user.delete", auditTarget("user", id), "Deleted user %q", name)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -116,6 +120,7 @@ func handleResetPassword(logger *slog.Logger, authn *auth.Service) http.HandlerF
 			writeError(w, logger, err)
 			return
 		}
+		recordAudit(r, "user.password_reset", auditTarget("user", id), "Reset the password of user %q", usernameFor(r, authn, id))
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
