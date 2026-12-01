@@ -164,8 +164,9 @@ exit
 
 Turning on read-only SNMP lets Eddymeter read interface names, descriptions,
 and speeds instead of you typing them in (see [SNMP polling](../snmp.md)).
-The SNMP commands weren't part of the virtual machine test; they follow the
-rolling release's CLI definitions.
+The SNMPv3 commands (authPriv with SHA and AES) were tested in the same
+virtual machine; the SNMPv2c commands follow the rolling release's CLI
+definitions.
 
 The **SNMP** tab on a VyOS device's page writes these commands with your
 values filled in. If you paste them by hand, replace `192.0.2.2` and the
@@ -371,8 +372,10 @@ versions aren't covered either.
 
 The flow commands were **tested in a virtual machine on VyOS rolling
 2026.12.01** (IPFIX with LAN-side capture and `enable-egress`, behind source
-NAT). The SNMP commands and the VyOS 1.4 and 1.5 commands follow VyOS's
-documentation and CLI definitions and are untested. If something doesn't
+NAT), as were the SNMPv3 commands (authPriv, SHA and AES): pasting the flow
+commands twice changes nothing, and SNMP's interface indexes match the flow
+records'. The SNMPv2c commands and the VyOS 1.4 and 1.5 commands follow
+VyOS's documentation and CLI definitions and are untested. If something doesn't
 work on your router, please
 [report a device guide problem](https://github.com/jlbyh2o/Eddymeter/issues/new?template=device-guide-problem.yml).
 
