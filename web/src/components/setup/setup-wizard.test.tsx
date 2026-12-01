@@ -8,6 +8,7 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/lib/auth";
+import type { BackupSummary } from "@/lib/backup";
 import type { Device } from "@/lib/devices";
 import type { DeviceInterface } from "@/lib/interfaces";
 import type { SettingsResponse } from "@/lib/settings";
@@ -102,6 +103,21 @@ function progress(overrides: Partial<SetupProgress> = {}): SetupProgress {
   return { step: "", skipped: [], completed: false, completed_at: null, ...overrides };
 }
 
+const backupSummary: BackupSummary = {
+  version: 1,
+  flowalyzer_version: "1.2.3",
+  created_at: "2026-06-01T12:00:00Z",
+  users: 3,
+  admins: 1,
+  devices: 2,
+  interfaces: 12,
+  snmp_devices: 1,
+  subnet_labels: 4,
+  saved_views: 1,
+  tls_certificate: true,
+  organization_name: "Example Co",
+};
+
 interface FakeServer {
   check?: SystemCheck;
   storage?: StorageReport;
@@ -126,6 +142,12 @@ function fakeServer({
         return Response.json(admin, { status: 201 });
       case "PUT /api/setup/progress":
         return Response.json(progress({ step: body.step, skipped: body.skipped }));
+      case "POST /api/setup/restore/check":
+      case "POST /api/setup/restore":
+        if (body.passphrase !== "the right passphrase") {
+          return Response.json({ error: "The passphrase is wrong." }, { status: 400 });
+        }
+        return Response.json({ summary: backupSummary });
       case "POST /api/setup/complete":
         return Response.json(progress({ step: "done", completed: true }));
       case "GET /api/settings":
@@ -151,6 +173,7 @@ function renderWizard(
 ) {
   const onStepChange = vi.fn();
   const onFinished = vi.fn();
+  const onRestored = vi.fn();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -162,6 +185,7 @@ function renderWizard(
         progress={user ? saved : null}
         onStepChange={onStepChange}
         onFinished={onFinished}
+        onRestored={onRestored}
       />
     ),
   });
@@ -174,7 +198,7 @@ function renderWizard(
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { onStepChange, onFinished, client };
+  return { onStepChange, onFinished, onRestored, client };
 }
 
 function requests(fetchMock: ReturnType<typeof vi.fn>, method: string, path: string) {
@@ -211,6 +235,88 @@ describe("SetupWizard", () => {
     // Warnings don't stop the admin.
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     expect(onStepChange).toHaveBeenCalledWith("admin");
+  });
+
+  it("restores a backup on a fresh install", async () => {
+    const fetchMock = fakeServer();
+    vi.stubGlobal("fetch", fetchMock);
+    const { onRestored, onStepChange, client } = renderWizard("welcome", { user: null });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Restore a backup" }));
+    const form = screen.getByRole("form", { name: "Restore a backup" });
+    // Nothing is sent without a file.
+    fireEvent.click(within(form).getByRole("button", { name: "Check backup" }));
+    expect(await within(form).findByText("Choose the backup file.")).toBeInTheDocument();
+
+    const text = '{\n  "format": "flowalyzer-config-backup"\n}\n';
+    fireEvent.change(within(form).getByLabelText("Backup file"), {
+      target: { files: [new File([text], "flowalyzer-backup.json", { type: "application/json" })] },
+    });
+    fireEvent.change(within(form).getByLabelText("Passphrase"), {
+      target: { value: "wrong passphrase" },
+    });
+    await waitFor(() =>
+      expect(within(form).getByRole("button", { name: "Check backup" })).toBeEnabled(),
+    );
+    fireEvent.click(within(form).getByRole("button", { name: "Check backup" }));
+    expect(await within(form).findByText("The passphrase is wrong.")).toBeInTheDocument();
+
+    fireEvent.change(within(form).getByLabelText("Passphrase"), {
+      target: { value: "the right passphrase" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Check backup" }));
+    const contents = await within(form).findByRole("region", { name: "Backup contents" });
+    expect(contents).toHaveTextContent("by Flowalyzer 1.2.3 for Example Co");
+    expect(contents).toHaveTextContent("3 users (1 admin)");
+    expect(contents).toHaveTextContent("2 devices with 12 interfaces, 1 polled with SNMP");
+    expect(contents).toHaveTextContent("An uploaded TLS certificate");
+    expect(requests(fetchMock, "POST", "/api/setup/restore")).toHaveLength(0);
+
+    fireEvent.click(within(form).getByRole("button", { name: "Restore" }));
+    await waitFor(() => expect(onRestored).toHaveBeenCalled());
+    // The file is sent as it was read, so its contents arrive unchanged.
+    expect(requests(fetchMock, "POST", "/api/setup/restore")).toEqual([
+      { backup: text, passphrase: "the right passphrase" },
+    ]);
+    expect(client.getQueryData(["setup", "status"])).toEqual({ needs_setup: false });
+    expect(onStepChange).not.toHaveBeenCalled();
+  });
+
+  it("shows what a restore couldn't apply before signing in", async () => {
+    vi.stubGlobal(
+      "fetch",
+      exporterSetupFetch(async (path) => {
+        if (path === "/api/setup/system-check") {
+          return Response.json(systemCheck());
+        }
+        const warnings =
+          path === "/api/setup/restore" ? ["The backup's flow ports couldn't be opened."] : [];
+        return Response.json({ summary: { ...backupSummary, warnings } });
+      }),
+    );
+    const { onRestored } = renderWizard("welcome", { user: null });
+    fireEvent.click(await screen.findByRole("button", { name: "Restore a backup" }));
+    const form = screen.getByRole("form", { name: "Restore a backup" });
+    fireEvent.change(within(form).getByLabelText("Backup file"), {
+      target: { files: [new File(["{}"], "backup.json")] },
+    });
+    fireEvent.change(within(form).getByLabelText("Passphrase"), { target: { value: "x" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Check backup" }));
+    fireEvent.click(await within(form).findByRole("button", { name: "Restore" }));
+
+    expect(
+      await screen.findByText("The backup's flow ports couldn't be opened."),
+    ).toBeInTheDocument();
+    expect(onRestored).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(onRestored).toHaveBeenCalled();
+  });
+
+  it("offers a restore only before the first admin exists", async () => {
+    vi.stubGlobal("fetch", fakeServer());
+    renderWizard("welcome");
+    expect(await screen.findByText("Reachable, version 18.1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Restore a backup" })).not.toBeInTheDocument();
   });
 
   it("can't go on while a database is down", async () => {

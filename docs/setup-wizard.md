@@ -16,7 +16,9 @@ until you install your own, so your browser asks you to accept it first.
    disk space where Flowalyzer keeps its data. It warns when the server has
    less than the 8 GiB of memory recommended, flags less than the 4 GiB
    minimum, and warns when less than 10 GiB of disk is free. Warnings don't
-   stop you; a database that can't be reached does.
+   stop you; a database that can't be reached does. On a new install, this
+   step also offers to **restore a configuration backup** instead of
+   setting up from scratch; see [Restoring a backup](#restoring-a-backup).
 2. **Admin account.** Create the first admin. This signs you in, and the rest
    of the wizard runs as that admin. Add more admins and read-only viewers
    later on the **Users** page.
@@ -52,6 +54,19 @@ until you install your own, so your browser asks you to accept it first.
 **Back** and **Next** move between steps. Settings steps save with their own
 **Save** button; **Next** waits until unsaved changes are saved.
 
+## Restoring a backup
+
+Moving Flowalyzer to a new server? In the **Welcome** step, select
+**Restore a backup**, choose a [configuration backup](backup.md) downloaded
+from **Settings → Backup**, and enter its passphrase. **Check backup** shows
+what the backup holds; **Restore** restores it, marks setup as finished, and
+takes you to the sign-in page, where you sign in with an account from the
+backup. The other steps are skipped: their settings come from the backup.
+
+Restoring is offered only until the first admin account exists. Once you
+create one, the wizard continues as usual and a backup can't be restored on
+that install.
+
 ## Leaving and coming back
 
 Your progress is saved on the server after each step. If you close the
@@ -74,6 +89,10 @@ skipped steps: **Finish setup** opens the wizard at the first one, and
 - The wizard's state is stored in PostgreSQL's `settings` table under the
   key `setup_wizard`: the current step, the skipped steps, and when setup
   was completed.
+- Restoring a backup needs no sign-in, like creating the first admin, and
+  only works until the first account exists
+  (`POST /api/setup/restore/check` and `POST /api/setup/restore`; see
+  [Configuration backup](backup.md#api)).
 - The system check is available to anyone only until the first admin
   account exists; after that, only admins can run it
   (`GET /api/setup/system-check`).

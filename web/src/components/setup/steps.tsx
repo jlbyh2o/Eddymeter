@@ -32,6 +32,7 @@ import {
   type StepId,
   systemCheckQueryOptions,
 } from "@/lib/setup-wizard";
+import { RestoreBackup } from "./restore-backup";
 import { StepNav, Waiting } from "./wizard-layout";
 
 /** Navigation callbacks every step gets. */
@@ -89,8 +90,12 @@ function CheckRow({
   );
 }
 
-/** Step 1: what the wizard does, and a check of the databases, memory, and disk. */
-export function WelcomeStep({ onNext }: StepProps) {
+/**
+ * Step 1: what the wizard does, and a check of the databases, memory, and
+ * disk. On a fresh install it also offers to restore a backup instead, when
+ * onRestored is set.
+ */
+export function WelcomeStep({ onNext, onRestored }: StepProps & { onRestored?: () => void }) {
   const check = useQuery(systemCheckQueryOptions);
   const data = check.data;
   // A failed check doesn't block the wizard: the error is shown, and the
@@ -179,6 +184,7 @@ export function WelcomeStep({ onNext }: StepProps) {
           )}
         </CardContent>
       </Card>
+      {onRestored && <RestoreBackup onRestored={onRestored} />}
       <StepNav
         onNext={() => onNext()}
         nextLabel="Get started"

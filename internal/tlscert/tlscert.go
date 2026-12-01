@@ -134,6 +134,13 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 }
 
+// Reload reads the stored certificate again and starts serving it, after
+// it was changed without the Manager, such as by restoring a configuration
+// backup. A certificate that can't be used is handled as by Init.
+func (m *Manager) Reload(ctx context.Context) error {
+	return m.refresh(ctx)
+}
+
 // TLSConfig returns a server configuration that uses the current
 // certificate.
 func (m *Manager) TLSConfig() *tls.Config {

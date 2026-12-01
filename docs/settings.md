@@ -313,6 +313,13 @@ Development builds, whose version isn't a release number, are never
 checked. Flowalyzer never updates itself; see
 [Upgrading](upgrading.md).
 
+## Backup
+
+Only admins see this section. **Download backup** saves the whole
+configuration in one file, with its secrets encrypted with a passphrase you
+choose; restore it in the setup wizard of a new install. See
+[Configuration backup](backup.md).
+
 ## API
 
 The settings page uses these endpoints:

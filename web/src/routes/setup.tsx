@@ -60,6 +60,7 @@ function SetupPage() {
       progress={progress}
       onStepChange={(next) => void navigate({ to: "/setup", search: { step: next } })}
       onFinished={() => void router.navigate({ to: "/" })}
+      onRestored={() => void router.navigate({ to: "/login", search: { restored: true } })}
     />
   );
 }
