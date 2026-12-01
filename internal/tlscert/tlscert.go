@@ -4,6 +4,10 @@
 // names and addresses and stores it in PostgreSQL, so it survives restarts
 // and container upgrades. A self-signed certificate is renewed automatically
 // before it expires.
+//
+// An admin can upload a certificate and key instead (see Manager.Upload) and
+// later revert to a self-signed one. Either takes effect for new
+// connections immediately, without a restart.
 package tlscert
 
 import (
@@ -11,9 +15,11 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -22,6 +28,8 @@ import (
 	"net"
 	"os"
 	"slices"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -42,11 +50,19 @@ const (
 // Stored is a certificate and private key as stored in the database.
 type Stored struct {
 	// CertificatePEM may hold a chain, leaf first.
-	CertificatePEM string `json:"certificate"`
-	PrivateKeyPEM  string `json:"private_key"`
+	CertificatePEM string
+	PrivateKeyPEM  string
 	// SelfSigned is true for a certificate Flowalyzer generated, which it
 	// renews automatically.
-	SelfSigned bool `json:"self_signed"`
+	SelfSigned bool
+	// Fallback is the self-signed certificate that was in use when an
+	// admin uploaded this one. It is served again on "revert to a
+	// self-signed certificate", so browsers that trusted it still do, and
+	// while an uploaded certificate cannot be used.
+	Fallback *Stored
+	// KeyError is set by a Store that could not read the private key, such
+	// as when it cannot be decrypted.
+	KeyError error
 }
 
 // Store loads and saves the certificate. Load returns ok == false when no
@@ -64,7 +80,21 @@ type Manager struct {
 	now   func() time.Time
 	hosts func() ([]string, []net.IP)
 
-	current atomic.Pointer[tls.Certificate]
+	// mu serializes changes, so a periodic check cannot undo an upload.
+	mu      sync.Mutex
+	current atomic.Pointer[active]
+}
+
+// active is the certificate being served.
+type active struct {
+	cert       *tls.Certificate
+	selfSigned bool
+	// fallback is the self-signed certificate kept with an uploaded one. It
+	// is served to clients that cannot use the uploaded one, such as
+	// browsers given an Ed25519 certificate, so they are not locked out.
+	fallback *tls.Certificate
+	// problem explains why an uploaded certificate is not being served.
+	problem string
 }
 
 // NewManager returns a Manager. Call Init before serving.
@@ -106,24 +136,208 @@ func (m *Manager) TLSConfig() *tls.Config {
 }
 
 // GetCertificate returns the current certificate. It is used as
-// tls.Config.GetCertificate, so renewals take effect without a restart.
-func (m *Manager) GetCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
-	cert := m.current.Load()
-	if cert == nil {
+// tls.Config.GetCertificate, so a new certificate is used for new
+// handshakes as soon as it is set, without a restart, and connections
+// already open are unaffected. A client that cannot use an uploaded
+// certificate gets the self-signed one kept with it, if there is one.
+func (m *Manager) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+	cur := m.current.Load()
+	if cur == nil {
 		return nil, errors.New("no TLS certificate is loaded")
 	}
-	return cert, nil
+	if cur.fallback != nil && hello != nil && hello.SupportsCertificate(cur.cert) != nil &&
+		hello.SupportsCertificate(cur.fallback) == nil {
+		return cur.fallback, nil
+	}
+	return cur.cert, nil
 }
 
 // Leaf returns the current certificate's leaf, or nil before Init.
 func (m *Manager) Leaf() *x509.Certificate {
-	if cert := m.current.Load(); cert != nil {
-		return cert.Leaf
+	if cur := m.current.Load(); cur != nil {
+		return cur.cert.Leaf
 	}
 	return nil
 }
 
+// Info describes the certificate being served.
+type Info struct {
+	// Subject and Issuer are distinguished names, such as
+	// "CN=flowalyzer.example,O=Example".
+	Subject     string    `json:"subject"`
+	Issuer      string    `json:"issuer"`
+	DNSNames    []string  `json:"dns_names"`
+	IPAddresses []string  `json:"ip_addresses"`
+	NotBefore   time.Time `json:"not_before"`
+	NotAfter    time.Time `json:"not_after"`
+	// FingerprintSHA256 is the SHA-256 hash of the leaf certificate, as
+	// colon-separated uppercase hex.
+	FingerprintSHA256 string `json:"fingerprint_sha256"`
+	// ChainLength counts the certificates served, including the leaf.
+	ChainLength int `json:"chain_length"`
+	// SelfSigned is true for a certificate Flowalyzer generated, and false
+	// for one an admin uploaded.
+	SelfSigned bool `json:"self_signed"`
+	// ExpiresSoon is true within RenewBefore of NotAfter; Expired once it
+	// has passed.
+	ExpiresSoon bool `json:"expires_soon"`
+	Expired     bool `json:"expired"`
+	// Problem explains why the uploaded certificate is not being served
+	// and a temporary self-signed one is; it is empty otherwise.
+	Problem string `json:"problem,omitempty"`
+
+	// Leaf is the parsed leaf certificate.
+	Leaf *x509.Certificate `json:"-"`
+}
+
+// Info describes the certificate being served. It returns the zero Info
+// before Init.
+func (m *Manager) Info() Info {
+	cur := m.current.Load()
+	if cur == nil {
+		return Info{}
+	}
+	leaf := cur.cert.Leaf
+	sum := sha256.Sum256(leaf.Raw)
+	hexSum := strings.ToUpper(hex.EncodeToString(sum[:]))
+	pairs := make([]string, 0, len(sum))
+	for i := 0; i < len(hexSum); i += 2 {
+		pairs = append(pairs, hexSum[i:i+2])
+	}
+	ips := make([]string, 0, len(leaf.IPAddresses))
+	for _, ip := range leaf.IPAddresses {
+		ips = append(ips, ip.String())
+	}
+	now := m.now()
+	return Info{
+		Subject:           leaf.Subject.String(),
+		Issuer:            leaf.Issuer.String(),
+		DNSNames:          append([]string{}, leaf.DNSNames...),
+		IPAddresses:       ips,
+		NotBefore:         leaf.NotBefore,
+		NotAfter:          leaf.NotAfter,
+		FingerprintSHA256: strings.Join(pairs, ":"),
+		ChainLength:       len(cur.cert.Certificate),
+		SelfSigned:        cur.selfSigned,
+		ExpiresSoon:       now.Add(RenewBefore).After(leaf.NotAfter),
+		Expired:           now.After(leaf.NotAfter),
+		Problem:           cur.problem,
+		Leaf:              leaf,
+	}
+}
+
+// Upload checks a PEM certificate chain and private key with ParseUpload,
+// stores them, and starts serving them. Validation errors are
+// *ValidationError.
+func (m *Manager) Upload(ctx context.Context, certPEM, keyPEM []byte) (Info, error) {
+	stored, cert, err := ParseUpload(certPEM, keyPEM, m.now())
+	if err != nil {
+		return Info{}, err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	prev, ok, err := m.store.Load(ctx)
+	if err != nil {
+		return Info{}, fmt.Errorf("load TLS certificate: %w", err)
+	}
+	if ok {
+		stored.Fallback = fallbackOf(prev)
+	}
+	if err := m.store.Save(ctx, stored); err != nil {
+		return Info{}, fmt.Errorf("save TLS certificate: %w", err)
+	}
+	m.current.Store(&active{cert: cert, fallback: parseFallback(stored)})
+	info := m.Info()
+	m.logger.Info("TLS certificate uploaded",
+		slog.String("subject", info.Subject),
+		slog.String("issuer", info.Issuer),
+		slog.Time("expires", info.NotAfter),
+		slog.String("sha256", info.FingerprintSHA256),
+	)
+	return info, nil
+}
+
+// RevertToSelfSigned replaces an uploaded certificate with a self-signed
+// one and starts serving it. It reuses the self-signed certificate that was
+// in use before the upload if it is still usable, and generates a new one
+// otherwise. It does nothing if a self-signed certificate is in use.
+func (m *Manager) RevertToSelfSigned(ctx context.Context) (Info, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	stored, ok, err := m.store.Load(ctx)
+	if err != nil {
+		return Info{}, fmt.Errorf("load TLS certificate: %w", err)
+	}
+	if ok && stored.SelfSigned {
+		if cert, err := m.usableSelfSigned(stored); err == nil {
+			m.set(&active{cert: cert, selfSigned: true})
+			return m.Info(), nil
+		}
+	}
+	if ok && stored.Fallback != nil {
+		if cert, err := m.usableSelfSigned(*stored.Fallback); err == nil {
+			if err := m.store.Save(ctx, *stored.Fallback); err != nil {
+				return Info{}, fmt.Errorf("save TLS certificate: %w", err)
+			}
+			m.set(&active{cert: cert, selfSigned: true})
+			info := m.Info()
+			m.logger.Info("TLS certificate reverted to the previous self-signed certificate",
+				slog.Time("expires", info.NotAfter), slog.String("sha256", info.FingerprintSHA256))
+			return info, nil
+		}
+	}
+	if err := m.generate(ctx, true, ""); err != nil {
+		return Info{}, err
+	}
+	m.logger.Info("TLS certificate reverted to a new self-signed certificate")
+	return m.Info(), nil
+}
+
+// fallbackOf returns the self-signed certificate to keep when s is
+// replaced by an uploaded one.
+func fallbackOf(s Stored) *Stored {
+	if !s.SelfSigned {
+		if s.Fallback == nil {
+			return nil
+		}
+		s = *s.Fallback
+	}
+	if s.KeyError != nil || s.PrivateKeyPEM == "" {
+		return nil
+	}
+	s.Fallback = nil
+	return &s
+}
+
+// parseFallback returns the self-signed certificate kept with s, or nil.
+func parseFallback(s Stored) *tls.Certificate {
+	if s.Fallback == nil {
+		return nil
+	}
+	cert, err := parse(*s.Fallback)
+	if err != nil {
+		return nil
+	}
+	return cert
+}
+
+// usableSelfSigned parses a stored self-signed certificate and checks it is
+// not due for renewal.
+func (m *Manager) usableSelfSigned(s Stored) (*tls.Certificate, error) {
+	cert, err := parse(s)
+	if err != nil {
+		return nil, err
+	}
+	if m.now().Add(RenewBefore).After(cert.Leaf.NotAfter) {
+		return nil, errors.New("the self-signed certificate is due for renewal")
+	}
+	return cert, nil
+}
+
 func (m *Manager) refresh(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	stored, ok, err := m.store.Load(ctx)
 	if err != nil {
 		return fmt.Errorf("load TLS certificate: %w", err)
@@ -134,13 +348,21 @@ func (m *Manager) refresh(ctx context.Context) error {
 		switch {
 		case err != nil && !stored.SelfSigned && stored.CertificatePEM != "":
 			// Never overwrite a certificate an admin provided; serve a
-			// temporary one until the problem is fixed.
+			// self-signed one until the problem is fixed.
+			problem := fmt.Sprintf("The uploaded certificate cannot be used: %v. Upload it again, or revert to a self-signed certificate.", err)
 			m.logger.Error("the stored TLS certificate cannot be used; serving a temporary self-signed certificate",
 				slog.Any("error", err))
-			if cur := m.current.Load(); cur != nil && m.now().Add(RenewBefore).Before(cur.Leaf.NotAfter) {
+			if stored.Fallback != nil {
+				if fallback, err := m.usableSelfSigned(*stored.Fallback); err == nil {
+					m.set(&active{cert: fallback, selfSigned: true, problem: problem})
+					return nil
+				}
+			}
+			if cur := m.current.Load(); cur != nil && cur.selfSigned && m.now().Add(RenewBefore).Before(cur.cert.Leaf.NotAfter) {
+				m.set(&active{cert: cur.cert, selfSigned: true, problem: problem})
 				return nil
 			}
-			return m.generate(ctx, false)
+			return m.generate(ctx, false, problem)
 		case err != nil:
 			m.logger.Error("the stored TLS certificate cannot be used; generating a new self-signed certificate",
 				slog.Any("error", err))
@@ -150,17 +372,17 @@ func (m *Manager) refresh(ctx context.Context) error {
 			if !stored.SelfSigned && m.now().Add(RenewBefore).After(cert.Leaf.NotAfter) {
 				m.logger.Warn("the TLS certificate expires soon; upload a new one", slog.Time("expires", cert.Leaf.NotAfter))
 			}
-			m.set(cert)
+			m.set(&active{cert: cert, selfSigned: stored.SelfSigned, fallback: parseFallback(stored)})
 			return nil
 		}
 	}
 
-	return m.generate(ctx, true)
+	return m.generate(ctx, true, "")
 }
 
 // generate creates a self-signed certificate and starts using it, saving it
-// to the store if save is true.
-func (m *Manager) generate(ctx context.Context, save bool) error {
+// to the store if save is true. problem is reported by Info.
+func (m *Manager) generate(ctx context.Context, save bool, problem string) error {
 	names, ips := m.hosts()
 	certPEM, keyPEM, err := Generate(names, ips, m.now())
 	if err != nil {
@@ -181,17 +403,31 @@ func (m *Manager) generate(ctx context.Context, save bool) error {
 		slog.Any("addresses", ips),
 		slog.Time("expires", cert.Leaf.NotAfter),
 	)
-	m.set(cert)
+	m.set(&active{cert: cert, selfSigned: true, problem: problem})
 	return nil
 }
 
-func (m *Manager) set(cert *tls.Certificate) {
-	if old := m.current.Load(); old == nil || !old.Leaf.Equal(cert.Leaf) {
-		m.current.Store(cert)
+// set starts serving next, unless the same certificate is already being
+// served in the same way.
+func (m *Manager) set(next *active) {
+	if old := m.current.Load(); old == nil || !old.cert.Leaf.Equal(next.cert.Leaf) ||
+		old.selfSigned != next.selfSigned || old.problem != next.problem ||
+		!sameLeaf(old.fallback, next.fallback) {
+		m.current.Store(next)
 	}
 }
 
+func sameLeaf(a, b *tls.Certificate) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Leaf.Equal(b.Leaf)
+}
+
 func parse(s Stored) (*tls.Certificate, error) {
+	if s.KeyError != nil {
+		return nil, s.KeyError
+	}
 	cert, err := tls.X509KeyPair([]byte(s.CertificatePEM), []byte(s.PrivateKeyPEM))
 	if err != nil {
 		return nil, err

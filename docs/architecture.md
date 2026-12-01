@@ -437,10 +437,11 @@ own):
   for everyone; users without it are then limited to the two-factor setup
   endpoints until they enroll. See
   [Two-factor authentication](two-factor.md).
-- **Secrets at rest:** TOTP keys are encrypted with AES-256-GCM before they
-  are stored in PostgreSQL, bound to their user, with a key that Flowalyzer
-  generates on first start in `secret.key` in the data directory. Recovery
-  codes (80 random bits each) are stored as SHA-256 hashes.
+- **Secrets at rest:** TOTP keys and the TLS private key are encrypted with
+  AES-256-GCM before they are stored in PostgreSQL, each bound to what it
+  is (and TOTP keys to their user), with a key that Flowalyzer generates on
+  first start in `secret.key` in the data directory. Recovery codes (80
+  random bits each) are stored as SHA-256 hashes.
 - **First run:** until the first admin account exists, the web UI shows only
   the [setup wizard](setup-wizard.md), and the only account that can be
   created is that admin. The wizard's progress is stored in PostgreSQL, and
@@ -448,8 +449,18 @@ own):
 - **TLS:** on first run Flowalyzer generates a self-signed ECDSA P-256
   certificate for the host's name and addresses and stores it in PostgreSQL.
   It is valid for 397 days and is renewed automatically 30 days before it
-  expires. Because the certificate is self-signed, Flowalyzer does not send
-  HSTS headers, which would stop browsers from letting users accept it.
+  expires, checked at startup and every 12 hours. An admin can upload a
+  certificate chain and key in [Settings](settings.md#tls-certificate)
+  instead; Flowalyzer checks that the key matches, the certificate is
+  valid now, and the chain is in signing order, and keeps the self-signed
+  certificate to revert to and to serve to clients that can't use the
+  uploaded one (most browsers can't use Ed25519). The HTTPS server picks the certificate for each
+  handshake from an atomically swapped value (`tls.Config.GetCertificate`),
+  so an upload, a revert, or a renewal applies to new connections at once
+  without a restart or dropping open ones. Admins are warned in the UI from
+  30 days before an uploaded certificate expires. Flowalyzer does not send
+  HSTS headers, which would stop browsers from letting users accept a
+  self-signed certificate.
 
 ## Technology
 

@@ -257,7 +257,7 @@ func TestPostgresStore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store := NewPostgresStore(pool)
+	store := NewPostgresStore(pool, testBox(t, 1))
 	if _, ok, err := store.Load(ctx); err != nil || ok {
 		t.Fatalf("Load on an empty table = %v, %v", ok, err)
 	}

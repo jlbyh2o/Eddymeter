@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
 import { SetupBanner } from "@/components/setup/setup-banner";
+import { TLSCertificateBanner } from "@/components/tls-certificate-banner";
 import { meQueryOptions, setupStatusQueryOptions } from "@/lib/auth";
 import { settingsQueryOptions } from "@/lib/settings";
 import { setupProgressQueryOptions } from "@/lib/setup-wizard";
@@ -52,7 +53,12 @@ function AppLayout() {
   const { user } = Route.useRouteContext();
   return (
     <AppShell user={user}>
-      {user.role === "admin" && <SetupBanner />}
+      {user.role === "admin" && (
+        <>
+          <SetupBanner />
+          <TLSCertificateBanner />
+        </>
+      )}
       <Outlet />
     </AppShell>
   );
