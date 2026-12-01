@@ -19,7 +19,7 @@ only):
 | **Authentication** | SNMPv3: SHA, SHA-224, SHA-256, SHA-384, SHA-512, or MD5 (obsolete), with a key of at least 8 characters. |
 | **Privacy** | SNMPv3 *authPriv*: AES, AES-192, AES-256, or DES (obsolete), with a key of at least 8 characters. AES-192 and AES-256 come in two variants that derive keys differently: plain (as in Net-SNMP) and **-C** (as on Cisco devices). If one fails, try the other, or AES. |
 | **Port** | 161 unless the device uses another. |
-| **Address** | Leave empty to poll the address the device exports flows from; set it if the device answers SNMP on another address. |
+| **Address** | Leave empty to poll the address the device exports flows from; set it if the device answers SNMP on another address (for example, a MikroTik router with an SNMP `src-address` answers only on that address). |
 
 **Test** polls the device once with what is in the form, saved or not, and
 lists the interfaces it found, or says what went wrong: no response (wrong
