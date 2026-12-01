@@ -18,8 +18,9 @@ reports too.
 
 Roles only work when the exporter reports the interfaces each packet enters
 and leaves by. Some don't: softflowd (OpenWrt, generic Linux) reports its
-capture interface as both input and output, and pmacct (VyOS) reports an
-output interface of 0 for forwarded traffic. For such a device, open its
+capture interface as both input and output, pmacct (VyOS) reports an
+output interface of 0 for forwarded traffic, and EdgeOS records packets as
+they enter, before routing. For such a device, open its
 **Interfaces** tab and set **Direction from** to **Addresses** (admins only).
 Direction then comes from whether each record's addresses are internal:
 private, link-local, loopback, multicast, and broadcast addresses, and

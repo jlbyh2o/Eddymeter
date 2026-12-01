@@ -19,12 +19,13 @@ export const edgeos: ScriptGuide = {
   undo: "Deletes only this server's collector entry; the version, timeouts, and interfaces stay. If Eddymeter was the only collector, run `delete system flow-accounting` in configuration mode instead (then `commit` and `save`): it turns flow accounting off and lets hardware offload work again.",
   notes: [
     "**Before pasting, change `eth0` and `eth1`** to every interface that routes traffic: the WAN (`pppoe0` for PPPoE, not the Ethernet port under it), each LAN port, `switch0` on an EdgeRouter X, and each VLAN such as `eth1.10`. Use one `interface` line per interface.",
-    "EdgeOS captures flows as packets enter the listed interfaces, after destination NAT, so each forwarded packet is counted once and both directions show the internal host. Don't turn on `enable-egress`: it reports every packet a second time.",
+    "Once the router is approved, set **Direction from** to **Addresses** on its **Interfaces** tab: EdgeOS records packets as they enter the router, before routing, so its records have no usable output interface, and Eddymeter tells inbound from outbound by whether addresses are internal. Interface roles other than **Ignore** then don't matter.",
+    "EdgeOS captures flows as packets enter the listed interfaces, after destination NAT, so each forwarded packet is counted once and port-forwarded traffic shows the internal host. Don't turn on `enable-egress`: it reports every packet a second time.",
     "**Flow accounting turns off hardware offload**, so the router routes in software and may not reach your internet speed. Ubiquiti's example: an EdgeRouter Lite routes about 300 Mbps without offload and 950 Mbps with it.",
     "The timeouts report long connections every minute. The version, timeouts, and interfaces apply to every collector the router sends to: if another collector needs NetFlow v9, change `version 10` to `version 9`, which Eddymeter reads too.",
     "Use this server's IPv4 address: Ubiquiti doesn't document IPv6 collector addresses.",
     "EdgeOS keeps one port per collector address, so pasting the commands again, or with another port, replaces the port rather than adding a second entry. Other collectors are left alone.",
-    "EdgeOS exports IPv4 traffic only, and reconnecting a PPPoE or VPN interface gives it a new interface number, whose role then needs setting again.",
+    "EdgeOS exports IPv4 traffic only, and reconnecting a PPPoE or VPN interface gives it a new interface number.",
     "Within a minute, the router shows up on the Devices page waiting for approval. Its flows are stored once an admin approves it.",
   ],
   snmp: [
@@ -37,5 +38,7 @@ export const edgeos: ScriptGuide = {
     undo: "Stops Eddymeter from reading the router. If nothing else uses SNMP, also run `delete service snmp` in configuration mode, then `commit` and `save`.",
   },
   docs: "exporters/ubiquiti-edgeos",
+  // Ingress-only capture: records have no usable output interface.
+  directionFrom: "addresses",
   verification: { status: "vendor-docs", versions: "EdgeOS 2.0 and 3.0" },
 };

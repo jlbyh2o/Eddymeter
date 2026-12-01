@@ -61,8 +61,8 @@ var EdgeOS = Guide{
 // ports, never makes the router send each flow twice, and other
 // collectors' entries are left alone. Flow accounting captures packets as
 // they enter each listed interface (ingress only), after destination NAT,
-// so each forwarded packet is counted once and inbound traffic shows the
-// internal host. Undo removes only this server's entry.
+// so each forwarded packet is counted once and port-forwarded traffic shows
+// the internal host. Undo removes only this server's entry.
 func EdgeOSScript(opts FlowOptions) (Script, error) {
 	if err := CheckAddress(opts.Addr); err != nil {
 		return Script{}, err
