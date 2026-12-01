@@ -18,9 +18,9 @@ export const openwrt: ScriptGuide = {
     "The eddymeter section should show this server's address and port in host_port, and softflowctl's flow counts should grow. The last command prints nothing unless flow offloading is on.",
   undo: "Deletes Eddymeter's softflowd instance. Other softflowd instances keep running, and the softflowd package stays installed.",
   notes: [
-    "Once the router is approved, set **Direction from** to **Addresses** on its **Interfaces** tab: softflowd reports the device it captures on as both input and output, so Eddymeter tells inbound from outbound by whether addresses are internal. Interface roles then don't matter.",
+    "Once the router is approved, set **Direction from** to **Addresses** on its **Interfaces** tab: softflowd reports the device it captures on as both input and output, so Eddymeter tells inbound from outbound by whether addresses are internal. Interface roles other than **Ignore** then don't matter.",
     "softflowd captures on the LAN device only (br-lan by default), where each connection appears once with the LAN host's own address, before NAT. Capturing on the WAN device too would count every internet connection twice.",
-    "Only the address the router exports from counts as the router's own; traffic to its other addresses counts as internal. If the LAN uses public addresses, add them as subnet labels with **Internal network** checked.",
+    "Public addresses on the LAN, such as IPv6 addresses from your provider's delegated prefix, count as external: add the LAN's prefix as a subnet label with **Internal network** checked, or their traffic shows up as transit.",
     "`maxlife=60` reports long connections every minute. Without it, softflowd reports a connection only when it goes idle or ends.",
     "If software or hardware flow offloading is on (Network → Firewall), offloaded connections bypass softflowd and are undercounted. Turning offloading off costs routing speed.",
     "The commands keep their settings in their own softflowd instance, softflowd.eddymeter, and replace it each time, so pasting them twice or switching ports doesn't send every flow twice. Other instances are left alone.",

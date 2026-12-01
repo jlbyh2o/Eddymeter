@@ -95,8 +95,9 @@ softflowd puts the capture device in both fields, so interface roles alone
 would give every flow one direction: *internal* with `br-lan` marked LAN.
 
 Once the router is approved, open its **Interfaces** tab (admins only) and
-set **Direction from** to **Addresses**; the tab suggests it once the
-device's type is **OpenWrt**. Eddymeter then checks whether each flow's
+set **Direction from** to **Addresses**. (If you set the router's device type
+to **OpenWrt** on its **SNMP & setup** tab first, the **Interfaces** tab
+suggests the switch.) Eddymeter then checks whether each flow's
 addresses are internal: private, link-local, loopback, multicast, and
 broadcast addresses, and [subnet labels](../subnet-labels.md) marked
 **Internal network** (see
@@ -104,19 +105,27 @@ broadcast addresses, and [subnet labels](../subnet-labels.md) marked
 
 - A flow from an internal host to an external address is **outbound**, the
   reverse is **inbound**, and the internal host is the LAN host either way.
-- A flow to or from the address the router exports from is **router**. That
-  is the router's address on the side that faces Eddymeter: its LAN address
-  (`192.168.1.1` by default) if Eddymeter is on the LAN, its WAN address if
-  Eddymeter is reached over the WAN. Traffic to the router's other
-  addresses counts as **internal**.
+- A flow to or from the address Eddymeter receives the router's exports
+  from is **router**. With Eddymeter on the LAN, that's the router's LAN
+  address (`192.168.1.1` by default), so LAN hosts' DNS queries to the
+  router count as router traffic. Traffic to the router's other addresses
+  is classified like any other address: a private one is internal, a public
+  one external.
 - Interface roles no longer matter, except **Ignore**, and the device's
   health no longer asks for a WAN interface. There's no need to set a role
   for `br-lan`.
 
 Capturing on the LAN device before NAT, as above, is what makes this work:
-each connection is recorded once, with the LAN host's own address. If your
-LAN uses public addresses, add them as subnet labels with **Internal
-network** checked.
+each connection is recorded once, with the LAN host's own address.
+
+**IPv6:** if your provider delegates an IPv6 prefix, OpenWrt gives LAN hosts
+public IPv6 addresses from it by default. Those count as external, so their
+traffic shows up as transit with no internal host. Add the LAN's IPv6
+prefix (the `scope global` address `ip -6 addr show br-lan` lists, such as
+`2001:db8:1:2::1/64`, gives it: `2001:db8:1:2::/64`), or the whole prefix
+your provider delegates, as a [subnet label](../subnet-labels.md) with
+**Internal network** checked, and update it if your provider changes the
+prefix. Do the same for public IPv4 addresses used on the LAN.
 
 ## Check
 
@@ -324,12 +333,16 @@ If nothing else uses SNMP, also run `/etc/init.d/snmpd disable` and
   addresses (see [Direction from addresses](#direction-from-addresses)).
   softflowd also sends an IPFIX `flowDirection` field, but it only tells the
   two halves of a conversation apart, not inbound from outbound.
-- **Router traffic:** only the address the router exports from counts as the
-  router's own. Traffic to its other addresses, such as DNS queries to its
-  LAN address when it exports from its WAN address, counts as **internal**.
-- **Public addresses inside:** a public block routed to your LAN counts as
-  external until you add it as a subnet label with **Internal network**
-  checked; until then its traffic to the internet shows as transit.
+- **Router traffic:** only the address Eddymeter receives exports from
+  counts as the router's own. If Eddymeter reaches the router over its WAN,
+  that's the WAN address, and LAN hosts' DNS queries to the router's LAN
+  address count as **internal**. If the exports cross NAT on the way (an
+  upstream modem or carrier-grade NAT), no traffic counts as router traffic.
+- **Public addresses inside:** public IPv6 addresses from a delegated
+  prefix, or a public IPv4 block routed to your LAN, count as external until
+  you add them as a subnet label with **Internal network** checked; until
+  then their internet traffic shows as transit (see
+  [Direction from addresses](#direction-from-addresses)).
 - **Interface index changes:** Linux gives a device a new index whenever the
   device is created again, for example when network configuration changes
   rebuild the LAN bridge. softflowd keeps the index it was started with, so
