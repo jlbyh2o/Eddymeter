@@ -1,7 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ExploreResult, GroupValue, ResultRow } from "@/lib/explore";
-import { SankeyChart, sankeyData, sankeyTooltipHTML } from "./sankey-chart";
+import {
+  SankeyChart,
+  type SankeyData,
+  sankeyData,
+  sankeyLayout,
+  sankeyNodeLabel,
+  sankeyTooltipHTML,
+  type TextMeasure,
+} from "./sankey-chart";
 
 // jsdom has no canvas: record what the component gives ECharts instead.
 const chart = vi.hoisted(() => ({
@@ -10,6 +18,12 @@ const chart = vi.hoisted(() => ({
 }));
 vi.mock("echarts/core", () => ({
   use: () => {},
+  // Six pixels per character, so tests can see where names are cut.
+  format: {
+    getTextRect: (text: string) => ({ width: text.length * 6 }),
+    truncateText: (text: string, width: number) =>
+      text.length * 6 > width ? `${text.slice(0, Math.floor(width / 6) - 1)}…` : text,
+  },
   init: () => ({
     on: (event: string, fn: (p: unknown) => void) => {
       chart.handlers[event] = fn;
@@ -205,6 +219,69 @@ describe("sankeyTooltipHTML", () => {
   });
 });
 
+// One pixel per character.
+const measure: TextMeasure = {
+  width: (text) => text.length,
+  truncate: (text, width) => (text.length > width ? `${text.slice(0, width - 1)}…` : text),
+};
+
+describe("sankeyLayout", () => {
+  const node = (column: number, name: string, value = 1) => ({ column, name, value });
+  const dims = (...labels: string[]) => labels.map((label) => ({ field: label, label }));
+
+  it("fits each outer margin to its longest label or heading", () => {
+    const layout = sankeyLayout(
+      1000,
+      {
+        dimensions: dims("IP version", "Service", "Remote AS"),
+        nodes: [node(0, "IPv4", 9), node(0, "IPv6"), node(2, "AS15169 Google LLC")],
+      } as Pick<SankeyData, "dimensions" | "nodes">,
+      10,
+      measure,
+    );
+    // "IP version" (10) is longer than "IPv4" plus " 90.0%" (10): 10 + 4 + 6.
+    expect(layout.left).toBe(20);
+    // "AS15169 Google LLC" (18) + " 10.0%" (6) + 4 + 6.
+    expect(layout.right).toBe(34);
+    // The middle node is halfway: 20 + (1000 - 20 - 34 - 14) / 2 = 486.
+    expect(layout.middleX).toBe(486 + 14 + 6);
+    expect(layout.middleWidth).toBe(220);
+  });
+
+  it("caps the margins on long labels", () => {
+    const long = "x".repeat(500);
+    const data = {
+      dimensions: dims("A", "B"),
+      nodes: [node(0, long), node(1, long)],
+    } as Pick<SankeyData, "dimensions" | "nodes">;
+    expect(sankeyLayout(1400, data, 1, measure).left).toBe(260 + 6);
+    expect(sankeyLayout(300, data, 1, measure).right).toBe(80 + 6);
+  });
+});
+
+describe("sankeyNodeLabel", () => {
+  it("shows the name and its share", () => {
+    expect(sankeyNodeLabel({ name: "IPv6", value: 250 }, 1000, 200, measure)).toBe(
+      "IPv6 {share|25.0%}",
+    );
+    expect(sankeyNodeLabel({ name: "Other", value: 0.5 }, 1000, 200, measure)).toBe(
+      "Other {share|<0.1%}",
+    );
+  });
+
+  it("cuts long names but keeps room for the share", () => {
+    const name = "AS15169 Google LLC".repeat(4);
+    // 30 less " 50.0%" (6) leaves 24 for the name.
+    expect(sankeyNodeLabel({ name, value: 1 }, 2, 30, measure)).toBe(
+      `${name.slice(0, 23)}… {share|50.0%}`,
+    );
+  });
+
+  it("leaves out the share without a total", () => {
+    expect(sankeyNodeLabel({ name: "TCP", value: 0 }, 0, 200, measure)).toBe("TCP");
+  });
+});
+
 describe("SankeyChart", () => {
   it("asks for a second dimension", () => {
     render(<SankeyChart result={result(1, [row([gv("src.addr", A)], 5)])} onFilter={() => {}} />);
@@ -229,6 +306,57 @@ describe("SankeyChart", () => {
         /first 3 group-by dimensions: Source address → Destination address → Service/,
       ),
     ).toBeInTheDocument();
+  });
+
+  it("labels nodes with their names and columns with their dimensions", () => {
+    const dims = [
+      { field: "ip.version", label: "IP version" },
+      { field: "service", label: "Service" },
+      { field: "remote.as", label: "Remote AS" },
+    ];
+    const r = result(
+      dims,
+      [
+        row(
+          [
+            { value: "6", label: "IPv6", filter: "ip.version = 6" },
+            gv("service", "443", "443 (HTTPS)"),
+            gv("remote.as", "15169", "AS15169 Google LLC"),
+          ],
+          75,
+        ),
+      ],
+      25,
+    );
+    render(<SankeyChart result={r} onFilter={() => {}} />);
+    type Label = { position: string; formatter: () => string; backgroundColor?: string };
+    const option = chart.option as {
+      series: { left: number; right: number; data: { id: string; label: Label }[] }[];
+    };
+    const series = option.series[0];
+    const labels = Object.fromEntries(
+      (series?.data ?? []).map((n) => [n.id, { ...n.label, text: n.label.formatter() }]),
+    );
+    expect(labels["0=6"]?.text).toBe("IPv6 {share|75.0%}");
+    expect(labels["1=443"]?.text).toBe("443 (HTTPS) {share|75.0%}");
+    expect(labels["2=15169"]?.text).toBe("AS15169 Google LLC {share|75.0%}");
+    expect(labels["0#other"]?.text).toBe("Other {share|25.0%}");
+    // The outer columns' labels sit outside the bands; the middle one's has
+    // a background.
+    expect(labels["0=6"]?.position).toBe("left");
+    expect(labels["2=15169"]?.position).toBe("right");
+    expect(labels["0=6"]?.backgroundColor).toBeUndefined();
+    expect(labels["1=443"]?.backgroundColor).toBeDefined();
+    // At 6px a character: "Other 25.0%" (66) + 4 + 6, and
+    // "AS15169 Google LLC 75.0%" (144) + 4 + 6.
+    expect(series?.left).toBe(76);
+    expect(series?.right).toBe(154);
+    const headings = screen.getByTestId("sankey-headings");
+    expect([...headings.children].map((h) => h.textContent)).toEqual([
+      "IP version",
+      "Service",
+      "Remote AS",
+    ]);
   });
 
   it("filters by a clicked node or both ends of a clicked link", () => {
