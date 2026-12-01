@@ -536,8 +536,8 @@ own):
 - **Configuration backup:** admins can download the configuration (settings,
   users with their password hashes, devices with their interfaces and SNMP
   settings, subnet labels, saved views, and an uploaded TLS certificate) as
-  one JSON file. Secrets are decrypted with `secret.key` and encrypted again
-  under a passphrase the admin chooses (Argon2id, 64 MiB, 3 passes, 4
+  one JSON file. Secrets are decrypted with `secret.key` and encrypted again,
+  together with the password hashes, under a passphrase the admin chooses (Argon2id, 64 MiB, 3 passes, 4
   lanes, then AES-256-GCM), which also authenticates the rest of the file;
   `secret.key` itself is never written to a backup. A backup is restored
   only in the setup wizard of a fresh install, before any account exists,

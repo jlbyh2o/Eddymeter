@@ -37,12 +37,13 @@ at least 12 characters, type it twice, and select **Download backup**. The
 file is named `flowalyzer-backup-<date>.json`. Each download is recorded in
 the [audit log](audit-log.md) as `backup.download`.
 
-**The file is sensitive.** It holds every user's password hash; anyone with
-the file can try to guess passwords offline, so keep it as safe as the
-server itself. Secrets are encrypted with the passphrase: two-factor keys,
-SNMP communities and keys, the TLS private key, and the MaxMind license key
-or IPinfo token. Without the passphrase, the backup can't be restored, so
-keep the passphrase somewhere other than the file.
+**Secrets are encrypted with the passphrase:** password hashes, two-factor
+keys, SNMP communities and keys, the TLS private key, and the MaxMind license
+key or IPinfo token. Without the passphrase, the file reveals none of them
+and can't be restored, so keep the passphrase somewhere other than the file.
+The rest of the configuration (device names and addresses, subnet labels,
+usernames, and settings) is readable by anyone with the file, so store it
+safely.
 
 The server's own encryption key (`secret.key` in the data directory) is
 never written to a backup. Flowalyzer decrypts each secret with it and

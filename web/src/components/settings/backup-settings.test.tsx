@@ -25,7 +25,7 @@ describe("BackupSettings", () => {
   it("warns that the backup is sensitive", () => {
     const form = renderBackup();
     expect(within(form).getByText(/The backup is sensitive/)).toBeInTheDocument();
-    expect(within(form).getByText(/password hash/)).toBeInTheDocument();
+    expect(within(form).getByText(/Password hashes, two-factor keys/)).toBeInTheDocument();
   });
 
   it("checks the passphrase before asking the server", async () => {

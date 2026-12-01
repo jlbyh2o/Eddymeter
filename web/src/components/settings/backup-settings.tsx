@@ -55,9 +55,9 @@ export function BackupSettings() {
             <TriangleAlertIcon />
             <AlertDescription>
               <p>
-                The backup is sensitive. It holds every user's password hash, and anyone with the
-                file can try to guess passwords offline. Two-factor keys, SNMP credentials, the TLS
-                private key, and reference data keys are encrypted with the passphrase. Store the
+                The backup is sensitive. Password hashes, two-factor keys, SNMP credentials, the TLS
+                private key, and reference data keys are encrypted with the passphrase, but the rest
+                of the configuration, such as device addresses and usernames, is readable. Store the
                 file somewhere safe, and keep the passphrase separately: without it, the backup
                 can't be restored.
               </p>

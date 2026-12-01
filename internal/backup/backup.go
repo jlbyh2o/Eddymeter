@@ -9,7 +9,9 @@
 // Secrets that Flowalyzer keeps encrypted with the install's own key (see
 // secrets.Box) are decrypted and encrypted again under a passphrase the admin
 // chooses when downloading the backup: TOTP keys, SNMP communities and keys,
-// the TLS private key, and reference data credentials. The install's key
+// the TLS private key, and reference data credentials. Password hashes are
+// encrypted with them, so the file alone gives nothing to guess passwords
+// against offline. The install's key
 // file is never written to a backup, so the file alone doesn't reveal them.
 // The passphrase also authenticates the rest of the file, so a backup that
 // was changed after it was written is rejected.
@@ -131,11 +133,13 @@ type Data struct {
 
 // User is an account.
 type User struct {
-	ID           int64      `json:"id"`
-	Username     string     `json:"username"`
-	DisplayName  string     `json:"display_name"`
-	Role         string     `json:"role"`
-	PasswordHash string     `json:"password_hash"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Role        string `json:"role"`
+	// PasswordHash is stored with the secrets (Secrets.PasswordHashes), not
+	// in the plain part of the file.
+	PasswordHash string     `json:"-"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 	LastLoginAt  *time.Time `json:"last_login_at,omitempty"`
@@ -249,6 +253,8 @@ type Secrets struct {
 	SNMP map[uint32]SNMPSecrets `json:"snmp,omitempty"`
 	// TLSPrivateKey is the PEM private key of Data.TLSCertificate.
 	TLSPrivateKey string `json:"tls_private_key,omitempty"`
+	// PasswordHashes holds each user's password hash, by user ID.
+	PasswordHashes map[int64]string `json:"password_hashes"`
 	// Reference data credentials, if set.
 	MaxMindLicenseKey string `json:"maxmind_license_key,omitempty"`
 	IPinfoToken       string `json:"ipinfo_token,omitempty"`
