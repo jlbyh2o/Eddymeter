@@ -133,7 +133,7 @@ func OpenWrtSNMPScript(opts SNMPOptions) (SNMPScript, error) {
 		default:
 			return SNMPScript{}, &InputError{Message: "choose a security level"}
 		}
-		for _, key := range []string{opts.AuthKey, opts.PrivKey} {
+		for _, key := range []string{authKey, privKey} {
 			if strings.ContainsFunc(key, unicode.IsControl) || strings.ContainsAny(key, `"\`) {
 				return SNMPScript{}, &InputError{Message: `the keys can't contain control characters, double quotes, or backslashes`}
 			}

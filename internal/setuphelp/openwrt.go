@@ -81,6 +81,7 @@ func OpenWrtScript(opts FlowOptions) (Script, error) {
 	setup.WriteString(openWrtInstall("softflowd", "/usr/sbin/softflowd"))
 	setup.WriteString(". /lib/functions/network.sh\n")
 	fmt.Fprintf(&setup, "network_get_device lan_dev %s; lan_dev=${lan_dev:-%s}\n", OpenWrtLANInterface, OpenWrtLANDevice)
+	setup.WriteString("[ -d /sys/class/net/$lan_dev ] || echo \"No LAN device $lan_dev: set softflowd.eddymeter.interface by hand\"\n")
 	fmt.Fprintf(&setup, "uci -q delete %s\n", section)
 	fmt.Fprintf(&setup, "uci set %s=softflowd\n", section)
 	set(&setup, "enabled", "'1'")
@@ -100,7 +101,7 @@ func OpenWrtScript(opts FlowOptions) (Script, error) {
 
 	verify := fmt.Sprintf("uci show %s\n", section) +
 		fmt.Sprintf("softflowctl -c %s statistics\n", openWrtControlSocket) +
-		"uci show firewall | grep offloading\n"
+		"uci show firewall | grep \"offloading='1'\"\n"
 
 	return Script{Setup: setup.String(), Undo: undo, Verify: verify}, nil
 }

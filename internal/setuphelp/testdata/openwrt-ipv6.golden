@@ -3,6 +3,7 @@ if command -v apk >/dev/null; then pkg=apk; add=add; else pkg=opkg; add=install;
 [ -x /usr/sbin/softflowd ] || { $pkg update && $pkg $add softflowd; }
 . /lib/functions/network.sh
 network_get_device lan_dev lan; lan_dev=${lan_dev:-br-lan}
+[ -d /sys/class/net/$lan_dev ] || echo "No LAN device $lan_dev: set softflowd.eddymeter.interface by hand"
 uci -q delete softflowd.eddymeter
 uci set softflowd.eddymeter=softflowd
 uci set softflowd.eddymeter.enabled='1'
@@ -22,4 +23,4 @@ uci commit softflowd
 # verify
 uci show softflowd.eddymeter
 softflowctl -c /var/run/softflowd-eddymeter.ctl statistics
-uci show firewall | grep offloading
+uci show firewall | grep "offloading='1'"

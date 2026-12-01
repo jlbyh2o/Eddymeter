@@ -29,6 +29,7 @@ if command -v apk >/dev/null; then pkg=apk; add=add; else pkg=opkg; add=install;
 [ -x /usr/sbin/softflowd ] || { $pkg update && $pkg $add softflowd; }
 . /lib/functions/network.sh
 network_get_device lan_dev lan; lan_dev=${lan_dev:-br-lan}
+[ -d /sys/class/net/$lan_dev ] || echo "No LAN device $lan_dev: set softflowd.eddymeter.interface by hand"
 uci -q delete softflowd.eddymeter
 uci set softflowd.eddymeter=softflowd
 uci set softflowd.eddymeter.enabled='1'
@@ -49,7 +50,9 @@ What the commands do:
   and `opkg` on 24.10. By hand, that's `apk update && apk add softflowd` on
   25.12, or `opkg update && opkg install softflowd` on 24.10.
 - **Find the LAN's device**, `br-lan` in OpenWrt's default configuration,
-  with OpenWrt's network shell functions.
+  with OpenWrt's network shell functions. If the router has no such device,
+  the commands say so; set `interface` by hand to `index:device` for your
+  LAN's device (its index is in `/sys/class/net/<device>/ifindex`).
 - **Write a softflowd instance of their own**, the UCI section
   `softflowd.eddymeter` in `/etc/config/softflowd`. The commands delete the
   section and write it again, so pasting them twice, or again with another
@@ -106,7 +109,7 @@ Check the router's configuration with:
 ```sh
 uci show softflowd.eddymeter
 softflowctl -c /var/run/softflowd-eddymeter.ctl statistics
-uci show firewall | grep offloading
+uci show firewall | grep "offloading='1'"
 ```
 
 `uci show` should list the `eddymeter` section with this server's address

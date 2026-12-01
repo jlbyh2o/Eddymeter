@@ -210,3 +210,19 @@ func TestOpenWrtDocsShowSNMPv3(t *testing.T) {
 		t.Errorf("docs/%s has no code block with the SNMPv3 setup commands:\n%s", OpenWrt.Docs, block)
 	}
 }
+
+// TestOpenWrtSNMPScriptIgnoresUnusedKeys checks that a key the security
+// level doesn't use, such as one saved for an earlier setting, doesn't
+// block the commands.
+func TestOpenWrtSNMPScriptIgnoresUnusedKeys(t *testing.T) {
+	script, err := OpenWrtSNMPScript(SNMPOptions{Addr: docAddr, Credentials: snmp.Credentials{
+		Version: snmp.V3, SecurityLevel: snmp.AuthNoPriv, AuthProtocol: snmp.AuthSHA256,
+		AuthKey: "auth-key-1", PrivKey: "short",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(script.Setup, "short") || strings.Contains(script.Setup, "privacy_") {
+		t.Errorf("setup uses the unused privacy key:\n%s", script.Setup)
+	}
+}
