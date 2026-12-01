@@ -84,10 +84,24 @@ const sourceHints: Record<string, React.ReactNode> = {
       daily; Eddymeter downloads it once a week.
     </>
   ),
+  "ip2location-lite": (
+    <>
+      IP2Location LITE is free with an{" "}
+      <ExternalLink href="https://www.ip2location.com/register?id=lite">
+        IP2Location LITE account
+      </ExternalLink>{" "}
+      and is updated on the 1st and 15th of each month; Eddymeter downloads each release once.
+      Downloads come from www.ip2location.com, which redirects to a storage host this server must
+      also be able to reach.
+    </>
+  ),
 };
 
-/** Sources that need credentials. */
-const needsCredentials = new Set(["maxmind-geolite", "ipinfo-lite"]);
+/**
+ * Sources whose credentials can be tested. IP2Location counts every
+ * request as a download, so its token is checked by the first download.
+ */
+const testable = new Set(["maxmind-geolite", "ipinfo-lite"]);
 
 /**
  * The AS and country data source with its credentials, and the status of
@@ -101,11 +115,13 @@ export function ReferenceDataSettings({ data, canEdit, onSaved, submitLabel }: S
   const [accountId, setAccountId] = useState(saved.maxmind_account_id);
   const [licenseKey, setLicenseKey] = useState("");
   const [token, setToken] = useState("");
+  const [ip2locationToken, setIP2LocationToken] = useState("");
   const input: ReferenceDataInput = {
     geo_source: source,
     maxmind_account_id: accountId,
     maxmind_license_key: licenseKey,
     ipinfo_token: token,
+    ip2location_token: ip2locationToken,
   };
   const test = useMutation({ mutationFn: testReferenceDataCredentials });
   const mutation = useSaveSection("reference_data", (next) => {
@@ -114,6 +130,7 @@ export function ReferenceDataSettings({ data, canEdit, onSaved, submitLabel }: S
     setAccountId(r.maxmind_account_id);
     setLicenseKey("");
     setToken("");
+    setIP2LocationToken("");
     test.reset();
     // A changed source downloads at once; show its progress.
     void queryClient.invalidateQueries({ queryKey: referenceDataQueryKey });
@@ -128,12 +145,15 @@ export function ReferenceDataSettings({ data, canEdit, onSaved, submitLabel }: S
         ? "Saving deletes the saved MaxMind account ID and license key."
         : saved.geo_source === "ipinfo-lite" && saved.ipinfo_token_set
           ? "Saving deletes the saved IPinfo token."
-          : null;
+          : saved.geo_source === "ip2location-lite" && saved.ip2location_token_set
+            ? "Saving deletes the saved IP2Location token."
+            : null;
   const dirty =
     source !== saved.geo_source ||
     accountId !== saved.maxmind_account_id ||
     licenseKey !== "" ||
-    token !== "";
+    token !== "" ||
+    ip2locationToken !== "";
   // The save's errors, or else the test's, for each field.
   const fieldMessage = (field: string) =>
     fieldError(mutation.error, field) ?? fieldError(test.error, field);
@@ -231,7 +251,32 @@ export function ReferenceDataSettings({ data, canEdit, onSaved, submitLabel }: S
           />
         </div>
       )}
-      {canEdit && needsCredentials.has(source) && (
+      {source === "ip2location-lite" && (
+        <div className="grid max-w-sm gap-4">
+          <SettingField
+            id="reference-ip2location-token"
+            label="Download token"
+            type="password"
+            autoComplete="new-password"
+            value={ip2locationToken}
+            placeholder={saved.ip2location_token_set ? "••••••••" : ""}
+            onChange={(e) => edit(setIP2LocationToken)(e.target.value)}
+            error={fieldMessage("ip2location_token")}
+            hint={
+              saved.ip2location_token_set
+                ? "Leave blank to keep the saved token."
+                : "Shown in your IP2Location LITE account."
+            }
+          />
+          {canEdit && (
+            <p className="text-sm text-muted-foreground">
+              IP2Location counts every request as a download, so the token can't be tested here. It
+              is checked when the data downloads after you save; the status below shows the result.
+            </p>
+          )}
+        </div>
+      )}
+      {canEdit && testable.has(source) && (
         <CredentialTestResult
           pending={test.isPending}
           result={test.data}

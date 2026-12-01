@@ -34,6 +34,7 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
         maxmind_account_id: "",
         maxmind_license_key_set: false,
         ipinfo_token_set: false,
+        ip2location_token_set: false,
       },
       export: { raw_row_cap: 1_000_000 },
       updates: { check: true },
@@ -53,6 +54,7 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
         { id: "dbip-lite", name: "DB-IP Lite" },
         { id: "maxmind-geolite", name: "MaxMind GeoLite" },
         { id: "ipinfo-lite", name: "IPinfo Lite" },
+        { id: "ip2location-lite", name: "IP2Location LITE" },
       ],
     },
     server: {
@@ -606,6 +608,7 @@ describe("ReferenceDataSettings", () => {
         maxmind_account_id: "123456",
         maxmind_license_key: "key_123",
         ipinfo_token: "",
+        ip2location_token: "",
       },
     });
 
@@ -617,6 +620,7 @@ describe("ReferenceDataSettings", () => {
       maxmind_account_id: "123456",
       maxmind_license_key: "key_123",
       ipinfo_token: "",
+      ip2location_token: "",
     });
   });
 
@@ -652,6 +656,41 @@ describe("ReferenceDataSettings", () => {
     expect(
       screen.getByText("IPinfo did not accept the access token (HTTP 403)"),
     ).toBeInTheDocument();
+  });
+
+  it("saves an IP2Location token without testing it", async () => {
+    const saved = withSource({ geo_source: "ip2location-lite", ip2location_token_set: true });
+    const fetchMock = routes({
+      "/api/reference-data": () => Response.json(status),
+      "/api/settings/reference-data": () => Response.json(saved),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const onSaved = vi.fn();
+    renderWithQuery(
+      <ReferenceDataSettings
+        data={withSource({ geo_source: "ip2location-lite" })}
+        canEdit
+        onSaved={onSaved}
+      />,
+    );
+
+    expect(screen.getByText(/IP2Location LITE is free/)).toBeInTheDocument();
+    // Testing would count as a download.
+    expect(screen.queryByRole("button", { name: "Test credentials" })).not.toBeInTheDocument();
+    expect(screen.getByText(/the token can't be tested here/)).toBeInTheDocument();
+    const tokenInput = screen.getByLabelText("Download token");
+    expect(tokenInput).toHaveAttribute("type", "password");
+    fireEvent.change(tokenInput, { target: { value: "Ab12cD34" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved));
+    const put = fetchMock.mock.calls.findIndex(([, init]) => init?.method === "PUT");
+    expect(requestOf(fetchMock, put).body).toEqual({
+      geo_source: "ip2location-lite",
+      maxmind_account_id: "",
+      maxmind_license_key: "",
+      ipinfo_token: "",
+      ip2location_token: "Ab12cD34",
+    });
   });
 
   it("shows missing credentials by their fields", async () => {

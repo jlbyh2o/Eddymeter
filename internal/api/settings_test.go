@@ -82,7 +82,7 @@ func TestSettingsAPI(t *testing.T) {
 		t.Errorf("default settings = %+v", body.Settings)
 	}
 	if body.Limits.MaxFlowRetentionDays != 365 || body.Limits.MaxHourlyRetentionDays != 3650 ||
-		body.Limits.MinHourlyRetentionDays != 7 || len(body.Limits.GeoSources) != 3 {
+		body.Limits.MinHourlyRetentionDays != 7 || len(body.Limits.GeoSources) != 4 {
 		t.Errorf("limits = %+v", body.Limits)
 	}
 	s := body.Server
@@ -274,6 +274,18 @@ func TestReferenceDataSettingsAPI(t *testing.T) {
 		t.Errorf("testing changed the settings: %+v", got)
 	}
 	expectStatus(t, viewer.do(http.MethodPost, "/api/settings/reference-data/test", `{"geo_source":"dbip-lite"}`), http.StatusForbidden)
+
+	// The IP2Location token is saved but never returned either.
+	rec = admin.do(http.MethodPut, "/api/settings/reference-data",
+		`{"geo_source":"ip2location-lite","ip2location_token":"Secret2Token"}`)
+	expectStatus(t, rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), "Secret2Token") ||
+		!strings.Contains(rec.Body.String(), `"ip2location_token_set":true`) {
+		t.Errorf("response = %s", rec.Body)
+	}
+	if got := svc.Get().ReferenceData; got.IP2LocationToken != "Secret2Token" || got.MaxMindLicenseKey != "" {
+		t.Errorf("saved = %+v", got)
+	}
 }
 
 func TestSettingsChangesHideReferenceDataSecrets(t *testing.T) {

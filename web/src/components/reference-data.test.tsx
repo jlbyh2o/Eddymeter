@@ -60,6 +60,19 @@ describe("GeoAttribution", () => {
     );
   });
 
+  it("credits both IP2Location databases", () => {
+    const { container } = render(<GeoAttribution sources={["ip2location-lite"]} />);
+    expect(container).toHaveTextContent(
+      "Eddymeter uses the IP2Location LITE database for IP geolocation. Eddymeter uses the IP2Location ASN LITE database for autonomous system lookup.",
+    );
+    for (const name of ["IP geolocation", "autonomous system lookup"]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        "https://www.ip2location.com",
+      );
+    }
+  });
+
   it("shows nothing for unknown sources", () => {
     const { container } = render(<GeoAttribution sources={["iana", "other"]} />);
     expect(container).toBeEmptyDOMElement();

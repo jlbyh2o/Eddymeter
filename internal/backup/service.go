@@ -128,6 +128,7 @@ func (s *Service) Restore(ctx context.Context, raw []byte, passphrase string) (S
 	next := data.Settings
 	next.ReferenceData.MaxMindLicenseKey = sec.MaxMindLicenseKey
 	next.ReferenceData.IPinfoToken = sec.IPinfoToken
+	next.ReferenceData.IP2LocationToken = sec.IP2LocationToken
 	save := func(ctx context.Context, values map[string]json.RawMessage) error {
 		if err := putSettings(ctx, tx, values); err != nil {
 			return err

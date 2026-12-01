@@ -518,5 +518,6 @@ func geoConfig(rd settings.ReferenceData) refdata.GeoConfig {
 		MaxMindAccountID:  rd.MaxMindAccountID,
 		MaxMindLicenseKey: rd.MaxMindLicenseKey,
 		IPinfoToken:       rd.IPinfoToken,
+		IP2LocationToken:  rd.IP2LocationToken,
 	}
 }

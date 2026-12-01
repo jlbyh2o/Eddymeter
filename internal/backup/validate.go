@@ -70,6 +70,7 @@ func validateSettings(d *Data, sec *Secrets) error {
 	st := d.Settings
 	st.ReferenceData.MaxMindLicenseKey = sec.MaxMindLicenseKey
 	st.ReferenceData.IPinfoToken = sec.IPinfoToken
+	st.ReferenceData.IP2LocationToken = sec.IP2LocationToken
 	normalized, err := settings.Validate(st)
 	if err != nil {
 		return invalid("The backup's settings are not valid: %v.", err)

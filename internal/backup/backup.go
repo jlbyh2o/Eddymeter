@@ -261,6 +261,7 @@ type Secrets struct {
 	// Reference data credentials, if set.
 	MaxMindLicenseKey string `json:"maxmind_license_key,omitempty"`
 	IPinfoToken       string `json:"ipinfo_token,omitempty"`
+	IP2LocationToken  string `json:"ip2location_token,omitempty"`
 }
 
 // SNMPSecrets are a device's SNMP secrets; each is empty if not used.

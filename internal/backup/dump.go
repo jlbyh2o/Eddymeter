@@ -55,6 +55,7 @@ func (s *Service) dump(ctx context.Context) (*Data, *Secrets, error) {
 		SNMP:              map[uint32]SNMPSecrets{},
 		MaxMindLicenseKey: cur.ReferenceData.MaxMindLicenseKey,
 		IPinfoToken:       cur.ReferenceData.IPinfoToken,
+		IP2LocationToken:  cur.ReferenceData.IP2LocationToken,
 	}
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly},
 		func(tx pgx.Tx) error {

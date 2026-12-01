@@ -30,7 +30,8 @@ export type SettingsSection = keyof Settings;
 
 /**
  * Where AS and country data comes from. The server never returns the
- * MaxMind license key or the IPinfo token, only whether each is set.
+ * MaxMind license key or the IPinfo or IP2Location token, only whether each
+ * is set.
  */
 export interface ReferenceDataSettings {
   /** One of the limits' geo_sources, such as "dbip-lite". */
@@ -38,6 +39,7 @@ export interface ReferenceDataSettings {
   maxmind_account_id: string;
   maxmind_license_key_set: boolean;
   ipinfo_token_set: boolean;
+  ip2location_token_set: boolean;
 }
 
 /** What the reference data form sends: an empty secret keeps the saved one. */
@@ -46,6 +48,7 @@ export interface ReferenceDataInput {
   maxmind_account_id: string;
   maxmind_license_key: string;
   ipinfo_token: string;
+  ip2location_token: string;
 }
 
 /** The value each settings section is saved with. */

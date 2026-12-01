@@ -1,6 +1,6 @@
 // Package refdata provides the reference data Eddymeter uses to describe
 // addresses and ports: AS numbers and countries from DB-IP Lite, MaxMind
-// GeoLite, or IPinfo Lite, and service and protocol names from the IANA
+// GeoLite, IPinfo Lite, or IP2Location LITE, and service and protocol names from the IANA
 // registries (see package iana).
 //
 // A Manager loads the data from its data directory at startup and keeps it
@@ -13,8 +13,10 @@
 // Each AS and country source requires attribution wherever results are
 // shown: DB-IP Lite (CC BY 4.0) a link to https://db-ip.com, MaxMind
 // GeoLite (GeoLite End User License Agreement, CC BY-SA 4.0) a credit to
-// MaxMind with a link to https://www.maxmind.com, and IPinfo Lite
-// (CC BY-SA 4.0) a link to https://ipinfo.io.
+// MaxMind with a link to https://www.maxmind.com, IPinfo Lite
+// (CC BY-SA 4.0) a link to https://ipinfo.io, and IP2Location LITE
+// (CC BY-SA 4.0) a credit for each database with a link to
+// https://www.ip2location.com.
 package refdata
 
 import (
@@ -85,6 +87,9 @@ type Options struct {
 	// IPinfoURL is the URL of the IPinfo Lite database; it defaults to
 	// DefaultIPinfoURL.
 	IPinfoURL string
+	// IP2LocationURL is the URL of IP2Location's downloads; it defaults
+	// to DefaultIP2LocationURL.
+	IP2LocationURL string
 	// IANAServicesURL and IANAProtocolsURL default to the IANA registry
 	// URLs in package iana.
 	IANAServicesURL  string
@@ -160,6 +165,9 @@ func New(opts Options) *Manager {
 	opts.MaxMindURL = strings.TrimSuffix(opts.MaxMindURL, "/")
 	if opts.IPinfoURL == "" {
 		opts.IPinfoURL = DefaultIPinfoURL
+	}
+	if opts.IP2LocationURL == "" {
+		opts.IP2LocationURL = DefaultIP2LocationURL
 	}
 	if opts.IANAServicesURL == "" {
 		opts.IANAServicesURL = iana.ServicesURL

@@ -112,9 +112,9 @@ func (c Collection) AllListenAddrs() []string {
 
 // ReferenceData configures where AS and country data comes from.
 //
-// The license key and the token are secrets: they are stored encrypted and
+// The license key and the tokens are secrets: they are stored encrypted and
 // never written as JSON. The JSON form says only whether each is set, as
-// maxmind_license_key_set and ipinfo_token_set.
+// maxmind_license_key_set, ipinfo_token_set, and ip2location_token_set.
 type ReferenceData struct {
 	// GeoSource names the AS and country data source; see GeoSources.
 	GeoSource string `json:"geo_source"`
@@ -126,6 +126,9 @@ type ReferenceData struct {
 	// IPinfoToken is the IPinfo access token, needed for IPinfo Lite
 	// downloads.
 	IPinfoToken string `json:"-"`
+	// IP2LocationToken is the IP2Location download token, needed for
+	// IP2Location LITE downloads.
+	IP2LocationToken string `json:"-"`
 }
 
 // MarshalJSON writes the settings without their secrets, saying instead
@@ -136,7 +139,8 @@ func (r ReferenceData) MarshalJSON() ([]byte, error) {
 		plain
 		MaxMindLicenseKeySet bool `json:"maxmind_license_key_set"`
 		IPinfoTokenSet       bool `json:"ipinfo_token_set"`
-	}{plain(r), r.MaxMindLicenseKey != "", r.IPinfoToken != ""})
+		IP2LocationTokenSet  bool `json:"ip2location_token_set"`
+	}{plain(r), r.MaxMindLicenseKey != "", r.IPinfoToken != "", r.IP2LocationToken != ""})
 }
 
 // Export configures CSV exports.
@@ -175,6 +179,9 @@ const (
 	// GeoSourceIPinfo is IPinfo's free Lite database, which needs an
 	// access token.
 	GeoSourceIPinfo = refdata.SourceIPinfo
+	// GeoSourceIP2Location is IP2Location's free LITE databases, which
+	// need a download token.
+	GeoSourceIP2Location = refdata.SourceIP2Location
 )
 
 // GeoSources lists the supported AS and country data sources.
@@ -197,7 +204,7 @@ const (
 	// MaxRawRowCap is the largest raw export row cap.
 	MaxRawRowCap = 100_000_000
 	// MaxCredentialLength is the longest MaxMind account ID, license key,
-	// or IPinfo token, in bytes.
+	// or IPinfo or IP2Location token, in bytes.
 	MaxCredentialLength = 200
 	// MinFlowRetentionDays and MaxFlowRetentionDays bound flow retention.
 	MinFlowRetentionDays = 1
@@ -301,6 +308,7 @@ const (
 	KeyMaxMindAccountID    = "maxmind_account_id"
 	KeyMaxMindLicenseKey   = "maxmind_license_key"
 	KeyIPinfoToken         = "ipinfo_token"
+	KeyIP2LocationToken    = "ip2location_token"
 	KeyRawExportRowCap     = "raw_export_row_cap"
 	KeyCheckForUpdates     = "check_for_updates"
 	KeyAuditRetentionDays  = "audit_retention_days"
@@ -423,6 +431,22 @@ var (
 				var msg string
 				r.IPinfoToken, msg = normalizeCredential(r.IPinfoToken, "token",
 					r.GeoSource == GeoSourceIPinfo, "Enter your IPinfo access token.")
+				return msg
+			}},
+		{key: KeyIP2LocationToken, name: "ip2location_token", secret: true,
+			ptr: func(s *Settings) any { return &s.ReferenceData.IP2LocationToken },
+			normalize: func(s *Settings) string {
+				r := &s.ReferenceData
+				var msg string
+				r.IP2LocationToken, msg = normalizeCredential(r.IP2LocationToken, "token",
+					r.GeoSource == GeoSourceIP2Location, "Enter your IP2Location download token.")
+				// IP2Location can't check a token without counting a
+				// download, so its form is checked here.
+				if msg == "" && strings.ContainsFunc(r.IP2LocationToken, func(c rune) bool {
+					return c > unicode.MaxASCII || !unicode.IsLetter(c) && !unicode.IsDigit(c)
+				}) {
+					msg = "The download token has only letters and digits."
+				}
 				return msg
 			}},
 	}

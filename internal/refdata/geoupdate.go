@@ -58,6 +58,8 @@ func (cfg GeoConfig) selected() GeoConfig {
 		out.MaxMindAccountID, out.MaxMindLicenseKey = cfg.MaxMindAccountID, cfg.MaxMindLicenseKey
 	case SourceIPinfo:
 		out.IPinfoToken = cfg.IPinfoToken
+	case SourceIP2Location:
+		out.IP2LocationToken = cfg.IP2LocationToken
 	}
 	return out
 }
@@ -253,6 +255,9 @@ func (m *Manager) geoFileDue(src *geoSource, f geoFile) bool {
 	if loaded != "" && src.current != nil && src.current(now, loaded) {
 		return false
 	}
+	if m.releaseChecked(src, f) {
+		return false
+	}
 	st := m.statusOf(f.datasets()[0])
 	if st.CheckedAt.IsZero() || (loaded == "" && !m.checkedSinceStart(f.prefix)) {
 		// Never checked, or not loaded in this process yet: try now rather
@@ -273,7 +278,30 @@ func (m *Manager) geoFileDue(src *geoSource, f geoFile) bool {
 	default:
 		wait = retryStale
 	}
+	if src.released != nil {
+		// Every check is a download, and the source allows few.
+		wait = max(wait, retryStale)
+	}
 	return now.Sub(st.CheckedAt) >= wait
+}
+
+// releaseChecked reports whether f of src, a source that publishes on known
+// days, has its newest release loaded or was checked since that release
+// came out, so a check now would download the same data again.
+func (m *Manager) releaseChecked(src *geoSource, f geoFile) bool {
+	if src.released == nil {
+		return false
+	}
+	loaded := m.loadedFrom(f)
+	if loaded == "" {
+		return false
+	}
+	released := src.released(m.opts.Now())
+	if loaded >= released.Add(-releaseBuildSlack).Format(time.DateOnly) {
+		return true
+	}
+	st := m.statusOf(f.datasets()[0])
+	return st.State == StateOK && !st.CheckedAt.Before(released)
 }
 
 // fetched is the outcome of checking one file for a newer release.
@@ -329,21 +357,23 @@ func (m *Manager) unstage(prefix string) {
 
 // refreshGeo checks the configured source's files that are due, or with
 // force or after a configuration change all of them, for newer releases,
-// and installs what it downloads.
+// and installs what it downloads. With force alone, files whose newest
+// release is known to be in use are skipped if checking means downloading.
 //
 // While another source's data is in use, every file of the configured
 // source is downloaded, and the new data replaces the old only if all of it
 // downloaded. Otherwise the old data stays in use, and the status says why.
 func (m *Manager) refreshGeo(ctx context.Context, force bool) {
 	cfg, changed := m.takeGeoConfig()
-	force = force || changed
 	src := sourceByID(cfg.Source)
 	now := m.opts.Now().UTC()
 	otherName, replacing := m.otherSourceInUse(src)
 
 	var files []geoFile
 	for _, f := range src.files {
-		if force || m.geoFileDue(src, f) {
+		// A forced check skips files whose newest release is known to be
+		// in use, when checking would download it again.
+		if changed || (force && !m.releaseChecked(src, f)) || m.geoFileDue(src, f) {
 			files = append(files, f)
 		}
 	}

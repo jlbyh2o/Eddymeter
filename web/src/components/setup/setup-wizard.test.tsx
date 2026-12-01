@@ -72,6 +72,7 @@ const settings: SettingsResponse = {
       maxmind_account_id: "",
       maxmind_license_key_set: false,
       ipinfo_token_set: false,
+      ip2location_token_set: false,
     },
     export: { raw_row_cap: 1_000_000 },
     updates: { check: true },

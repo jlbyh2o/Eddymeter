@@ -32,8 +32,9 @@ until you install your own, so your browser asks you to accept it first.
    [Storage](settings.md#storage). See [Settings](settings.md).
 5. **Reference data.** Eddymeter downloads free AS and country data
    (DB-IP Lite, which needs no account) and keeps it up to date. You can
-   choose MaxMind GeoLite or IPinfo Lite instead, with your account's key or
-   token, and test it before saving. The step shows the download's
+   choose MaxMind GeoLite, IPinfo Lite, or IP2Location LITE instead, with
+   your account's key or token, and test it before saving (except for
+   IP2Location, whose token is checked by the first download). The step shows the download's
    progress, and says so if the source rejects the key. Without internet access, it explains what is limited: AS
    numbers, network names, and countries show as unknown, and everything
    else works.
