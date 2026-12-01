@@ -20,7 +20,7 @@ export const openwrt: ScriptGuide = {
   notes: [
     "Once the router is approved, set **Direction from** to **Addresses** on its **Interfaces** tab: softflowd reports the device it captures on as both input and output, so Eddymeter tells inbound from outbound by whether addresses are internal. Interface roles other than **Ignore** then don't matter.",
     "softflowd captures on the LAN device only (br-lan by default), where each connection appears once with the LAN host's own address, before NAT. Capturing on the WAN device too would count every internet connection twice.",
-    "Public addresses on the LAN, such as IPv6 addresses from your provider's delegated prefix, count as external: add the LAN's prefix as a subnet label with **Internal network** checked, or their traffic shows up as transit.",
+    "Public addresses on the LAN, such as IPv6 addresses from your provider's delegated prefix, count as external, so their traffic shows up as transit until a subnet label with **Internal network** checked covers them. Within a few minutes of traffic, the device's health card suggests the IPv6 prefix with an **Add as internal network** button; add public IPv4 LAN addresses as a subnet label yourself.",
     "`maxlife=60` reports long connections every minute. Without it, softflowd reports a connection only when it goes idle or ends.",
     "If software or hardware flow offloading is on (Network → Firewall), offloaded connections bypass softflowd and are undercounted. Turning offloading off costs routing speed.",
     "The commands keep their settings in their own softflowd instance, softflowd.eddymeter, and replace it each time, so pasting them twice or switching ports doesn't send every flow twice. Other instances are left alone.",

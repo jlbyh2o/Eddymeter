@@ -60,7 +60,7 @@ func TestEvaluateStatus(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sum, _ := evaluate(tt.view, nil, tt.data, false, nil, testNow)
+			sum, _ := evaluate(tt.view, nil, tt.data, false, evalEnv{now: testNow})
 			if sum.Status != tt.want || strings.Join(sum.Reasons, "|") != strings.Join(tt.reasons, "|") {
 				t.Errorf("evaluate = %+v, want %s %q", sum, tt.want, tt.reasons)
 			}
@@ -249,7 +249,7 @@ func TestEvaluateOrdersWarningsFirst(t *testing.T) {
 		duplicates: duplicateStats{sampled: 1000, twice: 500},
 		sampling:   []SamplingRate{{Rate: 2, LastSeen: testNow}, {Rate: 4, LastSeen: testNow}},
 	}
-	sum, hints := evaluate(receiving(), ifaces, data, false, nil, testNow)
+	sum, hints := evaluate(receiving(), ifaces, data, false, evalEnv{now: testNow})
 	if got := kinds(hints); len(got) != 2 || got[0] != HintDuplicateRecords || got[1] != HintSamplingMixed {
 		t.Errorf("hints %v", got)
 	}
@@ -291,12 +291,12 @@ func TestEvaluateSkipsRoleChecksFromAddresses(t *testing.T) {
 		traffic:    []pairTraffic{{5, 5, 1000}, {5, 6, 1000}},
 		duplicates: duplicateStats{sampled: 1000, twice: 500},
 	}
-	if _, hints := evaluate(receiving(), ifaces, data, false, nil, testNow); !slices.Contains(kinds(hints), HintUnassignedInterfaces) {
+	if _, hints := evaluate(receiving(), ifaces, data, false, evalEnv{now: testNow}); !slices.Contains(kinds(hints), HintUnassignedInterfaces) {
 		t.Fatalf("interface mode: hints %v, want unassigned interfaces", kinds(hints))
 	}
 	v := receiving()
 	v.DirectionFrom = devices.DirectionFromAddresses
-	sum, hints := evaluate(v, ifaces, data, false, nil, testNow)
+	sum, hints := evaluate(v, ifaces, data, false, evalEnv{now: testNow})
 	if got := kinds(hints); len(got) != 1 || got[0] != HintDuplicateRecords {
 		t.Errorf("address mode: hints %v, want only duplicate records", got)
 	}
@@ -308,10 +308,10 @@ func TestEvaluateSkipsRoleChecksFromAddresses(t *testing.T) {
 	// WAN interface and address mode doesn't.
 	lan := []interfaces.Interface{iface(1, 5, "br-lan", interfaces.RoleLAN), iface(1, 6, "wlan0", interfaces.RoleLAN)}
 	data.duplicates = duplicateStats{}
-	if _, hints := evaluate(receiving(), lan, data, false, nil, testNow); !slices.Contains(kinds(hints), HintNoWAN) {
+	if _, hints := evaluate(receiving(), lan, data, false, evalEnv{now: testNow}); !slices.Contains(kinds(hints), HintNoWAN) {
 		t.Errorf("interface mode: hints %v, want no WAN", kinds(hints))
 	}
-	if sum, hints := evaluate(v, lan, data, false, nil, testNow); len(hints) != 0 || sum.Status != StatusOK {
+	if sum, hints := evaluate(v, lan, data, false, evalEnv{now: testNow}); len(hints) != 0 || sum.Status != StatusOK {
 		t.Errorf("address mode: %+v, hints %v", sum, kinds(hints))
 	}
 }

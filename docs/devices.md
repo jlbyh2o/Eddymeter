@@ -64,9 +64,43 @@ for common setup mistakes that skew totals:
 | **Conversations reported twice** | One device exports the same conversation twice (usually both ingress and egress on every interface). | Export ingress only, or mark one side's interfaces as **Ignore**. |
 | **The sampling rate changed** | The device switched sampling rates during the last 24 hours. Totals remain scaled accurately, but precision changed. | Verify the change was intentional in the device's flow settings. |
 | **Records use different sampling rates** (note) | Multiple sampling rates are active (common when switches sample different port speeds at different rates). | No action needed unless unexpected. |
+| **Traffic of a prefix counts as transit** | Only for devices that [derive direction from addresses](interfaces.md#direction-from-addresses): much of the traffic is *transit*, and public IPv6 prefixes behind it look like your LAN, most often the prefix your provider delegates to the router. Their hosts count as external, so their traffic is left out of internet totals. | Click **Add as internal network** next to a suggested prefix, or **Dismiss** it if it isn't yours. |
 
 Devices that [derive direction from addresses](interfaces.md#direction-from-addresses)
 don't need interface roles, so they skip the first two checks.
+
+### Suggested internal networks
+
+A device that derives direction from addresses counts an address as internal
+only if it is private, link-local, loopback, multicast, or broadcast, or in a
+[subnet label](subnet-labels.md) marked **Internal network**. LAN hosts with
+public addresses, usually IPv6 addresses from the prefix your provider
+delegates, count as external, so their conversations come out as *transit*
+instead of outbound and inbound.
+
+When at least 5% of such a device's traffic in the last hour is transit, the
+health check looks for the IPv6 /64s behind it that look like LAN prefixes and
+suggests up to three of them, busiest first, each with its share of the
+device's traffic. A /64 looks local when its hosts talked to at least 10
+different remote /48 networks in transit records: LAN hosts talk to many
+networks, while a remote service, however busy, talks only to your prefix. A
+suggestion needs at least 1% of the device's traffic. IPv4 isn't suggested:
+public IPv4 LANs are rare, and their prefix length can't be guessed from the
+traffic; add those as subnet labels yourself.
+
+Admins get two buttons per suggestion; viewers see the suggestions only:
+
+- **Add as internal network** creates a subnet label named, for example,
+  "LAN IPv6 2001:db8:1:2::/64", with **Internal network** checked. It's a
+  normal label: it's recorded in the audit log, you can rename or widen it
+  later (for example, to the whole /56 or /48 your provider delegates), and
+  like every label it applies to past traffic too.
+- **Dismiss** stops suggesting the prefix for this device. Dismissed prefixes
+  are listed under the counting checks, with **Suggest again** to undo, and
+  are kept in [configuration backups](backup.md).
+
+Prefixes a label already covers aren't suggested: a label with the same
+network, or a label marked internal around it.
 
 <details>
 <summary>How duplicate-counting checks work</summary>

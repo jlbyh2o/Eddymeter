@@ -61,7 +61,7 @@ func (s *Service) dump(ctx context.Context) (*Data, *Secrets, error) {
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly},
 		func(tx pgx.Tx) error {
 			for _, step := range []func(context.Context, pgx.Tx, *Data, *Secrets) error{
-				s.dumpUsers, s.dumpDevices, dumpLabels, dumpViews, dumpPolicy, dumpSequences,
+				s.dumpUsers, s.dumpDevices, dumpDismissedPrefixes, dumpLabels, dumpViews, dumpPolicy, dumpSequences,
 			} {
 				if err := step(ctx, tx, data, sec); err != nil {
 					return err
@@ -255,6 +255,31 @@ func (s *Service) dumpDevices(ctx context.Context, tx pgx.Tx, data *Data, sec *S
 		data.Devices[n].SNMP = &c
 		if ss != (SNMPSecrets{}) {
 			sec.SNMP[id] = ss
+		}
+	}
+	return rows.Err()
+}
+
+func dumpDismissedPrefixes(ctx context.Context, tx pgx.Tx, data *Data, _ *Secrets) error {
+	byID := make(map[uint32]int, len(data.Devices))
+	for i, d := range data.Devices {
+		byID[d.ID] = i
+	}
+	rows, err := tx.Query(ctx, "SELECT device_id, prefix::text, dismissed_at FROM device_dismissed_prefixes ORDER BY device_id, prefix")
+	if err != nil {
+		return fmt.Errorf("read dismissed prefixes: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			deviceID int64
+			p        DismissedPrefix
+		)
+		if err := rows.Scan(&deviceID, &p.Prefix, &p.DismissedAt); err != nil {
+			return fmt.Errorf("read dismissed prefixes: %w", err)
+		}
+		if n, ok := byID[uint32(deviceID)]; ok { //nolint:gosec // The schema keeps IDs positive 32-bit integers.
+			data.Devices[n].DismissedPrefixes = append(data.Devices[n].DismissedPrefixes, p)
 		}
 	}
 	return rows.Err()

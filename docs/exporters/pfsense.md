@@ -113,7 +113,10 @@ If your internal networks use public addresses, add them as subnet labels
 with **Internal network** checked. This includes IPv6: with IPv6 on the LAN,
 hosts usually get public addresses from the prefix your provider delegates
 (see **Status → Interfaces**), so add that prefix as a label, or their
-IPv6 traffic shows up as **transit**.
+IPv6 traffic shows up as **transit**. Once the firewall has sent a few
+minutes of traffic, its health card (**Overview & health** tab)
+[suggests the prefix](../devices.md#suggested-internal-networks): click
+**Add as internal network** to create the label.
 
 ## Check
 

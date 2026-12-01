@@ -1,23 +1,36 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, UnplugIcon } from "lucide-react";
 import type * as React from "react";
 import { FlowRateChart } from "@/components/flow-rate-chart";
 import { errorText, FormError } from "@/components/form-error";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   type DeviceHealth,
   deviceHealthQueryOptions,
+  dismissPrefix,
   formatSamplingRate,
+  formatShare,
   type HealthHint,
   type HintKind,
   healthLabels,
   INTERFACES_SECTION_ID,
+  type PrefixSuggestion,
+  restorePrefix,
 } from "@/lib/device-health";
-import { type DeviceLive, formatAgo, formatRate, type HealthSummary } from "@/lib/devices";
+import {
+  type Device,
+  type DeviceLive,
+  devicesQueryKey,
+  formatAgo,
+  formatRate,
+  type HealthSummary,
+} from "@/lib/devices";
 import { formatDateTime, useTimeZone } from "@/lib/settings";
+import { createSubnetLabel, subnetLabelsQueryOptions } from "@/lib/subnet-labels";
 
 const statusStyles = {
   ok: {
@@ -84,11 +97,14 @@ export function HealthIndicator({ health }: { health: HealthSummary | undefined 
 export function DeviceHealthCard({
   deviceId,
   showOverviewStats = true,
+  canManage = false,
   onOpenInterfaces,
 }: {
   deviceId: number;
   /** Set false when the parent page already displays protocol, last seen, and flow rate above. */
   showOverviewStats?: boolean;
+  /** Whether the user is an admin, who can act on hints (add suggested internal networks). */
+  canManage?: boolean;
   /** Called when a counting hint links to interface roles (e.g. to switch tabs). */
   onOpenInterfaces?: () => void;
 }) {
@@ -111,6 +127,7 @@ export function DeviceHealthCard({
           <HealthDetails
             health={health.data}
             showOverviewStats={showOverviewStats}
+            canManage={canManage}
             onOpenInterfaces={onOpenInterfaces}
           />
         )}
@@ -122,10 +139,12 @@ export function DeviceHealthCard({
 function HealthDetails({
   health,
   showOverviewStats,
+  canManage,
   onOpenInterfaces,
 }: {
   health: DeviceHealth;
   showOverviewStats: boolean;
+  canManage: boolean;
   onOpenInterfaces?: () => void;
 }) {
   const timeZone = useTimeZone();
@@ -240,10 +259,15 @@ function HealthDetails({
                 <HintItem
                   key={`${h.kind}-${h.other_device_id ?? 0}`}
                   hint={h}
+                  device={device}
+                  canManage={canManage}
                   onOpenInterfaces={onOpenInterfaces}
                 />
               ))}
             </ul>
+          )}
+          {canManage && health.dismissed_prefixes.length > 0 && (
+            <DismissedPrefixes deviceId={device.id} prefixes={health.dismissed_prefixes} />
           )}
           {health.checked_at && (
             <p className="text-xs text-muted-foreground">
@@ -308,7 +332,17 @@ const roleHints = new Set<HintKind>([
   "duplicate_records",
 ]);
 
-function HintItem({ hint, onOpenInterfaces }: { hint: HealthHint; onOpenInterfaces?: () => void }) {
+function HintItem({
+  hint,
+  device,
+  canManage,
+  onOpenInterfaces,
+}: {
+  hint: HealthHint;
+  device: Device;
+  canManage: boolean;
+  onOpenInterfaces?: () => void;
+}) {
   const warning = hint.severity === "warning";
   const Icon = warning ? TriangleAlertIcon : InfoIcon;
   return (
@@ -324,6 +358,9 @@ function HintItem({ hint, onOpenInterfaces }: { hint: HealthHint; onOpenInterfac
       <div className="space-y-1">
         <p className="font-medium">{hint.title}</p>
         <p className="text-muted-foreground">{hint.detail}</p>
+        {hint.prefixes && hint.prefixes.length > 0 && (
+          <PrefixSuggestions device={device} prefixes={hint.prefixes} canManage={canManage} />
+        )}
         <p className="flex flex-wrap gap-x-4">
           {roleHints.has(hint.kind) && (
             <a
@@ -333,6 +370,11 @@ function HintItem({ hint, onOpenInterfaces }: { hint: HealthHint; onOpenInterfac
             >
               Interface roles
             </a>
+          )}
+          {hint.kind === "public_lan_prefixes" && (
+            <Link to="/subnet-labels" className="text-primary underline-offset-4 hover:underline">
+              Subnet labels
+            </Link>
           )}
           {hint.other_device_id ? (
             <Link
@@ -346,6 +388,116 @@ function HintItem({ hint, onOpenInterfaces }: { hint: HealthHint; onOpenInterfac
         </p>
       </div>
     </li>
+  );
+}
+
+/**
+ * The prefixes a public_lan_prefixes hint suggests. Admins can add each as a
+ * subnet label marked internal, or dismiss it; viewers see the list only.
+ */
+function PrefixSuggestions({
+  device,
+  prefixes,
+  canManage,
+}: {
+  device: Device;
+  prefixes: PrefixSuggestion[];
+  canManage: boolean;
+}) {
+  const queryClient = useQueryClient();
+  // The health report and the devices list change with labels and dismissals.
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: devicesQueryKey }),
+      queryClient.invalidateQueries({ queryKey: subnetLabelsQueryOptions.queryKey }),
+    ]);
+  const add = useMutation({
+    mutationFn: (s: PrefixSuggestion) =>
+      createSubnetLabel({
+        name: s.label_name,
+        description: `Added from the health check of ${device.name || device.address}.`,
+        internal: true,
+        cidrs: [s.prefix],
+      }),
+    onSuccess: refresh,
+  });
+  const dismiss = useMutation({
+    mutationFn: (s: PrefixSuggestion) => dismissPrefix(device.id, s.prefix),
+    onSuccess: refresh,
+  });
+  const busy = add.isPending || dismiss.isPending;
+  return (
+    <div className="space-y-2 py-1">
+      <FormError message={errorText(add.error) ?? errorText(dismiss.error)} />
+      <ul className="space-y-2" aria-label="Suggested internal networks">
+        {prefixes.map((s) => (
+          <li key={s.prefix} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="font-mono text-xs">{s.prefix}</span>
+            <span className="text-muted-foreground">{formatShare(s.share)} of traffic</span>
+            {canManage && (
+              <span className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  aria-label={`Add ${s.prefix} as an internal network`}
+                  onClick={() => {
+                    dismiss.reset();
+                    add.mutate(s);
+                  }}
+                >
+                  Add as internal network
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  aria-label={`Dismiss ${s.prefix}`}
+                  onClick={() => {
+                    add.reset();
+                    dismiss.mutate(s);
+                  }}
+                >
+                  Dismiss
+                </Button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The prefixes an admin dismissed from the internal-network suggestion, to suggest again. */
+function DismissedPrefixes({ deviceId, prefixes }: { deviceId: number; prefixes: string[] }) {
+  const queryClient = useQueryClient();
+  const restore = useMutation({
+    mutationFn: (prefix: string) => restorePrefix(deviceId, prefix),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: devicesQueryKey }),
+  });
+  return (
+    <div className="space-y-1 text-xs text-muted-foreground">
+      <FormError message={errorText(restore.error)} />
+      <p>Dismissed internal-network suggestions:</p>
+      <ul className="space-y-1">
+        {prefixes.map((p) => (
+          <li key={p} className="flex flex-wrap items-center gap-x-3">
+            <span className="font-mono">{p}</span>
+            <Button
+              size="xs"
+              variant="link"
+              className="h-auto px-0"
+              disabled={restore.isPending}
+              aria-label={`Suggest ${p} again`}
+              onClick={() => restore.mutate(p)}
+            >
+              Suggest again
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

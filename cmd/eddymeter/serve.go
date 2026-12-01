@@ -241,6 +241,7 @@ func serve() error {
 
 	deviceHealth := health.New(health.Options{
 		Devices: ingestPipeline.devices, Interfaces: ingestPipeline.interfaces, Conn: reportConn, Logger: logger,
+		Labels: subnetLabels, Dismissals: health.NewPostgresDismissals(pg),
 	})
 
 	certs := tlscert.NewManager(tlscert.NewPostgresStore(pg, box), logger)

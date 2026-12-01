@@ -209,11 +209,38 @@ func validateDevices(d *Data, sec *Secrets) error {
 		if err := validateSNMP(dev, sec, where); err != nil {
 			return err
 		}
+		if err := validateDismissedPrefixes(dev, where); err != nil {
+			return err
+		}
 	}
 	for id := range sec.SNMP {
 		if !ids[id] {
 			return invalid("The backup has SNMP credentials for a device it doesn't have.")
 		}
+	}
+	return nil
+}
+
+// maxDismissedPrefixes is the most dismissed prefixes a device can have in
+// a backup.
+const maxDismissedPrefixes = 10_000
+
+func validateDismissedPrefixes(dev *Device, where string) error {
+	if len(dev.DismissedPrefixes) > maxDismissedPrefixes {
+		return invalid("The backup has too many dismissed prefixes for %s.", where)
+	}
+	seen := map[netip.Prefix]bool{}
+	for i := range dev.DismissedPrefixes {
+		dp := &dev.DismissedPrefixes[i]
+		p, err := labels.ParseCIDR(dp.Prefix)
+		if err != nil || !strings.Contains(dp.Prefix, "/") {
+			return invalid("A dismissed prefix of %s, %q, is not valid.", where, dp.Prefix)
+		}
+		if seen[p] {
+			return invalid("The dismissed prefix %s is listed twice for %s.", p, where)
+		}
+		seen[p] = true
+		dp.Prefix = p.String()
 	}
 	return nil
 }

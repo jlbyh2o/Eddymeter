@@ -146,6 +146,7 @@ function DevicePage() {
               <DeviceHealthCard
                 deviceId={device.data.id}
                 showOverviewStats={false}
+                canManage={canManage}
                 onOpenInterfaces={() => setTab("interfaces")}
               />
             </TabsContent>

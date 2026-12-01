@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"os"
@@ -533,5 +534,89 @@ func checkDirectionAndInternal(t *testing.T, in *install, wantDirection string, 
 	}
 	if dir != wantDirection || internal != wantInternal {
 		t.Errorf("restored direction %q, internal %v; want %q, %v", dir, internal, wantDirection, wantInternal)
+	}
+}
+
+// Dismissed prefixes are left out of a backup when there are none, as in
+// backups from before they existed, and survive a round trip otherwise.
+func TestDismissedPrefixes(t *testing.T) {
+	ctx := context.Background()
+	src := newInstall(t)
+	populate(t, src)
+	old, _, err := src.svc.Create(ctx, testPassphrase)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	_, data, sec, err := open(old, testPassphrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := json.Marshal(data); bytes.Contains(raw, []byte(`"dismissed_prefixes"`)) {
+		t.Fatalf("a backup without dismissed prefixes has the member: %s", raw)
+	}
+
+	at := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	src.exec(t, `INSERT INTO device_dismissed_prefixes (device_id, prefix, dismissed_at)
+	             VALUES (2, '2001:db8:1:2::/64', $1), (2, '2001:db8:1:1::/64', $1), (3, '2001:db8:3::/64', $1)`, at)
+	file, _, err := src.svc.Create(ctx, testPassphrase)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	dst := newInstall(t)
+	if _, err := dst.svc.Restore(ctx, file, testPassphrase); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	rows, err := dst.pool.Query(ctx, "SELECT device_id, prefix::text, dismissed_at FROM device_dismissed_prefixes ORDER BY device_id, prefix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for rows.Next() {
+		var (
+			id     int64
+			prefix string
+			when   time.Time
+		)
+		if err := rows.Scan(&id, &prefix, &when); err != nil {
+			t.Fatal(err)
+		}
+		if !when.Equal(at) {
+			t.Errorf("dismissed at %v, want %v", when, at)
+		}
+		got = append(got, fmt.Sprintf("%d %s", id, prefix))
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"2 2001:db8:1:1::/64", "2 2001:db8:1:2::/64", "3 2001:db8:3::/64"}; !slices.Equal(got, want) {
+		t.Errorf("restored %v, want %v", got, want)
+	}
+
+	// Prefixes are normalized; invalid and repeated ones are rejected.
+	for _, tt := range []struct {
+		prefixes []string
+		want     string
+	}{
+		{[]string{"2001:db8:1:2::9/64"}, ""},
+		{[]string{"2001:db8:1:2::9"}, "not valid"},
+		{[]string{"nope"}, "not valid"},
+		{[]string{"2001:db8:1:2::/64", "2001:db8:1:2::5/64"}, "listed twice"},
+	} {
+		data.Devices[0].DismissedPrefixes = nil
+		for _, p := range tt.prefixes {
+			data.Devices[0].DismissedPrefixes = append(data.Devices[0].DismissedPrefixes, DismissedPrefix{Prefix: p, DismissedAt: at})
+		}
+		sealed, err := seal(data, sec, testPassphrase, "1.2.3", time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = newInstall(t).svc.Check(ctx, sealed, testPassphrase)
+		var v *ValidationError
+		switch {
+		case tt.want == "" && err != nil:
+			t.Errorf("Check(%v): %v", tt.prefixes, err)
+		case tt.want != "" && (!errors.As(err, &v) || !strings.Contains(v.Message, tt.want)):
+			t.Errorf("Check(%v) = %v, want %q", tt.prefixes, err, tt.want)
+		}
 	}
 }
