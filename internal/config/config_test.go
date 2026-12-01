@@ -162,3 +162,29 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadPostgresURL(t *testing.T) {
+	dir := t.TempDir()
+	pgFile := filepath.Join(dir, "pg")
+	if err := os.WriteFile(pgFile, []byte("pg-pass\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Nothing but the PostgreSQL settings is needed, and other invalid
+	// settings are ignored.
+	vars := map[string]string{
+		EnvPostgresURL:          "postgres://flowalyzer@db:5432/flowalyzer",
+		EnvPostgresPasswordFile: pgFile,
+		EnvFlowAddrs:            "not an address",
+	}
+	got, err := LoadPostgresURL(func(key string) string { return vars[key] })
+	if err != nil {
+		t.Fatalf("LoadPostgresURL: %v", err)
+	}
+	if got != "postgres://flowalyzer:pg-pass@db:5432/flowalyzer" {
+		t.Errorf("LoadPostgresURL = %q", got)
+	}
+
+	if _, err := LoadPostgresURL(func(string) string { return "" }); err == nil {
+		t.Error("LoadPostgresURL without a URL succeeded, want an error")
+	}
+}

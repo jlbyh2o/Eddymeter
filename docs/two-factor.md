@@ -66,21 +66,20 @@ requirement can't lock you out.
 
 ### If every admin is locked out
 
-If the only admin loses both their phone and their recovery codes, turn
-their two-factor off directly in the database. With the Docker Compose
-installation, run this on the server, replacing `admin` with the username:
+If the only admin loses both their phone and their recovery codes, reset
+their two-factor from the server. With the Docker Compose installation, run
+this in the directory with Flowalyzer's `compose.yaml`, replacing `admin`
+with the username:
 
 ```sh
-docker compose exec postgres psql -U flowalyzer -d flowalyzer -c \
-  "UPDATE users SET totp_secret = NULL, totp_pending_secret = NULL,
-     totp_enabled_at = NULL, totp_last_step = 0
-   WHERE username = 'admin';
-   DELETE FROM recovery_codes
-   WHERE user_id = (SELECT id FROM users WHERE username = 'admin');"
+docker compose exec flowalyzer /flowalyzer admin reset-two-factor admin
 ```
 
-If two-factor is required for everyone, the admin is then asked to set it up
-again at sign-in.
+The admin is signed out everywhere and can sign in with their password
+alone. If two-factor is required for everyone, they are asked to set it up
+again right after signing in. The reset is recorded in the
+[audit log](audit-log.md). See [Troubleshooting](troubleshooting.md#locked-out)
+for this and for a forgotten password.
 
 ## How the keys are protected
 

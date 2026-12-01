@@ -4,10 +4,12 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"embed"
 	"fmt"
 	"io/fs"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -39,13 +41,9 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) ([]int64, error) {
 	db := stdlib.OpenDBFromPool(pool)
 	defer func() { _ = db.Close() }()
 
-	fsys, err := fs.Sub(migrations, "migrations")
+	provider, err := newProvider(db)
 	if err != nil {
 		return nil, err
-	}
-	provider, err := goose.NewProvider(goose.DialectPostgres, db, fsys)
-	if err != nil {
-		return nil, fmt.Errorf("prepare PostgreSQL migrations: %w", err)
 	}
 	results, err := provider.Up(ctx)
 	if err != nil {
@@ -56,6 +54,63 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) ([]int64, error) {
 		applied = append(applied, r.Source.Version)
 	}
 	return applied, nil
+}
+
+// Pending returns the versions of the schema migrations this build includes
+// that have not been applied, in order. Unlike Migrate, it never changes
+// the database, so tools that must not migrate can check that the schema is
+// up to date first.
+func Pending(ctx context.Context, pool *pgxpool.Pool) ([]int64, error) {
+	db := stdlib.OpenDBFromPool(pool)
+	defer func() { _ = db.Close() }()
+
+	provider, err := newProvider(db)
+	if err != nil {
+		return nil, err
+	}
+	applied := map[int64]bool{}
+	var exists bool
+	if err := pool.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", versionTable).Scan(&exists); err != nil {
+		return nil, fmt.Errorf("read the PostgreSQL schema version: %w", err)
+	}
+	if exists {
+		// A version's newest row says whether it is applied: older goose
+		// releases recorded a rollback as a new row with is_applied false.
+		rows, err := pool.Query(ctx, "SELECT version_id FROM (SELECT DISTINCT ON (version_id) version_id, is_applied FROM "+
+			versionTable+" ORDER BY version_id, id DESC) AS latest WHERE is_applied")
+		if err != nil {
+			return nil, fmt.Errorf("read the PostgreSQL schema version: %w", err)
+		}
+		versions, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			return nil, fmt.Errorf("read the PostgreSQL schema version: %w", err)
+		}
+		for _, v := range versions {
+			applied[v] = true
+		}
+	}
+	var pending []int64
+	for _, src := range provider.ListSources() {
+		if !applied[src.Version] {
+			pending = append(pending, src.Version)
+		}
+	}
+	return pending, nil
+}
+
+// versionTable is the table goose records applied migrations in.
+const versionTable = goose.DefaultTablename
+
+func newProvider(db *sql.DB) (*goose.Provider, error) {
+	fsys, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		return nil, err
+	}
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, fsys)
+	if err != nil {
+		return nil, fmt.Errorf("prepare PostgreSQL migrations: %w", err)
+	}
+	return provider, nil
 }
 
 // DatabaseSize returns the disk space used by the connection's database, in

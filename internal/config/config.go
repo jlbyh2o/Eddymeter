@@ -133,7 +133,7 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	var err error
-	cfg.PostgresURL, err = databaseURL(getenv, EnvPostgresURL, EnvPostgresPasswordFile, "postgres", "postgresql")
+	cfg.PostgresURL, err = LoadPostgresURL(getenv)
 	if err != nil {
 		return Config{}, err
 	}
@@ -143,6 +143,13 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// LoadPostgresURL reads only the PostgreSQL connection URL, merging in the
+// password file the same way Load does. Tools that need nothing else, such
+// as the admin commands, use it so unrelated settings can't stop them.
+func LoadPostgresURL(getenv func(string) string) (string, error) {
+	return databaseURL(getenv, EnvPostgresURL, EnvPostgresPasswordFile, "postgres", "postgresql")
 }
 
 // validateAddr checks a host:port listen address.
