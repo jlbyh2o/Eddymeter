@@ -21,6 +21,7 @@ const sidebars: SidebarsConfig = {
         "devices",
         { type: "doc", id: "exporters/mikrotik-routeros", label: "MikroTik RouterOS" },
         "exporters/opnsense",
+        { type: "doc", id: "exporters/ubiquiti-edgeos", label: "Ubiquiti EdgeRouter (EdgeOS)" },
         "exporters/sflow",
         "interfaces",
         "snmp",

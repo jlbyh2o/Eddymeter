@@ -42,6 +42,7 @@ type Guide struct {
 // guides lists the device types that have a script generator, one per
 // line, sorted by ID. Adding a guide adds one line here.
 var guides = []Guide{
+	EdgeOS,
 	MikroTik,
 }
 

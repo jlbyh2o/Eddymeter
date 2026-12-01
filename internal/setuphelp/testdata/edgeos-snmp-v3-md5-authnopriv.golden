@@ -1,0 +1,25 @@
+# setup
+configure
+set service snmp v3 view 'monitor' oid 1
+set service snmp v3 group 'monitor' view 'monitor'
+set service snmp v3 group 'monitor' mode ro
+set service snmp v3 group 'monitor' seclevel auth
+set service snmp v3 user 'monitor' auth type md5
+set service snmp v3 user 'monitor' auth plaintext-key 'auth-key-1'
+set service snmp v3 user 'monitor' group 'monitor'
+set service snmp v3 user 'monitor' mode ro
+commit
+save
+exit
+# undo
+configure
+delete service snmp v3 user 'monitor'
+delete service snmp v3 group 'monitor'
+delete service snmp v3 view 'monitor'
+commit
+save
+exit
+# verify
+configure
+show service snmp
+exit
