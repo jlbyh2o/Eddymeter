@@ -371,3 +371,37 @@ func TestSetListenDropsTheFailureOfARemovedAddress(t *testing.T) {
 	}
 	closeAll(c.listeners)
 }
+
+func TestRestoreListenKeepsAddressesThatCannotBeOpened(t *testing.T) {
+	busy := busyPort(t)
+	c, err := New(Config{Listen: []string{"127.0.0.1:0", busy.String()}}, newSink(), discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := c.ListenAvailable(); len(errs) != 1 {
+		t.Fatalf("ListenAvailable = %v, want one error", errs)
+	}
+	before := c.Addrs()
+	// A change drops the failing address, which clears its failure.
+	if err := c.SetListen([]string{"127.0.0.1:0"}); err != nil {
+		t.Fatalf("SetListen: %v", err)
+	}
+	// Undoing it restores the address, though it still can't be opened.
+	if err := c.RestoreListen([]string{"127.0.0.1:0", busy.String()}); err != nil {
+		t.Fatalf("RestoreListen: %v", err)
+	}
+	if got, want := c.ListenConfig(), []string{"127.0.0.1:0", busy.String()}; !slices.Equal(got, want) {
+		t.Errorf("ListenConfig = %v, want %v", got, want)
+	}
+	if got := c.Addrs(); !slices.Equal(got, before) {
+		t.Errorf("Addrs = %v, want %v", got, before)
+	}
+	if f := c.ListenFailures(); len(f) != 1 || f[0].Addr != busy.String() || !errors.Is(f[0], syscall.EADDRINUSE) {
+		t.Errorf("ListenFailures = %v, want the busy port", f)
+	}
+	// An invalid address is still an error.
+	if err := c.RestoreListen([]string{"not an address"}); err == nil {
+		t.Error("RestoreListen accepted an invalid address")
+	}
+	closeAll(c.listeners)
+}

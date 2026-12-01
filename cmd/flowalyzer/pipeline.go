@@ -133,13 +133,21 @@ func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 // keeps its old addresses and the change is rejected with the reason. An
 // address that already could not be opened, for example at startup, and
 // still can't doesn't block the change; ListenProblems keeps reporting it.
-func (p *pipeline) applySettings(_ context.Context, old, next settings.Settings) error {
+//
+// When undoing a change that could not be saved, an address that can't be
+// opened doesn't stop the collector from going back to the saved addresses;
+// ListenProblems reports it.
+func (p *pipeline) applySettings(ctx context.Context, old, next settings.Settings) error {
 	if p.listenOverridden {
 		return nil
 	}
 	nextAddrs := next.Collection.AllListenAddrs()
 	if !slices.Equal(old.Collection.AllListenAddrs(), nextAddrs) {
-		err := p.collector.SetListen(nextAddrs)
+		setListen := p.collector.SetListen
+		if settings.Undoing(ctx) {
+			setListen = p.collector.RestoreListen
+		}
+		err := setListen(nextAddrs)
 		if listenErr, ok := errors.AsType[*collector.ListenError](err); ok {
 			field := "listen_addrs"
 			if slices.Contains(next.Collection.SFlowListenAddrs, listenErr.Addr) {
