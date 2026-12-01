@@ -20,6 +20,7 @@ const sidebars: SidebarsConfig = {
       items: [
         "devices",
         { type: "doc", id: "exporters/mikrotik-routeros", label: "MikroTik RouterOS" },
+        "exporters/opnsense",
         "exporters/sflow",
         "interfaces",
         "snmp",
