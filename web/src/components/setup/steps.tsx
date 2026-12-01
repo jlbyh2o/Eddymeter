@@ -20,7 +20,7 @@ import { RetentionSettings } from "@/components/settings/retention-settings";
 import { SetupForm } from "@/components/setup-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { fetchReferenceData, geoDataOffline, type ReferenceData } from "@/lib/api";
+import { fetchReferenceData, geoDataOffline, geoKeyRejected, type ReferenceData } from "@/lib/api";
 import { displayName, type User } from "@/lib/auth";
 import { deviceLabel, devicesQueryOptions, partitionDevices } from "@/lib/devices";
 import { allInterfacesQueryOptions, summarizeRoles, unconfirmedMessage } from "@/lib/interfaces";
@@ -307,12 +307,22 @@ export function ReferenceDataStep({ onBack, onNext, unsaved }: StepProps) {
       referenceDataDownloading(query.state.data) ? referencePollMs : false,
   });
   const offline = status.data ? geoDataOffline(status.data) : false;
+  const rejected = status.data ? geoKeyRejected(status.data) : false;
   const downloading = referenceDataDownloading(status.data);
 
   return (
     <div className="space-y-6">
       <div aria-live="polite">
-        {status.isSuccess && offline ? (
+        {status.isSuccess && rejected ? (
+          <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+            <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <p>
+              The AS and country source didn't accept the saved key or token, so its data couldn't
+              be downloaded. Check it below with <strong>Test credentials</strong>, or choose
+              another source.
+            </p>
+          </div>
+        ) : status.isSuccess && offline ? (
           <InternetRequiredNotice>
             Flowalyzer couldn't download its IP database, so AS numbers, network names, and
             countries show as unknown. Flows are still collected and everything else works. The

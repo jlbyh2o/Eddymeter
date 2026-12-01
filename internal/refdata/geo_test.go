@@ -7,11 +7,11 @@ import (
 )
 
 func TestGeoLookups(t *testing.T) {
-	asDB, err := openGeoDB(kindASN, "2026-11", buildASDB(t, defaultAS))
+	asDB, err := openGeoDB(formatMaxMind, geoContent{asn: true}, "2026-11", buildASDB(t, defaultAS))
 	if err != nil {
 		t.Fatalf("open AS database: %v", err)
 	}
-	countryDB, err := openGeoDB(kindCountry, "2026-11", buildCountryDB(t, defaultCountries))
+	countryDB, err := openGeoDB(formatMaxMind, geoContent{country: true}, "2026-11", buildCountryDB(t, defaultCountries))
 	if err != nil {
 		t.Fatalf("open country database: %v", err)
 	}
@@ -75,21 +75,24 @@ func TestOpenGeoDBRejectsBadFiles(t *testing.T) {
 	countryData := buildCountryDB(t, defaultCountries)
 
 	tests := []struct {
-		name string
-		kind geoKind
-		data []byte
-		want string
+		name   string
+		format recordFormat
+		kind   geoContent
+		data   []byte
+		want   string
 	}{
-		{"garbage", kindASN, []byte("this is not a database"), "open database"},
-		{"truncated", kindASN, asData[:len(asData)/2], ""},
-		{"country file as AS", kindASN, countryData, "not an AS database"},
-		{"AS file as country", kindCountry, asData, "not a country database"},
-		{"empty AS database", kindASN, buildASDB(t, testAS{}), "no AS records"},
-		{"empty country database", kindCountry, buildCountryDB(t, testCountries{}), "no country records"},
+		{"garbage", formatMaxMind, asKind, []byte("this is not a database"), "open database"},
+		{"truncated", formatMaxMind, asKind, asData[:len(asData)/2], ""},
+		{"country file as AS", formatMaxMind, asKind, countryData, "not an AS database"},
+		{"AS file as country", formatMaxMind, countryKind, asData, "not a country database"},
+		{"empty AS database", formatMaxMind, asKind, buildASDB(t, testAS{}), "no AS records"},
+		{"empty country database", formatMaxMind, countryKind, buildCountryDB(t, testCountries{}), "no country records"},
+		{"IPinfo without AS data", formatIPinfo, bothKinds, buildIPinfoDB(t, ipinfoRecords{"1.1.1.0/24": {Country: "AU"}}), "no AS records"},
+		{"IPinfo without country data", formatIPinfo, bothKinds, buildIPinfoDB(t, ipinfoRecords{"1.1.1.0/24": {ASN: "AS13335", ASName: "Cloudflare, Inc."}}), "no country records"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := openGeoDB(tt.kind, "2026-11", tt.data)
+			_, err := openGeoDB(tt.format, tt.kind, "2026-11", tt.data)
 			if err == nil {
 				t.Fatal("openGeoDB succeeded")
 			}
@@ -101,7 +104,7 @@ func TestOpenGeoDBRejectsBadFiles(t *testing.T) {
 }
 
 func BenchmarkLookupAS(b *testing.B) {
-	db, err := openGeoDB(kindASN, "2026-11", buildASDB(b, defaultAS))
+	db, err := openGeoDB(formatMaxMind, geoContent{asn: true}, "2026-11", buildASDB(b, defaultAS))
 	if err != nil {
 		b.Fatal(err)
 	}

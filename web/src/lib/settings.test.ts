@@ -14,7 +14,12 @@ function settingsWithZone(timeZone: string): Settings {
     organization: { name: "", time_zone: timeZone },
     retention: { flow_days: 30, hourly_days: 365 },
     collection: { listen_addrs: [":2055"], sflow_listen_addrs: [":6343"] },
-    reference_data: { geo_source: "dbip-lite" },
+    reference_data: {
+      geo_source: "dbip-lite",
+      maxmind_account_id: "",
+      maxmind_license_key_set: false,
+      ipinfo_token_set: false,
+    },
     export: { raw_row_cap: 1_000_000 },
     updates: { check: true },
     audit: { retention_days: 365 },

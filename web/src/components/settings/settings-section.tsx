@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api";
 import {
-  type Settings,
+  type SettingsInput,
   type SettingsResponse,
   type SettingsSection,
   settingsQueryOptions,
@@ -46,7 +46,7 @@ export function useSaveSection<S extends SettingsSection>(
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (value: Settings[S]) => updateSettings(section, value),
+    mutationFn: (value: SettingsInput[S]) => updateSettings(section, value),
     onSuccess: (data) => {
       queryClient.setQueryData(settingsQueryOptions.queryKey, data);
       onSaved?.(data);

@@ -9,7 +9,7 @@ import {
   SunIcon,
 } from "lucide-react";
 import type * as React from "react";
-import { DbipAttribution } from "@/components/dbip-attribution";
+import { ReferenceDataAttribution } from "@/components/geo-attribution";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -59,7 +59,7 @@ export function AppShell({ user, children }: { user: User; children: React.React
         {children}
       </main>
       <footer className="px-4 pb-6 sm:px-6">
-        <DbipAttribution />
+        <ReferenceDataAttribution />
       </footer>
     </div>
   );

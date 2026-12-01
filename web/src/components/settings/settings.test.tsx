@@ -15,7 +15,7 @@ import { emptyStorageReport, storageReport } from "@/test/storage";
 import { AuditSettings } from "./audit-settings";
 import { CollectionSettings } from "./collection-settings";
 import { OrganizationSettings } from "./organization-settings";
-import { ReferenceDataStatus } from "./reference-data-settings";
+import { ReferenceDataSettings, ReferenceDataStatus } from "./reference-data-settings";
 import { RetentionSettings } from "./retention-settings";
 import { UpdateSettings } from "./update-settings";
 
@@ -29,7 +29,12 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
       organization: { name: "", time_zone: "" },
       retention: { flow_days: 30, hourly_days: 365 },
       collection: { listen_addrs: [":2055", ":4739"], sflow_listen_addrs: [":6343"] },
-      reference_data: { geo_source: "dbip-lite" },
+      reference_data: {
+        geo_source: "dbip-lite",
+        maxmind_account_id: "",
+        maxmind_license_key_set: false,
+        ipinfo_token_set: false,
+      },
       export: { raw_row_cap: 1_000_000 },
       updates: { check: true },
       audit: { retention_days: 365 },
@@ -44,7 +49,11 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
       max_raw_row_cap: 100_000_000,
       min_audit_retention_days: 1,
       max_audit_retention_days: 3650,
-      geo_sources: [{ id: "dbip-lite", name: "DB-IP Lite" }],
+      geo_sources: [
+        { id: "dbip-lite", name: "DB-IP Lite" },
+        { id: "maxmind-geolite", name: "MaxMind GeoLite" },
+        { id: "ipinfo-lite", name: "IPinfo Lite" },
+      ],
     },
     server: {
       https_addr: ":8443",
@@ -398,9 +407,10 @@ describe("AuditSettings", () => {
 
 describe("ReferenceDataStatus", () => {
   const dataset = {
-    name: "dbip-asn",
+    name: "asn",
     description: "AS numbers and names",
     source: "DB-IP Lite",
+    sourceId: "dbip-lite",
     version: "2026-11",
     loaded: true,
     state: "ok",
@@ -532,5 +542,195 @@ describe("RetentionSettings with storage", () => {
     ).toBeInTheDocument();
     // A disk that is almost full is reported even without an estimate.
     expect(screen.getByRole("alert")).toHaveTextContent("The ClickHouse disk is almost full");
+  });
+});
+
+describe("ReferenceDataSettings", () => {
+  const status = { checking: false, geoSource: "maxmind-geolite", datasets: [] };
+
+  function withSource(
+    reference_data: Partial<SettingsResponse["settings"]["reference_data"]>,
+  ): SettingsResponse {
+    const data = response();
+    data.settings.reference_data = { ...data.settings.reference_data, ...reference_data };
+    return data;
+  }
+
+  /** A fetch mock that answers each API path with the given body. */
+  function routes(bodies: Record<string, () => Response>) {
+    return vi.fn(async (path: string, _init?: RequestInit) => {
+      const body = bodies[path];
+      if (!body) {
+        throw new Error(`unexpected request to ${path}`);
+      }
+      return body();
+    });
+  }
+
+  it("tests the credentials without saving them, then saves them", async () => {
+    const saved = withSource({
+      geo_source: "maxmind-geolite",
+      maxmind_account_id: "123456",
+      maxmind_license_key_set: true,
+    });
+    const fetchMock = routes({
+      "/api/reference-data": () => Response.json(status),
+      "/api/settings/reference-data/test": () => Response.json({ ok: true }),
+      "/api/settings/reference-data": () => Response.json(saved),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const onSaved = vi.fn();
+    renderWithQuery(
+      <ReferenceDataSettings
+        data={withSource({ geo_source: "maxmind-geolite" })}
+        canEdit
+        onSaved={onSaved}
+      />,
+    );
+
+    expect(screen.getByText(/MaxMind GeoLite is free/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("MaxMind account ID"), {
+      target: { value: "123456" },
+    });
+    fireEvent.change(screen.getByLabelText("License key"), { target: { value: "key_123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Test credentials" }));
+    expect(await screen.findByText(/The credentials work/)).toBeInTheDocument();
+    const testCall = fetchMock.mock.calls.findIndex(
+      ([path]) => path === "/api/settings/reference-data/test",
+    );
+    expect(requestOf(fetchMock, testCall)).toEqual({
+      path: "/api/settings/reference-data/test",
+      method: "POST",
+      body: {
+        geo_source: "maxmind-geolite",
+        maxmind_account_id: "123456",
+        maxmind_license_key: "key_123",
+        ipinfo_token: "",
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved));
+    const put = fetchMock.mock.calls.findIndex(([, init]) => init?.method === "PUT");
+    expect(requestOf(fetchMock, put).body).toEqual({
+      geo_source: "maxmind-geolite",
+      maxmind_account_id: "123456",
+      maxmind_license_key: "key_123",
+      ipinfo_token: "",
+    });
+  });
+
+  it("shows why the credentials were rejected", async () => {
+    vi.stubGlobal(
+      "fetch",
+      routes({
+        "/api/reference-data": () => Response.json(status),
+        "/api/settings/reference-data/test": () =>
+          Response.json({
+            ok: false,
+            rejected: true,
+            message: "IPinfo did not accept the access token (HTTP 403)",
+          }),
+      }),
+    );
+    renderWithQuery(
+      <ReferenceDataSettings
+        data={withSource({ geo_source: "ipinfo-lite", ipinfo_token_set: true })}
+        canEdit
+      />,
+    );
+
+    // A saved token is never shown; leaving the field blank keeps it.
+    const tokenInput = screen.getByLabelText("Access token");
+    expect(tokenInput).toHaveValue("");
+    expect(tokenInput).toHaveAttribute("type", "password");
+    expect(screen.getByText("Leave blank to keep the saved token.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Test credentials" }));
+    expect(await screen.findByText("The credentials were rejected")).toBeInTheDocument();
+    expect(
+      screen.getByText("IPinfo did not accept the access token (HTTP 403)"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows missing credentials by their fields", async () => {
+    vi.stubGlobal(
+      "fetch",
+      routes({
+        "/api/reference-data": () => Response.json(status),
+        "/api/settings/reference-data/test": () =>
+          Response.json(
+            {
+              error: "Enter your IPinfo access token.",
+              fields: { ipinfo_token: "Enter your IPinfo access token." },
+            },
+            { status: 400 },
+          ),
+      }),
+    );
+    renderWithQuery(
+      <ReferenceDataSettings data={withSource({ geo_source: "ipinfo-lite" })} canEdit />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Test credentials" }));
+    expect(await screen.findByText("Enter your IPinfo access token.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Access token")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("needs no credentials for DB-IP Lite and credits the source in use", async () => {
+    vi.stubGlobal(
+      "fetch",
+      routes({
+        "/api/reference-data": () =>
+          Response.json({
+            checking: false,
+            geoSource: "dbip-lite",
+            datasets: [
+              {
+                name: "asn",
+                description: "AS numbers and names",
+                source: "DB-IP Lite",
+                sourceId: "dbip-lite",
+                version: "2026-11",
+                loaded: true,
+                state: "ok",
+              },
+            ],
+          }),
+      }),
+    );
+    renderWithQuery(<ReferenceDataSettings data={response()} canEdit />);
+    expect(screen.queryByRole("button", { name: "Test credentials" })).toBeNull();
+    expect(screen.queryByLabelText("License key")).toBeNull();
+    expect(
+      await screen.findByRole("link", { name: "IP Geolocation by DB-IP" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a rejected key in the status", async () => {
+    vi.stubGlobal(
+      "fetch",
+      routes({
+        "/api/reference-data": () =>
+          Response.json({
+            checking: false,
+            geoSource: "maxmind-geolite",
+            datasets: [
+              {
+                name: "asn",
+                description: "AS numbers and names",
+                source: "DB-IP Lite",
+                sourceId: "dbip-lite",
+                version: "2026-11",
+                loaded: true,
+                state: "rejected",
+                message: "MaxMind did not accept the account ID and license key (HTTP 401).",
+              },
+            ],
+          }),
+      }),
+    );
+    renderWithQuery(<ReferenceDataStatus canCheck />);
+    expect(await screen.findByText("Key rejected")).toBeInTheDocument();
   });
 });

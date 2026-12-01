@@ -19,22 +19,29 @@ type ReferenceData interface {
 	RequestCheck()
 	// Checking reports whether a check is under way.
 	Checking() bool
+	// GeoConfig returns the configured AS and country source.
+	GeoConfig() refdata.GeoConfig
 }
 
 type referenceDataResponse struct {
 	Datasets []refdata.Status `json:"datasets"`
 	// Checking is true while an update check is under way.
 	Checking bool `json:"checking"`
+	// GeoSource is the configured AS and country source. Until its data
+	// has downloaded, the datasets may still come from another one.
+	GeoSource string `json:"geoSource"`
 }
 
 // WithReferenceData adds the reference data API:
 //
-//	GET  /api/reference-data         status of the AS, country, and IANA datasets
+//	GET  /api/reference-data         status of the AS, country, and IANA datasets,
+//	                                 and the configured AS and country source
 //	POST /api/reference-data/check   look for newer data now (admins)
 //
-// The status says whether each dataset is loaded, its version, and the
-// outcome of the last update check. The UI uses it to tell users when a
-// feature needs internet access. Any signed-in user can read it. Error
+// The status says whether each dataset is loaded, its version, its source,
+// and the outcome of the last update check. The UI uses it to show the
+// attribution each source requires, and to tell users when a feature needs
+// internet access. Any signed-in user can read it. Error
 // messages are included for admins only, because they can reveal internal
 // network details such as a proxy address.
 //
@@ -59,5 +66,5 @@ func referenceDataStatus(r *http.Request, rd ReferenceData) referenceDataRespons
 			datasets[i].Message = ""
 		}
 	}
-	return referenceDataResponse{Datasets: datasets, Checking: rd.Checking()}
+	return referenceDataResponse{Datasets: datasets, Checking: rd.Checking(), GeoSource: rd.GeoConfig().Source}
 }

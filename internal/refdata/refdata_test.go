@@ -142,6 +142,8 @@ type fixture struct {
 	clock *clock
 	dir   string
 	store *memStore
+	// statusStore, if set, replaces store in geoManager.
+	statusStore StatusStore
 }
 
 func newFixture(t *testing.T) *fixture {

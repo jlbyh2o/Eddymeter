@@ -111,12 +111,16 @@ export async function fetchHealth(signal?: AbortSignal): Promise<Health> {
 
 /** The status of one reference dataset, such as the AS or country database. */
 export interface ReferenceDataset {
-  name: "dbip-asn" | "dbip-country" | "iana";
+  name: "asn" | "country" | "iana";
   description: string;
+  /** Where the loaded data comes from or, if none is loaded, will come from. */
   source: string;
+  /** The source's ID, such as "dbip-lite" or "iana". */
+  sourceId: string;
   version: string;
   loaded: boolean;
-  state: "pending" | "ok" | "offline" | "error";
+  /** "rejected" means the source refused the configured key or token. */
+  state: "pending" | "ok" | "offline" | "rejected" | "error";
   message?: string;
   updatedAt?: string;
   checkedAt?: string;
@@ -126,6 +130,8 @@ export interface ReferenceData {
   datasets: ReferenceDataset[];
   /** True while the server is checking for newer data. */
   checking: boolean;
+  /** The configured AS and country source, such as "dbip-lite". */
+  geoSource?: string;
 }
 
 /** Fetches the status of the reference datasets. */
@@ -145,6 +151,16 @@ export async function fetchReferenceData(signal?: AbortSignal): Promise<Referenc
 export function geoDataOffline(data: Pick<ReferenceData, "datasets">): boolean {
   return data.datasets.some(
     (d) =>
-      d.name.startsWith("dbip-") && !d.loaded && (d.state === "offline" || d.state === "error"),
+      d.name !== "iana" &&
+      !d.loaded &&
+      (d.state === "offline" || d.state === "error" || d.state === "rejected"),
   );
+}
+
+/**
+ * Reports whether the AS and country source refused the configured key or
+ * token the last time it was checked.
+ */
+export function geoKeyRejected(data: Pick<ReferenceData, "datasets">): boolean {
+  return data.datasets.some((d) => d.name !== "iana" && d.state === "rejected");
 }

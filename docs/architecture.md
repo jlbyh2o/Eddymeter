@@ -273,18 +273,37 @@ Flowalyzer uses public reference data to describe addresses and ports:
 
 | Data | Source | Updated |
 |---|---|---|
-| AS number and organization of each address | [DB-IP](https://db-ip.com) IP to ASN Lite | Monthly |
-| Country of each address | DB-IP IP to Country Lite | Monthly |
+| AS number and organization of each address | [DB-IP](https://db-ip.com) IP to ASN Lite by default, or MaxMind GeoLite ASN, or IPinfo Lite | Monthly (DB-IP), twice a week (MaxMind), daily (IPinfo) |
+| Country of each address | DB-IP IP to Country Lite by default, or MaxMind GeoLite Country, or IPinfo Lite | The same |
 | Service names for ports (443 → HTTPS) and protocol names (6 → TCP) | IANA registries | Built in; refreshed monthly |
 
-The reference data updater downloads the DB-IP databases when internet
-access is available, checks them, and stores them in the data directory
-(`FLOWALYZER_DATA_DIR`, by default `/var/lib/flowalyzer`, a volume in the
-Compose deployment). DB-IP publishes a new release at the start of each
-month; Flowalyzer picks it up within a day and switches to it without a
-restart. The status of each dataset, including the last update check, is
-kept in PostgreSQL and shown on the Settings page, where an admin can also
-check for updates at once.
+Admins choose the AS and country source in the settings and the setup
+wizard; MaxMind needs an account ID and license key, IPinfo an access token
+(see [Settings](settings.md#reference-data)). All three publish MMDB files,
+read with the same reader: DB-IP and MaxMind as one AS file and one country
+file with the same record layout, IPinfo as one file holding both, with AS
+numbers written as text such as `AS13335`.
+
+The reference data updater downloads the configured source's databases when
+internet access is available, checks them, and stores them in the data
+directory (`FLOWALYZER_DATA_DIR`, by default `/var/lib/flowalyzer`, a volume
+in the Compose deployment), named after the source and release, such as
+`geolite2-asn-2026-11-27.mmdb`. It looks for new releases on each source's
+schedule: DB-IP's at the start of each month, MaxMind's daily by checking
+the release date with a HEAD request (which doesn't count against MaxMind's
+download limit), and IPinfo's weekly by downloading the file and comparing
+its build date. A new release replaces the old one without a restart. The
+status of each dataset, including the last update check, is kept in
+PostgreSQL and shown on the Settings page, where an admin can also check for
+updates at once.
+
+Switching sources downloads the new source's files first. Only when all of
+them have downloaded and checked out do they replace the data in use, so AS
+and country data never come from a half-finished switch. A failed switch
+keeps the old data in use, also after a restart, and the status says why.
+Once the switch is complete, the old source's files are deleted. A new AS
+database, whether from a monthly update or a switch, triggers the
+dictionary sync, so AS names in reports follow it.
 
 Internet access is optional:
 
@@ -298,10 +317,16 @@ Internet access is optional:
 AS numbers and countries are looked up for public addresses only; private,
 loopback, link-local, and multicast addresses are always unknown.
 
-The DB-IP Lite databases are licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the UI shows
-"IP Geolocation by DB-IP" with a link to DB-IP on every page. The IANA
-registries are free to use for any purpose.
+Each AS and country source requires attribution, so the UI shows the one
+for the data in use at the bottom of every page: "IP Geolocation by DB-IP"
+with a link to DB-IP ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)),
+MaxMind's "This product includes GeoLite Data created by MaxMind, available
+from https://www.maxmind.com." ([GeoLite End User License Agreement](https://www.maxmind.com/en/geolite2/eula)),
+or "IP address data powered by IPinfo" with a link to IPinfo
+([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Each
+install downloads the data itself, with the admin's own MaxMind or IPinfo
+account; Flowalyzer doesn't redistribute it. The IANA registries are free to
+use for any purpose.
 
 Service and protocol names work in both directions: reports show "443
 (HTTPS)" and "TCP", and filters accept names such as `https`, `dns`, or
@@ -470,11 +495,12 @@ own):
   endpoints until they enroll. See
   [Two-factor authentication](two-factor.md).
 - **Secrets at rest:** TOTP keys, SNMP credentials (communities and SNMPv3
-  keys), and the TLS private key are encrypted with AES-256-GCM before they
+  keys), the MaxMind license key and IPinfo token, and the TLS private key
+  are encrypted with AES-256-GCM before they
   are stored in PostgreSQL, each bound to what it is (and to its user or
   device), with a key that Flowalyzer generates on first start in
   `secret.key` in the data directory. The API never returns SNMP
-  credentials, and stored ones are used only with the address and user they
+  credentials or reference data keys, and stored ones are used only with the address and user they
   were saved with. Recovery codes (80 random bits each) are stored as
   SHA-256 hashes.
 - **Audit log:** sign-ins, failed sign-ins, and every configuration change
@@ -516,5 +542,5 @@ own):
     grow with it; forms (Settings, Account) and long text keep a readable
     width of their own.
 - **Reference data:** DB-IP Lite for AS and country by default, with optional
-  MaxMind GeoLite2 or IPinfo; the IANA registries for service and protocol
-  names
+  MaxMind GeoLite or IPinfo Lite; the IANA registries for service and
+  protocol names

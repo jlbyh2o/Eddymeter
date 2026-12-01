@@ -17,6 +17,9 @@ type fakeReferenceData []refdata.Status
 func (f fakeReferenceData) Status() []refdata.Status { return f }
 func (fakeReferenceData) RequestCheck()              {}
 func (fakeReferenceData) Checking() bool             { return false }
+func (fakeReferenceData) GeoConfig() refdata.GeoConfig {
+	return refdata.GeoConfig{Source: refdata.SourceDBIPLite}
+}
 
 // checkingReferenceData records check requests.
 type checkingReferenceData struct {
@@ -81,7 +84,7 @@ func TestReferenceData(t *testing.T) {
 		t.Fatalf("datasets = %v", body.Datasets)
 	}
 	asn := body.Datasets[0]
-	if asn["name"] != "dbip-asn" || asn["state"] != "offline" || asn["loaded"] != false ||
+	if asn["name"] != "asn" || asn["state"] != "offline" || asn["loaded"] != false ||
 		asn["checkedAt"] != "2026-11-15T12:00:00Z" {
 		t.Errorf("dataset 0 = %v", asn)
 	}

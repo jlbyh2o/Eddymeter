@@ -6,6 +6,7 @@ import {
   fetchReferenceData,
   fieldError,
   geoDataOffline,
+  geoKeyRejected,
   isUnauthorized,
 } from "./api";
 
@@ -136,32 +137,47 @@ describe("geoDataOffline", () => {
   const base = {
     description: "",
     source: "DB-IP Lite",
+    sourceId: "dbip-lite",
     version: "",
   } as const;
 
   it("is true only when an IP database could not be downloaded", () => {
     expect(
       geoDataOffline({
-        datasets: [{ ...base, name: "dbip-country", loaded: false, state: "offline" }],
+        datasets: [{ ...base, name: "country", loaded: false, state: "offline" }],
       }),
     ).toBe(true);
     expect(
       geoDataOffline({
-        datasets: [{ ...base, name: "dbip-country", loaded: true, state: "offline" }],
+        datasets: [{ ...base, name: "country", loaded: true, state: "offline" }],
       }),
     ).toBe(false);
     expect(
       geoDataOffline({
-        datasets: [{ ...base, name: "dbip-asn", loaded: false, state: "error" }],
+        datasets: [{ ...base, name: "asn", loaded: false, state: "error" }],
       }),
     ).toBe(true);
     expect(
       geoDataOffline({
-        datasets: [{ ...base, name: "dbip-asn", loaded: false, state: "pending" }],
+        datasets: [{ ...base, name: "asn", loaded: false, state: "rejected" }],
+      }),
+    ).toBe(true);
+    expect(
+      geoDataOffline({
+        datasets: [{ ...base, name: "asn", loaded: false, state: "pending" }],
       }),
     ).toBe(false);
     expect(
       geoDataOffline({ datasets: [{ ...base, name: "iana", loaded: false, state: "offline" }] }),
     ).toBe(false);
+  });
+});
+
+describe("geoKeyRejected", () => {
+  const base = { description: "", source: "", sourceId: "", version: "", loaded: true } as const;
+
+  it("is true when the AS or country source refused the key", () => {
+    expect(geoKeyRejected({ datasets: [{ ...base, name: "asn", state: "rejected" }] })).toBe(true);
+    expect(geoKeyRejected({ datasets: [{ ...base, name: "asn", state: "error" }] })).toBe(false);
   });
 });

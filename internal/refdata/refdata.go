@@ -1,6 +1,7 @@
 // Package refdata provides the reference data Flowalyzer uses to describe
-// addresses and ports: AS numbers and countries from DB-IP Lite, and service
-// and protocol names from the IANA registries (see package iana).
+// addresses and ports: AS numbers and countries from DB-IP Lite, MaxMind
+// GeoLite, or IPinfo Lite, and service and protocol names from the IANA
+// registries (see package iana).
 //
 // A Manager loads the data from its data directory at startup and keeps it
 // up to date in the background. Internet access is optional: when a download
@@ -9,8 +10,11 @@
 // never block on an update; a refreshed database replaces the old one
 // atomically.
 //
-// DB-IP Lite data is licensed under CC BY 4.0 and requires an attribution
-// link to https://db-ip.com wherever results are shown.
+// Each AS and country source requires attribution wherever results are
+// shown: DB-IP Lite (CC BY 4.0) a link to https://db-ip.com, MaxMind
+// GeoLite (GeoLite End User License Agreement, CC BY-SA 4.0) a credit to
+// MaxMind with a link to https://www.maxmind.com, and IPinfo Lite
+// (CC BY-SA 4.0) a link to https://ipinfo.io.
 package refdata
 
 import (
@@ -50,6 +54,9 @@ const (
 	ianaRefresh = 30 * 24 * time.Hour
 	// downloadTimeout bounds one dataset download.
 	downloadTimeout = 5 * time.Minute
+	// testTimeout bounds a request that checks credentials or a release
+	// date.
+	testTimeout = 30 * time.Second
 	// storeTimeout bounds saving a status to the StatusStore.
 	storeTimeout = 5 * time.Second
 )
@@ -66,9 +73,18 @@ type Options struct {
 	// Client makes download requests. It defaults to a client with
 	// download timeouts.
 	Client *http.Client
+	// Geo selects the AS and country data source. It can be changed later
+	// with SetGeoConfig.
+	Geo GeoConfig
 	// DBIPURL is the base URL of DB-IP's downloads; it defaults to
 	// DefaultDBIPURL.
 	DBIPURL string
+	// MaxMindURL is the base URL of MaxMind's downloads; it defaults to
+	// DefaultMaxMindURL.
+	MaxMindURL string
+	// IPinfoURL is the URL of the IPinfo Lite database; it defaults to
+	// DefaultIPinfoURL.
+	IPinfoURL string
 	// IANAServicesURL and IANAProtocolsURL default to the IANA registry
 	// URLs in package iana.
 	IANAServicesURL  string
@@ -87,12 +103,20 @@ type Manager struct {
 	country atomic.Pointer[geoDB]
 	iana    atomic.Pointer[iana.Registry]
 
-	// checkReq asks Run to check for updates now; see RequestCheck.
+	// geoMu guards geo, the configured AS and country source, and
+	// geoChanged, set when it changes until the next check.
+	geoMu      sync.Mutex
+	geo        GeoConfig
+	geoChanged bool
+
+	// checkReq wakes Run to check for updates now; see RequestCheck.
 	checkReq chan struct{}
 	// checkMu guards checkPending, set from RequestCheck until Run starts
-	// the requested check, and checkRunning, set while Run checks.
+	// the requested check, wakePending, set likewise when Run is woken for
+	// a check of what is due only, and checkRunning, set while Run checks.
 	checkMu      sync.Mutex
 	checkPending bool
+	wakePending  bool
 	checkRunning bool
 
 	// asnChanged is closed and replaced when a new AS database is
@@ -102,15 +126,19 @@ type Manager struct {
 
 	mu     sync.Mutex
 	status map[string]*Status
-	// checked records which datasets this process has tried to download.
+	// checked records which files this process has tried to download, by
+	// stored file prefix.
 	checked map[string]bool
+	// staged holds files of the configured source that downloaded during
+	// a switch that couldn't finish, by stored file prefix, until it can.
+	staged map[string]fetched
 }
 
 // datasetInfo describes the datasets, in display order.
 var datasetInfo = []Status{
-	{Name: DatasetASN, Description: "AS numbers and names", Source: "DB-IP Lite"},
-	{Name: DatasetCountry, Description: "Countries", Source: "DB-IP Lite"},
-	{Name: DatasetIANA, Description: "Service and protocol names", Source: "IANA"},
+	{Name: DatasetASN, Description: "AS numbers and names"},
+	{Name: DatasetCountry, Description: "Countries"},
+	{Name: DatasetIANA, Description: "Service and protocol names", Source: "IANA", SourceID: "iana"},
 }
 
 // New returns a Manager with the built-in IANA registries loaded. Call Load
@@ -126,6 +154,13 @@ func New(opts Options) *Manager {
 		opts.DBIPURL = DefaultDBIPURL
 	}
 	opts.DBIPURL = strings.TrimSuffix(opts.DBIPURL, "/")
+	if opts.MaxMindURL == "" {
+		opts.MaxMindURL = DefaultMaxMindURL
+	}
+	opts.MaxMindURL = strings.TrimSuffix(opts.MaxMindURL, "/")
+	if opts.IPinfoURL == "" {
+		opts.IPinfoURL = DefaultIPinfoURL
+	}
 	if opts.IANAServicesURL == "" {
 		opts.IANAServicesURL = iana.ServicesURL
 	}
@@ -142,7 +177,9 @@ func New(opts Options) *Manager {
 		userAgent: "Flowalyzer/" + version.Version + " (+https://github.com/jlbyh2o/Flowalyzer)",
 		status:    make(map[string]*Status, len(datasetInfo)),
 		checked:   make(map[string]bool, len(datasetInfo)),
+		staged:    make(map[string]fetched),
 		checkReq:  make(chan struct{}, 1),
+		geo:       opts.Geo.selected(),
 
 		asnChanged: make(chan struct{}),
 	}
@@ -157,6 +194,7 @@ func New(opts Options) *Manager {
 	ianaStatus := m.status[DatasetIANA]
 	ianaStatus.Loaded = true
 	ianaStatus.Version = builtin.Version()
+	m.labelUnloaded()
 	return m
 }
 
@@ -183,9 +221,7 @@ func (m *Manager) Load(ctx context.Context) {
 
 	removeTempFiles(m.opts.DataDir)
 	removeTempFiles(filepath.Join(m.opts.DataDir, ianaDir))
-	for _, ds := range dbipDatasets {
-		m.loadDBIPFile(ds)
-	}
+	m.loadGeoFiles()
 	m.loadIANAFiles()
 }
 
@@ -194,12 +230,14 @@ func (m *Manager) Load(ctx context.Context) {
 func (m *Manager) Run(ctx context.Context) {
 	ticker := time.NewTicker(checkInterval)
 	defer ticker.Stop()
-	force := false
+	woken := false
 	for {
 		m.checkMu.Lock()
 		m.checkRunning = true
-		if force {
-			m.checkPending = false
+		force := false
+		if woken {
+			force = m.checkPending
+			m.checkPending, m.wakePending = false, false
 		}
 		m.checkMu.Unlock()
 
@@ -213,9 +251,9 @@ func (m *Manager) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			force = false
+			woken = false
 		case <-m.checkReq:
-			force = true
+			woken = true
 		}
 	}
 }
@@ -231,12 +269,25 @@ func (m *Manager) CheckNow(ctx context.Context) {
 // If a check is under way, another one follows it. RequestCheck returns at
 // once; Checking reports when the check is done.
 func (m *Manager) RequestCheck() {
+	m.wake(true)
+}
+
+// wake asks Run to check now: with force, for newer data for every
+// dataset, otherwise only for what is due.
+func (m *Manager) wake(force bool) {
 	m.checkMu.Lock()
 	defer m.checkMu.Unlock()
-	if m.checkPending {
-		return
+	if force {
+		if m.checkPending {
+			return
+		}
+		m.checkPending = true
+	} else {
+		if m.checkPending || m.wakePending {
+			return
+		}
+		m.wakePending = true
 	}
-	m.checkPending = true
 	select {
 	case m.checkReq <- struct{}{}:
 	default:
@@ -247,20 +298,13 @@ func (m *Manager) RequestCheck() {
 func (m *Manager) Checking() bool {
 	m.checkMu.Lock()
 	defer m.checkMu.Unlock()
-	return m.checkPending || m.checkRunning
+	return m.checkPending || m.wakePending || m.checkRunning
 }
 
 // check downloads the datasets that are due for an update, or with force,
 // looks for newer data for every dataset.
 func (m *Manager) check(ctx context.Context, force bool) {
-	for _, ds := range dbipDatasets {
-		if ctx.Err() != nil {
-			return
-		}
-		if force || m.dbipDue(ds) {
-			m.refreshDBIP(ctx, ds)
-		}
-	}
+	m.refreshGeo(ctx, force)
 	if ctx.Err() == nil && (force || m.ianaDue()) {
 		m.refreshIANA(ctx)
 	}
