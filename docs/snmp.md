@@ -65,9 +65,10 @@ Eddymeter recognizes these vendors; those in bold have a guide:
 |---|---|
 | MikroTik | **MikroTik RouterOS**, MikroTik SwOS |
 | Ubiquiti | **Ubiquiti EdgeOS**, Ubiquiti UniFi |
-| Software routers and firewalls | **OpenWrt**, **OPNsense**, **pfSense**, VyOS; otherwise Linux or FreeBSD |
+| Software routers and firewalls | **OpenWrt**, **OPNsense**, **pfSense**, **VyOS**; otherwise Linux or FreeBSD |
 | Cisco | Cisco IOS, IOS XE, IOS XR, NX-OS, ASA, Firepower; Cisco Meraki |
-| Others | Fortinet FortiGate, Juniper Junos, Arista EOS, Palo Alto Networks, SonicWall, Sophos, HPE Aruba, Ruckus ICX, TP-Link |
+| Others | Fortinet FortiGate, Juniper Junos, Arista EOS, Palo Alto Networks, SonicWall, Sophos, HPE Aruba, Ruckus ICX |
+| TP-Link | **TP-Link Omada switch** (JetStream or Omada in `sysDescr`); other TP-Link devices |
 
 OpenWrt, OPNsense, and pfSense answer SNMP with general-purpose agents
 (net-snmp, or FreeBSD's bsnmpd on pfSense) that identify the system as

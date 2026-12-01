@@ -24,7 +24,8 @@ func TestDetectVendor(t *testing.T) {
 		{"1.3.6.1.4.1.41112.1.6", "UniFi UAP-AC-Pro 6.6.77", snmp.Vendor{Name: "Ubiquiti UniFi"}},
 		{"1.3.6.1.4.1.41112", "", snmp.Vendor{Name: "Ubiquiti"}},
 		{"1.3.6.1.4.1.8072.3.2.10", "Linux OpenWrt 6.6.73 #0 SMP Sun Jan 26 2025 aarch64", snmp.Vendor{Name: "OpenWrt", Guide: "openwrt"}},
-		{"1.3.6.1.4.1.8072.3.2.10", "VyOS 1.4.1", snmp.Vendor{Name: "VyOS"}},
+		{"1.3.6.1.4.1.8072.3.2.10", "VyOS 1.4.1", snmp.Vendor{Name: "VyOS", Guide: "vyos"}},
+		{"1.3.6.1.4.1.44641", "VyOS 2026.12.01-0023-rolling", snmp.Vendor{Name: "VyOS", Guide: "vyos"}},
 		{"1.3.6.1.4.1.8072.3.2.10", "Linux gw 6.6.73 #1 SMP x86_64", snmp.Vendor{Name: "Linux (net-snmp)"}},
 		{"1.3.6.1.4.1.8072.3.2.8", "FreeBSD fw.example.net 14.2-RELEASE-p1 FreeBSD 14.2-RELEASE-p1 amd64",
 			snmp.Vendor{Name: "FreeBSD (net-snmp)"}},
@@ -50,7 +51,8 @@ func TestDetectVendor(t *testing.T) {
 		{"1.3.6.1.4.1.47196.4.1.1.1.300", "Aruba JL658A 6300M", snmp.Vendor{Name: "HPE Aruba"}},
 		{"1.3.6.1.4.1.1991.1.3.62.2.3", "Ruckus Wireless, Inc. ICX7150-24P-POE", snmp.Vendor{Name: "Ruckus ICX"}},
 		// TP-Link is 11863, not 11.
-		{"1.3.6.1.4.1.11863.1.1.3", "JetStream 24-Port Gigabit Managed Switch", snmp.Vendor{Name: "TP-Link"}},
+		{"1.3.6.1.4.1.11863.1.1.3", "JetStream 24-Port Gigabit Managed Switch", snmp.Vendor{Name: "TP-Link Omada switch", Guide: "omada-switch"}},
+		{"1.3.6.1.4.1.11863.1", "TL-SG108E", snmp.Vendor{Name: "TP-Link"}},
 	}
 	for _, tt := range tests {
 		got, ok := snmp.DetectVendor(tt.objectID, tt.descr)
@@ -70,7 +72,7 @@ func TestDetectVendor(t *testing.T) {
 // registry (steps guides, with no script in internal/setuphelp), sorted.
 // TestWebOnlyGuides keeps the list in sync with
 // web/src/lib/device-guides/guides/index.ts.
-var webOnlyGuides = []string{"opnsense", "pfsense"}
+var webOnlyGuides = []string{"omada-switch", "opnsense", "pfsense"}
 
 // notDetected lists device guides that no vendor row may name, because
 // their devices can't be told apart over SNMP. Every other device guide

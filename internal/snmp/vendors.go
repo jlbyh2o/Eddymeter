@@ -63,7 +63,7 @@ var vendors = []vendorRow{
 	// (NET-SNMP-TC). OPNsense and pfSense report plain FreeBSD unless
 	// sysDescr names them, so they are told apart only when it does.
 	{"8072", `^EdgeOS\b`, Vendor{"Ubiquiti EdgeOS", "edgeos"}},
-	{"8072", `^VyOS\b`, Vendor{"VyOS", ""}},
+	{"8072", `^VyOS\b`, Vendor{"VyOS", "vyos"}},
 	{"8072", `(?i)\bOpenWrt\b`, Vendor{"OpenWrt", "openwrt"}},
 	{"8072", `(?i)\bOPNsense\b`, Vendor{"OPNsense", "opnsense"}},
 	{"8072", `(?i)\bpfSense\b`, Vendor{"pfSense", "pfsense"}},
@@ -78,9 +78,10 @@ var vendors = []vendorRow{
 	{"12325", "", Vendor{"FreeBSD (bsnmpd)", ""}},
 
 	// VyOS (44641).
-	{"44641", "", Vendor{"VyOS", ""}},
+	{"44641", "", Vendor{"VyOS", "vyos"}},
 
 	// TP-Link (11863).
+	{"11863", `(?i)\bJetStream\b|\bOmada\b`, Vendor{"TP-Link Omada switch", "omada-switch"}},
 	{"11863", "", Vendor{"TP-Link", ""}},
 
 	// Fortinet (12356); FortiGate's sysObjectIDs are under 12356.101.
