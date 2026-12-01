@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  BookOpenIcon,
   ChevronDownIcon,
   KeyRoundIcon,
   LogOutIcon,
@@ -17,6 +18,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuLinkItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -26,6 +28,9 @@ import { UpdateNotice } from "@/components/update-notice";
 import { displayName, logout, type User } from "@/lib/auth";
 import { navItems, visibleNavItems } from "@/lib/nav";
 import { setTheme, type Theme, themeOptions, useTheme } from "@/lib/theme";
+
+/** The user documentation site, built from docs/ in the repository. */
+const docsUrl = "https://jlbyh2o.github.io/Flowalyzer/";
 
 /** The layout for signed-in pages: a header with navigation and a user menu. */
 export function AppShell({ user, children }: { user: User; children: React.ReactNode }) {
@@ -96,6 +101,10 @@ function UserMenu({ user }: { user: User }) {
           <KeyRoundIcon />
           Account and security
         </DropdownMenuItem>
+        <DropdownMenuLinkItem href={docsUrl} target="_blank" rel="noopener noreferrer">
+          <BookOpenIcon />
+          Documentation
+        </DropdownMenuLinkItem>
         <DropdownMenuItem onClick={() => signOut.mutate()} disabled={signOut.isPending}>
           <LogOutIcon />
           Sign out

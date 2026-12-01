@@ -65,6 +65,14 @@ describe("AppShell", () => {
     expect(within(nav).getByRole("link", { name: "Users" })).toBeInTheDocument();
   });
 
+  it("links to the documentation from the user menu", async () => {
+    renderShell(base);
+    fireEvent.click(await screen.findByRole("button", { name: /Alice/ }));
+    const link = await screen.findByRole("menuitem", { name: "Documentation" });
+    expect(link).toHaveAttribute("href", "https://jlbyh2o.github.io/Flowalyzer/");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
   it("switches the theme from the user menu and remembers it", async () => {
     renderShell(base);
     fireEvent.click(await screen.findByRole("button", { name: /Alice/ }));
