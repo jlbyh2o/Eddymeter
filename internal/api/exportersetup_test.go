@@ -19,12 +19,22 @@ import (
 // collector listening on listeners, with sflowPorts meant for sFlow.
 func setupExporterHelp(t *testing.T, addrs []setuphelp.ServerAddress, listeners []netip.AddrPort, sflowPorts ...uint16) *client {
 	t.Helper()
+	return setupExporterHelpWithProblems(t, addrs, listeners, nil, sflowPorts...)
+}
+
+// setupExporterHelpWithProblems is setupExporterHelp with flow ports that
+// could not be opened, for the reasons in problems.
+func setupExporterHelpWithProblems(t *testing.T, addrs []setuphelp.ServerAddress, listeners []netip.AddrPort,
+	problems []string, sflowPorts ...uint16,
+) *client {
+	t.Helper()
 	orig := setuphelp.InterfaceAddrs
 	setuphelp.InterfaceAddrs = func() ([]setuphelp.ServerAddress, error) { return addrs, nil }
 	t.Cleanup(func() { setuphelp.InterfaceAddrs = orig })
 
 	h, _ := newTestHandlerWithAuth(nil, WithExporterSetup(slog.New(slog.DiscardHandler),
-		func() []netip.AddrPort { return listeners }, func() []uint16 { return sflowPorts }))
+		func() []netip.AddrPort { return listeners }, func() []uint16 { return sflowPorts },
+		func() []string { return problems }))
 	admin := &client{t: t, h: h}
 	expectStatus(t, admin.do(http.MethodPost, "/api/setup/admin",
 		`{"username":"admin","display_name":"Admin","password":"`+adminPassword+`"}`), http.StatusCreated)
@@ -70,6 +80,24 @@ func TestExporterSetupListsAddressesAndPorts(t *testing.T) {
 	}
 	if !slices.Equal(got.Ports, []uint16{2055, 4739}) || got.SuggestedPort != 2055 {
 		t.Errorf("ports %v, suggested %d", got.Ports, got.SuggestedPort)
+	}
+	if got.ListenProblems == nil || len(got.ListenProblems) != 0 {
+		t.Errorf("listen problems %#v, want an empty list", got.ListenProblems)
+	}
+}
+
+func TestExporterSetupReportsPortsThatAreNotOpen(t *testing.T) {
+	// 6343 is configured for sFlow, but another program holds it.
+	problem := "UDP port 6343 is already in use by another program."
+	viewer := setupExporterHelpWithProblems(t, testServerAddrs, testListeners, []string{problem}, 6343)
+	rec := viewer.do(http.MethodGet, "/api/exporter-setup", "")
+	expectStatus(t, rec, http.StatusOK)
+	got := decode[exporterSetupResponse](t, rec)
+	if !slices.Equal(got.Ports, []uint16{2055, 4739}) || len(got.SFlowPorts) != 0 {
+		t.Errorf("ports %v, sFlow ports %v, want only the open ports", got.Ports, got.SFlowPorts)
+	}
+	if !slices.Equal(got.ListenProblems, []string{problem}) {
+		t.Errorf("listen problems %v, want [%q]", got.ListenProblems, problem)
 	}
 }
 

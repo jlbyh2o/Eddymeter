@@ -7,6 +7,7 @@ import { OrganizationSettings } from "@/components/settings/organization-setting
 import { ReferenceDataSettings } from "@/components/settings/reference-data-settings";
 import { RetentionSettings } from "@/components/settings/retention-settings";
 import { TLSCertificateSettings } from "@/components/settings/tls-certificate-settings";
+import { UpdateSettings } from "@/components/settings/update-settings";
 import { settingsQueryOptions } from "@/lib/settings";
 
 export const Route = createFileRoute("/_app/settings")({
@@ -40,6 +41,7 @@ function SettingsPage() {
           <TLSCertificateSettings canEdit={canEdit} />
           <ReferenceDataSettings data={data} canEdit={canEdit} />
           <ExportSettings data={data} canEdit={canEdit} />
+          {canEdit && <UpdateSettings data={data} canEdit={canEdit} />}
         </>
       )}
     </div>

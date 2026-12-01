@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { device } from "@/test/devices";
-import { exporterSetupFetch } from "@/test/exporter-setup";
+import { exporterSetupFetch, serverSetup } from "@/test/exporter-setup";
 import { AddDevicePanel } from "./add-device";
 import { DeviceSetup } from "./device-setup";
 
@@ -74,5 +74,29 @@ describe("AddDevicePanel", () => {
     );
     expect(await screen.findByText("2055 or 4739")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Setup commands" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("names the ports that could not be opened and doesn't offer them", async () => {
+    const problem = "UDP port 6343 is already in use by another program.";
+    const server = exporterSetupFetch();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (path: string, init?: RequestInit) =>
+        path === "/api/exporter-setup"
+          ? Response.json({
+              ...serverSetup,
+              ports: [2055, 4739],
+              sflow_ports: [],
+              listen_problems: [problem],
+            })
+          : server(path, init),
+      ),
+    );
+    renderWithQuery(<AddDevicePanel />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(problem);
+    fireEvent.click(screen.getByRole("button", { name: "Other devices" }));
+    expect(await screen.findAllByText("2055 or 4739")).toHaveLength(2);
+    expect(screen.queryByText(/6343/, { selector: "dd" })).not.toBeInTheDocument();
   });
 });

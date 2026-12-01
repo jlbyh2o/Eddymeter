@@ -5,6 +5,7 @@ import { useState } from "react";
 import { GenericExporterGuidance } from "@/components/add-device";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { fieldError } from "@/lib/api";
@@ -20,8 +21,9 @@ import {
 
 /**
  * The UDP ports that receive flows, and how to point exporters at them.
- * A change takes effect at once; if a port can't be opened, the server
- * keeps the old ports and says why.
+ * A change takes effect at once; if a new port can't be opened, the server
+ * keeps the old ports and says why. Ports that already failed, for example
+ * at startup, don't block a change, and each save tries them again.
  */
 export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: SectionFormProps) {
   const saved = data.settings.collection;
@@ -37,6 +39,11 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
     void queryClient.invalidateQueries({ queryKey: exporterSetupQueryOptions.queryKey });
     onSaved?.(next);
   });
+  // Tries the ports that could not be opened again, by saving the settings
+  // unchanged. Unlike a save, it doesn't count as finishing the form.
+  const retry = useSaveSection("collection", () => {
+    void queryClient.invalidateQueries({ queryKey: exporterSetupQueryOptions.queryKey });
+  });
   const dirty =
     text.trim() !== formatListenAddrs(saved.listen_addrs) ||
     sflowText.trim() !== formatListenAddrs(saved.sflow_listen_addrs);
@@ -51,7 +58,7 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
       dirty={dirty}
       pending={mutation.isPending}
       saved={mutation.isSuccess}
-      error={generalError(mutation.error)}
+      error={generalError(mutation.error) ?? generalError(retry.error)}
       submitLabel={submitLabel}
       onSubmit={() => {
         const addrs = parseListenAddrs(text);
@@ -60,6 +67,7 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
           return;
         }
         setProblem(null);
+        retry.reset();
         mutation.mutate({ listen_addrs: addrs, sflow_listen_addrs: parseListenAddrs(sflowText) });
       }}
     >
@@ -73,7 +81,23 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
                 <li key={problem}>{problem}</li>
               ))}
             </ul>
-            <p>Choose other ports, or free them and restart Flowalyzer.</p>
+            <p>
+              Choose other ports, or stop the program that uses them and try again. Saving these
+              settings also tries again.
+            </p>
+            {canEdit && !dirty && (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={mutation.isPending || retry.isPending}
+                  onClick={() => retry.mutate(saved)}
+                >
+                  Try again
+                </Button>
+              </div>
+            )}
           </AlertDescription>
         </Alert>
       )}

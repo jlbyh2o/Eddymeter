@@ -27,6 +27,10 @@ type ServerInfo struct {
 	// FlowListenProblems explains why configured flow listen addresses
 	// could not be opened, if any.
 	FlowListenProblems func() []string
+	// RetryFlowListen, if set, tries again to open the flow listen
+	// addresses that could not be opened. It is called after each save
+	// of the collection settings, even one that changes nothing.
+	RetryFlowListen func()
 }
 
 // WithSettings adds the settings API. Any signed-in user can read the
@@ -39,9 +43,12 @@ type ServerInfo struct {
 //	PUT /api/settings/collection       {"listen_addrs": ["2055", ":4739"], "sflow_listen_addrs": ["6343"]}
 //	PUT /api/settings/reference-data   {"geo_source": "dbip-lite"}
 //	PUT /api/settings/export           {"raw_row_cap": 1000000}
+//	PUT /api/settings/updates          {"check": true}
 //
 // A retention change without hourly_days keeps the current hourly retention,
 // and a collection change without sflow_listen_addrs the current sFlow ports.
+// Saving the collection settings, even unchanged, also retries the flow
+// ports that could not be opened.
 //
 // Invalid input gets 400 with a message per field:
 //
@@ -56,13 +63,35 @@ func WithSettings(logger *slog.Logger, svc *settings.Service, info ServerInfo) O
 			updateSection(logger, info, svc.SetOrganization))
 		rt.admin(http.MethodPut, "/api/settings/retention",
 			updateSection(logger, info, svc.SetRetention))
+		setCollection := func(ctx context.Context, c settings.Collection) (settings.Settings, error) {
+			updated, err := svc.SetCollection(ctx, c)
+			if err == nil && info.RetryFlowListen != nil {
+				info.RetryFlowListen()
+			}
+			return updated, err
+		}
 		rt.admin(http.MethodPut, "/api/settings/collection",
-			updateSection(logger, info, svc.SetCollection))
+			updateSection(logger, info, setCollection))
 		rt.admin(http.MethodPut, "/api/settings/reference-data",
 			updateSection(logger, info, svc.SetReferenceData))
 		rt.admin(http.MethodPut, "/api/settings/export",
 			updateSection(logger, info, svc.SetExport))
+		// A request without "check" keeps the current value.
+		setUpdates := func(ctx context.Context, in updatesInput) (settings.Settings, error) {
+			u := svc.Get().Updates
+			if in.Check != nil {
+				u.Check = *in.Check
+			}
+			return svc.SetUpdates(ctx, u)
+		}
+		rt.admin(http.MethodPut, "/api/settings/updates",
+			updateSection(logger, info, setUpdates))
 	}
+}
+
+// updatesInput is the body of PUT /api/settings/updates.
+type updatesInput struct {
+	Check *bool `json:"check"`
 }
 
 type settingsResponse struct {

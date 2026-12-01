@@ -197,6 +197,11 @@ func (s *Service) SetExport(ctx context.Context, e Export) (Settings, error) {
 	return s.update(ctx, exportFields, func(st *Settings) { st.Export = e })
 }
 
+// SetUpdates changes the update check section.
+func (s *Service) SetUpdates(ctx context.Context, u Updates) (Settings, error) {
+	return s.update(ctx, updatesFields, func(st *Settings) { st.Updates = u })
+}
+
 // update validates a change to one section, applies it, saves it, and
 // notifies subscribers. It returns the resulting settings.
 func (s *Service) update(ctx context.Context, fields []field, change func(*Settings)) (Settings, error) {

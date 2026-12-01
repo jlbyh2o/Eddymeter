@@ -34,6 +34,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
 	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
+	"github.com/jlbyh2o/Flowalyzer/internal/updates"
 	"github.com/jlbyh2o/Flowalyzer/internal/version"
 	"github.com/jlbyh2o/Flowalyzer/internal/webui"
 	"github.com/jlbyh2o/Flowalyzer/internal/wizard"
@@ -111,6 +112,19 @@ func serve() error {
 		stop()
 		<-refsDone
 	}()
+
+	// Check for a newer release about once a day, while the setting is
+	// on, so admins can be told; upgrading stays a manual compose pull.
+	updateChecker := updates.New(updates.Options{
+		Enabled: func() bool { return appSettings.Get().Updates.Check },
+		Logger:  logger,
+	})
+	appSettings.Subscribe(func(old, next settings.Settings) {
+		if next.Updates.Check && !old.Updates.Check {
+			updateChecker.Wake()
+		}
+	})
+	go updateChecker.Run(ctx)
 
 	// Secrets stored in PostgreSQL, such as TOTP keys and SNMP credentials,
 	// are encrypted with a key kept in the data directory.
@@ -241,7 +255,8 @@ func serve() error {
 		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels),
 		api.WithSavedViews(logger, savedviews.NewService(savedviews.NewPostgresStore(pg), savedviews.Options{})),
 		api.WithDevices(logger, ingestPipeline.devices),
-		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs, ingestPipeline.SFlowPorts),
+		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs, ingestPipeline.SFlowPorts,
+			ingestPipeline.ListenProblems),
 		api.WithInterfaces(logger, ingestPipeline.interfaces, ingestPipeline.devices),
 		api.WithSNMP(logger, snmpPoller),
 		api.WithSettings(logger, appSettings, api.ServerInfo{
@@ -250,6 +265,7 @@ func serve() error {
 			FlowAddrsOverride:  ingestPipeline.ListenOverride(),
 			FlowListening:      ingestPipeline.Listening,
 			FlowListenProblems: ingestPipeline.ListenProblems,
+			RetryFlowListen:    ingestPipeline.RetryListen,
 		}),
 		api.WithTLSCertificate(logger, certs),
 		api.WithSetupWizard(logger, setupWizard, &wizard.SystemChecker{
@@ -265,6 +281,7 @@ func serve() error {
 			},
 			DataDir: cfg.DataDir,
 		}),
+		api.WithUpdates(updateChecker.Status),
 		api.WithFilter(logger, engine), api.WithExplore(logger, engine, reports),
 		api.WithExport(logger, api.ExportOptions{
 			Engine: engine, Reports: reports, Records: api.ServiceRecords(reports),

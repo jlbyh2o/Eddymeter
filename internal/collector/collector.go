@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"hash/maphash"
 	"log/slog"
+	"maps"
 	"net"
 	"net/netip"
 	"runtime"
@@ -209,7 +210,8 @@ func (c *Collector) Listen() error {
 // returns an error for each one it can't. Unlike Listen, it leaves the
 // collector listening on the addresses that worked, even if none did, so
 // flow collection can start with a port that another program has taken.
-// ListenFailures reports the missing addresses until SetListen succeeds.
+// ListenFailures reports the missing addresses until they are opened, by
+// SetListen or RetryFailed, or removed from the configuration.
 func (c *Collector) ListenAvailable() []error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -327,11 +329,17 @@ func listen(addr string, readBuffer int) (*net.UDPConn, error) {
 // exporters lose nothing; sockets for removed addresses are closed. Decode
 // state, counters, and queued packets are kept.
 //
-// If a new address can't be opened, for example because its port is in use,
-// SetListen returns the error and keeps listening on the old addresses. A
-// new address that conflicts with a removed one, such as ":2055" replacing
-// "0.0.0.0:2055", is opened after the removed socket is closed; if it still
-// fails, the removed socket is opened again.
+// Addresses without a socket, including those that could not be opened
+// before (see ListenFailures), are opened again. An address that could not
+// be opened before and still can't is not an error: it stays in the
+// configuration, and ListenFailures keeps reporting it, so a port another
+// program holds doesn't block other changes.
+//
+// If a newly added address can't be opened, for example because its port
+// is in use, SetListen returns the error and keeps listening on the old
+// addresses. A new address that conflicts with a removed one, such as
+// ":2055" replacing "0.0.0.0:2055", is opened after the removed socket is
+// closed; if it still fails, the removed socket is opened again.
 //
 // Before Listen is called, SetListen only changes the configuration.
 func (c *Collector) SetListen(addrs []string) error {
@@ -349,7 +357,27 @@ func (c *Collector) SetListen(addrs []string) error {
 		c.cfg.Listen = addrs
 		return nil
 	}
+	return c.setListenLocked(addrs)
+}
 
+// RetryFailed tries again to open the listen addresses that could not be
+// opened (see ListenFailures), and returns those that still can't. It
+// doesn't change the configuration.
+func (c *Collector) RetryFailed() []*ListenError {
+	c.mu.Lock()
+	if len(c.failures) > 0 && c.listeners != nil && !c.stopped {
+		if err := c.setListenLocked(c.cfg.Listen); err != nil {
+			// Not reached: every address without a socket failed before.
+			c.log.Error("could not retry the flow ports", slog.Any("error", err))
+		}
+	}
+	c.mu.Unlock()
+	return c.ListenFailures()
+}
+
+// setListenLocked implements SetListen once Listen has been called. It must
+// be called with c.mu held.
+func (c *Collector) setListenLocked(addrs []string) error {
 	// Match each address with an open socket for it, if there is one.
 	// Addresses can repeat only with port 0, which picks a new port each
 	// time.
@@ -358,13 +386,13 @@ func (c *Collector) SetListen(addrs []string) error {
 		pool[l.addr] = append(pool[l.addr], l)
 	}
 	kept := make([]*listener, len(addrs))
-	var added []string
+	var added []indexedAddr
 	for i, addr := range addrs {
 		if open := pool[addr]; len(open) > 0 {
 			kept[i], pool[addr] = open[0], open[1:]
 			continue
 		}
-		added = append(added, addr)
+		added = append(added, indexedAddr{index: i, addr: addr})
 	}
 	var removed []*listener
 	for _, l := range c.listeners {
@@ -373,14 +401,15 @@ func (c *Collector) SetListen(addrs []string) error {
 		}
 	}
 
-	opened, err := openAll(added, c.cfg.ReadBuffer)
+	opened, failed, err := c.openAdded(added)
 	removedClosed := false
-	if errors.Is(err, syscall.EADDRINUSE) && len(removed) > 0 {
-		// The new address may conflict with one being removed. Close the
+	if len(removed) > 0 && (errors.Is(err, syscall.EADDRINUSE) || anyInUse(failed)) {
+		// A new address may conflict with one being removed. Close the
 		// removed sockets and try again.
+		closeAll(slices.Collect(maps.Values(opened)))
 		closeAll(removed)
 		removedClosed = true
-		opened, err = openAll(added, c.cfg.ReadBuffer)
+		opened, failed, err = c.openAdded(added)
 		if err != nil {
 			c.reopen(removed)
 		}
@@ -392,19 +421,69 @@ func (c *Collector) SetListen(addrs []string) error {
 		closeAll(removed)
 	}
 
-	next := make([]*listener, len(addrs))
+	next := make([]*listener, 0, len(addrs))
 	for i, l := range kept {
 		if l == nil {
-			l, opened = opened[0], opened[1:]
+			if l = opened[i]; l == nil {
+				continue // Still failing; recorded in failed.
+			}
 			c.startReader(l.conn)
 		}
-		next[i] = l
+		next = append(next, l)
 	}
+	changed := !slices.Equal(c.cfg.Listen, addrs) || len(removed) > 0 || len(opened) > 0
 	c.listeners = next
 	c.cfg.Listen = addrs
-	c.failures = nil
-	c.log.Info("collector listen addresses changed", slog.Any("udp", c.listenAddrsLocked()))
+	c.failures = failed
+	if changed {
+		c.log.Info("collector listen addresses changed", slog.Any("udp", c.listenAddrsLocked()))
+	}
+	for _, f := range failed {
+		c.log.Debug("still can't open a flow port", slog.Any("error", f))
+	}
 	return nil
+}
+
+// openAdded opens a socket for each address that SetListen adds, keyed by
+// its index in added. An address that could not be opened before and still
+// can't is returned in failed rather than as an error. Any other failure
+// closes the sockets opened so far and is returned. It must be called with
+// c.mu held.
+func (c *Collector) openAdded(added []indexedAddr) (opened map[int]*listener, failed map[string]*ListenError, err error) {
+	opened = make(map[int]*listener, len(added))
+	for _, a := range added {
+		conn, err := listen(a.addr, c.cfg.ReadBuffer)
+		if err != nil {
+			if c.failures[a.addr] != nil {
+				if failed == nil {
+					failed = map[string]*ListenError{}
+				}
+				listenErr, _ := errors.AsType[*ListenError](err)
+				failed[a.addr] = listenErr
+				continue
+			}
+			closeAll(slices.Collect(maps.Values(opened)))
+			return nil, nil, err
+		}
+		opened[a.index] = &listener{addr: a.addr, conn: conn}
+	}
+	return opened, failed, nil
+}
+
+// indexedAddr is a listen address and its position in the configuration.
+type indexedAddr struct {
+	index int
+	addr  string
+}
+
+// anyInUse reports whether any failure is a port in use.
+func anyInUse(failed map[string]*ListenError) bool {
+	for _, f := range failed {
+		if errors.Is(f, syscall.EADDRINUSE) {
+			return true
+		}
+	}
+	return false
 }
 
 // reopen opens the sockets of listeners that SetListen closed, after it

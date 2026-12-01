@@ -36,6 +36,7 @@ func TestDefaults(t *testing.T) {
 		Collection:    settings.Collection{ListenAddrs: []string{":2055", ":4739"}, SFlowListenAddrs: []string{":6343"}},
 		ReferenceData: settings.ReferenceData{GeoSource: settings.GeoSourceDBIPLite},
 		Export:        settings.Export{RawRowCap: 1_000_000},
+		Updates:       settings.Updates{Check: true},
 	}
 	if !got.Equal(want) {
 		t.Errorf("defaults = %+v, want %+v", got, want)
@@ -434,5 +435,21 @@ func TestLoadRepairsAnHourlyRetentionShorterThanFlowRetention(t *testing.T) {
 	store.Set(settings.KeyHourlyRetentionDays, `30`)
 	if got := newService(t, store).Get().Retention; got != (settings.Retention{FlowDays: 90, HourlyDays: 90}) {
 		t.Errorf("retention = %+v, want hourly raised to 90", got)
+	}
+}
+
+func TestUpdatesSetting(t *testing.T) {
+	store := settingstest.NewStore()
+	svc := newService(t, store)
+	got, err := svc.SetUpdates(context.Background(), settings.Updates{Check: false})
+	if err != nil || got.Updates.Check {
+		t.Fatalf("SetUpdates(off) = %+v, %v", got.Updates, err)
+	}
+	// It is saved and loaded again.
+	if reloaded := newService(t, store).Get(); reloaded.Updates.Check {
+		t.Error("the update check is on again after a reload")
+	}
+	if got, err := svc.SetUpdates(context.Background(), settings.Updates{Check: true}); err != nil || !got.Updates.Check {
+		t.Errorf("SetUpdates(on) = %+v, %v", got.Updates, err)
 	}
 }

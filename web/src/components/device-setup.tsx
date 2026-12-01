@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { GenericExporterGuidance } from "@/components/add-device";
+import { FlowPortProblems, GenericExporterGuidance } from "@/components/add-device";
 import { errorText, FormError } from "@/components/form-error";
 import { MikroTikSetupHelper } from "@/components/mikrotik-setup-helper";
 import { Button } from "@/components/ui/button";
@@ -66,6 +66,7 @@ export function DeviceSetup({ device, canManage }: { device: Device; canManage: 
             )}
           </div>
         )}
+        <FlowPortProblems />
         {mikroTik ? <MikroTikSetupHelper /> : <GenericExporterGuidance />}
       </CardContent>
     </Card>

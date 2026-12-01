@@ -8,6 +8,7 @@ import (
 	"net"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/jlbyh2o/Flowalyzer/internal/collector"
@@ -244,4 +245,89 @@ func mustPort(t *testing.T, addr string) string {
 		t.Fatal(err)
 	}
 	return port
+}
+
+func TestPipelineKeepsAPortThatFailedAtStartup(t *testing.T) {
+	// Another program holds the sFlow port.
+	held, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	freePort := func() string {
+		t.Helper()
+		conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+		return conn.LocalAddr().String()
+	}
+	netflowAddr, sflowAddr := freePort(), held.LocalAddr().String()
+
+	c, err := collector.New(collector.Config{Listen: []string{netflowAddr, sflowAddr}},
+		flow.SinkFunc(func([]flow.Record) {}), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := c.ListenAvailable(); len(errs) != 1 {
+		t.Fatalf("ListenAvailable = %v, want one error", errs)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- c.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	p := &pipeline{collector: c}
+	svc := newSettings(t)
+	svc.AddApplier(p.applySettings)
+	if _, err := svc.SetCollection(context.Background(), settings.Collection{
+		ListenAddrs: []string{netflowAddr}, SFlowListenAddrs: []string{sflowAddr},
+	}); err != nil {
+		t.Fatalf("SetCollection with the startup addresses: %v", err)
+	}
+
+	// Adding a port saves, though the sFlow port still can't be opened.
+	extra := freePort()
+	if _, err := svc.SetCollection(context.Background(), settings.Collection{
+		ListenAddrs: []string{netflowAddr, extra}, SFlowListenAddrs: []string{sflowAddr},
+	}); err != nil {
+		t.Fatalf("SetCollection with a port that failed at startup: %v", err)
+	}
+	if got := p.Listening(); len(got) != 2 || got[1] != extra {
+		t.Errorf("Listening = %v, want the new port added", got)
+	}
+	if problems := p.ListenProblems(); len(problems) != 1 || !strings.Contains(problems[0], "already in use") {
+		t.Errorf("ListenProblems = %v, want the held sFlow port", problems)
+	}
+	if got := p.SFlowPorts(); len(got) != 0 {
+		t.Errorf("SFlowPorts = %v, want none: the sFlow port isn't open", got)
+	}
+
+	// A newly added port in use is still reported on its field.
+	other, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Close() }()
+	_, err = svc.SetCollection(context.Background(), settings.Collection{
+		ListenAddrs: []string{netflowAddr, extra, other.LocalAddr().String()}, SFlowListenAddrs: []string{sflowAddr},
+	})
+	if v, ok := errors.AsType[*settings.ValidationError](err); !ok || v.Fields["listen_addrs"] == "" {
+		t.Fatalf("SetCollection with a new port in use = %v, want a listen_addrs error", err)
+	}
+
+	// Once the port is free, a retry opens it.
+	_ = held.Close()
+	p.RetryListen()
+	if problems := p.ListenProblems(); len(problems) != 0 {
+		t.Errorf("ListenProblems after a retry = %v, want none", problems)
+	}
+	if got := p.SFlowPorts(); len(got) != 1 || strconv.Itoa(int(got[0])) != mustPort(t, sflowAddr) {
+		t.Errorf("SFlowPorts after a retry = %v, want [%s]", got, mustPort(t, sflowAddr))
+	}
 }

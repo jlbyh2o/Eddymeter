@@ -1,6 +1,7 @@
 // Package settings holds the application settings that admins change in the
 // web UI: the organization's name and time zone, flow retention, the flow
-// listener addresses, the reference data source, and the raw export row cap.
+// listener addresses, the reference data source, the raw export row cap, and
+// whether to check for new releases.
 //
 // Settings are stored in PostgreSQL's settings table, one JSON value per key,
 // and cached in memory by a Service. Values that were never saved take their
@@ -39,6 +40,7 @@ type Settings struct {
 	Collection    Collection    `json:"collection"`
 	ReferenceData ReferenceData `json:"reference_data"`
 	Export        Export        `json:"export"`
+	Updates       Updates       `json:"updates"`
 }
 
 // Organization describes the organization the install belongs to.
@@ -114,6 +116,13 @@ type Export struct {
 	RawRowCap int `json:"raw_row_cap"`
 }
 
+// Updates configures the check for new Flowalyzer releases.
+type Updates struct {
+	// Check turns on the daily check for a new release, which admins are
+	// told about in the UI. When off, no requests are made.
+	Check bool `json:"check"`
+}
+
 // GeoSource describes an AS and country data source.
 type GeoSource struct {
 	ID   string `json:"id"`
@@ -160,6 +169,7 @@ func Defaults() Settings {
 		},
 		ReferenceData: ReferenceData{GeoSource: GeoSourceDBIPLite},
 		Export:        Export{RawRowCap: DefaultRawRowCap},
+		Updates:       Updates{Check: true},
 	}
 }
 
@@ -176,7 +186,8 @@ func (s Settings) Equal(o Settings) bool {
 		slices.Equal(s.Collection.ListenAddrs, o.Collection.ListenAddrs) &&
 		slices.Equal(s.Collection.SFlowListenAddrs, o.Collection.SFlowListenAddrs) &&
 		s.ReferenceData == o.ReferenceData &&
-		s.Export == o.Export
+		s.Export == o.Export &&
+		s.Updates == o.Updates
 }
 
 // ValidationError reports invalid settings. Fields maps each invalid field,
@@ -232,6 +243,7 @@ const (
 	KeySFlowListenAddrs    = "sflow_listen_addrs"
 	KeyGeoSource           = "geo_source"
 	KeyRawExportRowCap     = "raw_export_row_cap"
+	KeyCheckForUpdates     = "check_for_updates"
 )
 
 // Fields by section.
@@ -329,7 +341,13 @@ var (
 				return checkRange(s.Export.RawRowCap, 1, MaxRawRowCap, "rows")
 			}},
 	}
-	allFields = slices.Concat(organizationFields, retentionFields, collectionFields, referenceDataFields, exportFields)
+	updatesFields = []field{
+		{key: KeyCheckForUpdates, name: "check",
+			ptr:       func(s *Settings) any { return &s.Updates.Check },
+			normalize: func(*Settings) string { return "" }},
+	}
+	allFields = slices.Concat(organizationFields, retentionFields, collectionFields, referenceDataFields,
+		exportFields, updatesFields)
 )
 
 // normalizeFields normalizes the given fields of s and returns a

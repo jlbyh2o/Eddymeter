@@ -51,6 +51,12 @@ components:
   - Per exporter, it counts packets, bytes, records, decode errors,
     unsupported packets, template misses, and drops, and keeps a smoothed
     packet rate.
+  - A configured port that can't be opened at startup, for example because
+    another program holds it, doesn't stop Flowalyzer: the collector starts
+    with the ports that work and remembers why the others failed. Such a
+    port doesn't block later changes to the port lists, and each save of the
+    collection settings tries it again. A newly added port that can't be
+    opened is rejected, and the old ports stay open.
 - **Decoder:** decodes flow packets, using the GoFlow2 library for NetFlow
   and IPFIX.
   - It caches v9 and IPFIX templates per exporter and observation domain,
@@ -91,7 +97,8 @@ components:
     network.
   - **Setup helpers.** The Devices page shows what to point an exporter at:
     this server's addresses (from its network interfaces, best guess first)
-    and the UDP ports the collector actually listens on. For MikroTik
+    and the UDP ports the collector actually listens on; ports that couldn't
+    be opened are listed with the reason instead of offered. For MikroTik
     RouterOS v7, it shows ready-to-paste commands to set up Traffic Flow
     (IPFIX), check it, and undo it; the same helper appears on the page of
     any device an admin marks as MikroTik. Other exporters get general
@@ -122,6 +129,13 @@ components:
 - **Reference data updater:** downloads AS and country databases and the IANA
   service-name and protocol registries when internet access is available
   (see [Reference data](#reference-data)).
+- **Update check:** about once a day, while the **Check for updates**
+  setting is on, asks GitHub's latest-release API whether a newer stable
+  release is out, and remembers the answer in memory. Admins see a notice
+  with the upgrade command; nothing is ever downloaded or installed. It
+  sends the ETag of the last answer, so an unchanged release costs GitHub
+  almost nothing, and skips development builds (see
+  [Settings](settings.md#updates)).
 - **Name sync:** copies device, interface, subnet label, and AS names into
   ClickHouse dictionaries that queries read (see
   [Names are resolved at query time](#names-are-resolved-at-query-time)).
@@ -390,7 +404,9 @@ On first run:
 - the web UI asks for the first admin account.
 
 Upgrades are `docker compose pull && docker compose up -d`. Schema migrations
-run automatically on startup.
+run automatically on startup. Flowalyzer never updates itself; it only
+tells admins when a new release is out (see
+[Upgrading](../README.md#upgrading)).
 
 Host requirements: x86_64 Linux with Docker, 4 GB RAM minimum (8 GB
 recommended), and disk sized for flow volume and retention.

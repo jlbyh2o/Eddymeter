@@ -16,6 +16,7 @@ function settingsWithZone(timeZone: string): Settings {
     collection: { listen_addrs: [":2055"], sflow_listen_addrs: [":6343"] },
     reference_data: { geo_source: "dbip-lite" },
     export: { raw_row_cap: 1_000_000 },
+    updates: { check: true },
   };
 }
 
