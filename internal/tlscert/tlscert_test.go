@@ -19,6 +19,8 @@ type memoryStore struct {
 	mu     sync.Mutex
 	stored *Stored
 	saves  int
+	// failSave, if set, is returned by Save.
+	failSave error
 }
 
 func (m *memoryStore) Load(context.Context) (Stored, bool, error) {
@@ -33,6 +35,9 @@ func (m *memoryStore) Load(context.Context) (Stored, bool, error) {
 func (m *memoryStore) Save(_ context.Context, s Stored) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.failSave != nil {
+		return m.failSave
+	}
 	m.stored = &s
 	m.saves++
 	return nil

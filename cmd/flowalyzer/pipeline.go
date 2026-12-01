@@ -142,12 +142,15 @@ func (p *pipeline) applySettings(ctx context.Context, old, next settings.Setting
 		return nil
 	}
 	nextAddrs := next.Collection.AllListenAddrs()
-	if !slices.Equal(old.Collection.AllListenAddrs(), nextAddrs) {
-		setListen := p.collector.SetListen
-		if settings.Undoing(ctx) {
-			setListen = p.collector.RestoreListen
-		}
-		err := setListen(nextAddrs)
+	var undoErr error
+	switch {
+	case slices.Equal(old.Collection.AllListenAddrs(), nextAddrs):
+	case settings.Undoing(ctx):
+		// The old settings stay saved, so describe them even if the
+		// collector can't be moved back.
+		undoErr = p.collector.RestoreListen(nextAddrs)
+	default:
+		err := p.collector.SetListen(nextAddrs)
 		if listenErr, ok := errors.AsType[*collector.ListenError](err); ok {
 			field := "listen_addrs"
 			if slices.Contains(next.Collection.SFlowListenAddrs, listenErr.Addr) {
@@ -162,7 +165,7 @@ func (p *pipeline) applySettings(ctx context.Context, old, next settings.Setting
 	p.collectionMu.Lock()
 	p.collection = next.Collection.Clone()
 	p.collectionMu.Unlock()
-	return nil
+	return undoErr
 }
 
 // SFlowPorts returns the ports of the configured sFlow listen addresses
