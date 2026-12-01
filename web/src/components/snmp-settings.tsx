@@ -442,7 +442,7 @@ function MikroTikSNMPCommands({ form }: { form: SNMPForm }) {
           />
           <CommandBlock
             title="Restrict the default community"
-            description="RouterOS's default public community answers any address once SNMP is on. Unless something else reads the router with it, limit it to the router itself."
+            description="RouterOS's default community (named public unless renamed) answers any address once SNMP is on, and may allow writes. Unless something else reads the router with it, limit it to the router itself and turn off writes."
             code={commands.data.restrict}
           />
           <CommandBlock title="Check the SNMP configuration" code={commands.data.verify} />

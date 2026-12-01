@@ -36,9 +36,10 @@ type SNMPScript struct {
 	// server's address can use, and turns SNMP on. Pasting it again
 	// replaces the community rather than adding a second one.
 	Setup string
-	// Restrict limits RouterOS's default "public" community to the router
-	// itself. Turning SNMP on otherwise lets any address read the router
-	// with it.
+	// Restrict limits RouterOS's default community (named "public" unless
+	// renamed; selected by its default flag, so a renamed one is found too)
+	// to the router itself and turns off its write access. Turning SNMP on
+	// otherwise lets any address read the router with it.
 	Restrict string
 	// Undo removes the community. SNMP stays on for other communities.
 	Undo string
@@ -137,7 +138,7 @@ func MikroTikSNMPScript(opts MikroTikSNMPOptions) (SNMPScript, error) {
 		fmt.Sprintf("/snmp community add name=%s addresses=%s %s read-access=yes write-access=no\n",
 			quote(name), prefix, strings.Join(security, " ")) +
 		"/snmp set enabled=yes\n"
-	script.Restrict = "/snmp community set [find name=public] addresses=127.0.0.1/32\n"
+	script.Restrict = "/snmp community set [find default=yes] addresses=127.0.0.1/32 write-access=no\n"
 	script.Undo = remove
 	script.Verify = "/snmp print\n/snmp community print\n"
 	return script, nil

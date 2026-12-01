@@ -139,12 +139,14 @@ the same keys (at least 8 characters each):
 - Pasting the commands again replaces the community rather than adding a
   second one.
 
-RouterOS has a default community named `public` that any address can read
-once SNMP is on. Unless something else reads the router with it, limit it to
-the router itself:
+RouterOS has a default community, named `public` unless it was renamed,
+that any address can read once SNMP is on, and that may also allow writes.
+Unless something else reads the router with it, limit it to the router
+itself and turn off its write access. The command finds the default
+community by its flag, so it also works if the community was renamed:
 
 ```routeros
-/snmp community set [find name=public] addresses=127.0.0.1/32
+/snmp community set [find default=yes] addresses=127.0.0.1/32 write-access=no
 ```
 
 To check the configuration:
