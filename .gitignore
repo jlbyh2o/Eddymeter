@@ -7,6 +7,11 @@
 /web/.vite/
 *.tsbuildinfo
 
+# Documentation site
+/site/node_modules/
+/site/build/
+/site/.docusaurus/
+
 # Downloaded reference data from development runs
 /.data/
 

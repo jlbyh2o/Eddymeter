@@ -308,7 +308,7 @@ Turn it off to make no requests at all. Without internet access the check
 fails quietly: the server logs it once, and the UI shows no error.
 Development builds, whose version isn't a release number, are never
 checked. Flowalyzer never updates itself; see
-[Upgrading](../README.md#upgrading).
+[Upgrading](upgrading.md).
 
 ## API
 

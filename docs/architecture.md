@@ -454,7 +454,7 @@ On first run:
 Upgrades are `docker compose pull && docker compose up -d`. Schema migrations
 run automatically on startup. Flowalyzer never updates itself; it only
 tells admins when a new release is out (see
-[Upgrading](../README.md#upgrading)).
+[Upgrading](upgrading.md)).
 
 Host requirements: x86_64 Linux with Docker, 4 GB RAM minimum (8 GB
 recommended), and disk sized for flow volume and retention. The
