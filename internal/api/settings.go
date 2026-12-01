@@ -48,7 +48,8 @@ type ServerInfo struct {
 //	PUT /api/settings/retention        {"flow_days": 30, "hourly_days": 365}
 //	PUT /api/settings/collection       {"listen_addrs": ["2055", ":4739"], "sflow_listen_addrs": ["6343"]}
 //	PUT /api/settings/reference-data   {"geo_source": "maxmind-geolite", "maxmind_account_id": "123456",
-//	                                    "maxmind_license_key": "...", "ipinfo_token": "..."}
+//	                                    "maxmind_license_key": "...", "ipinfo_token": "...",
+//	                                    "ip2location_token": "..."}
 //	POST /api/settings/reference-data/test   the same body; checks the credentials without saving
 //	PUT /api/settings/export           {"raw_row_cap": 1000000}
 //	PUT /api/settings/updates          {"check": true}
@@ -56,8 +57,9 @@ type ServerInfo struct {
 //
 // A retention change without hourly_days keeps the current hourly retention,
 // and a collection change without sflow_listen_addrs the current sFlow ports.
-// The MaxMind license key and IPinfo token are never returned, only
-// maxmind_license_key_set and ipinfo_token_set. For the chosen source, an
+// The MaxMind license key and the IPinfo and IP2Location tokens are never
+// returned, only maxmind_license_key_set, ipinfo_token_set, and
+// ip2location_token_set. For the chosen source, an
 // empty or missing value keeps the saved one, and so does an empty account
 // ID; the other sources' credentials are deleted. Testing returns
 // {"ok": true} or {"ok": false, "rejected": true, "message": "..."}, where
@@ -121,12 +123,14 @@ type referenceDataInput struct {
 	MaxMindAccountID  string `json:"maxmind_account_id"`
 	MaxMindLicenseKey string `json:"maxmind_license_key"`
 	IPinfoToken       string `json:"ipinfo_token"`
+	IP2LocationToken  string `json:"ip2location_token"`
 }
 
 func (in referenceDataInput) settings() settings.ReferenceData {
 	return settings.ReferenceData{
 		GeoSource: in.GeoSource, MaxMindAccountID: in.MaxMindAccountID,
 		MaxMindLicenseKey: in.MaxMindLicenseKey, IPinfoToken: in.IPinfoToken,
+		IP2LocationToken: in.IP2LocationToken,
 	}
 }
 

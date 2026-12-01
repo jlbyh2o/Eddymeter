@@ -19,6 +19,10 @@ const (
 	// SourceIPinfo is IPinfo's free Lite database, which needs an IPinfo
 	// access token. It is licensed under CC BY-SA 4.0 and updated daily.
 	SourceIPinfo = "ipinfo-lite"
+	// SourceIP2Location is IP2Location's free LITE databases, which need
+	// an IP2Location download token. They are licensed under CC BY-SA 4.0
+	// and updated on the 1st and 15th of each month.
+	SourceIP2Location = "ip2location-lite"
 )
 
 // DefaultSource is the source used when none is configured.
@@ -27,8 +31,8 @@ const DefaultSource = SourceDBIPLite
 // GeoConfig selects the AS and country data source and holds the
 // credentials it needs.
 type GeoConfig struct {
-	// Source is one of SourceDBIPLite, SourceMaxMind, or SourceIPinfo. An
-	// empty or unknown source means DefaultSource.
+	// Source is one of SourceDBIPLite, SourceMaxMind, SourceIPinfo, or
+	// SourceIP2Location. An empty or unknown source means DefaultSource.
 	Source string
 	// MaxMindAccountID and MaxMindLicenseKey authenticate MaxMind
 	// downloads.
@@ -36,6 +40,8 @@ type GeoConfig struct {
 	MaxMindLicenseKey string
 	// IPinfoToken authenticates IPinfo downloads.
 	IPinfoToken string
+	// IP2LocationToken authenticates IP2Location downloads.
+	IP2LocationToken string
 }
 
 // SourceInfo describes an AS and country data source.
@@ -59,7 +65,7 @@ type geoFile struct {
 	// prefix names the stored file: <prefix>-<version>.mmdb.
 	prefix string
 	// remote names the file at the source: the base name of a DB-IP
-	// download or a MaxMind edition ID.
+	// download, a MaxMind edition ID, or an IP2Location download code.
 	remote  string
 	format  recordFormat
 	content geoContent
@@ -92,6 +98,11 @@ type geoSource struct {
 	// current, if set, reports whether a loaded version is the newest one
 	// there can be, so no check is needed.
 	current func(now time.Time, loaded string) bool
+	// released, if set, returns when the newest release that can be out
+	// at a time became available. Each file is then checked once per
+	// release, and failures are retried no sooner than retryStale: for a
+	// source whose every check is a download, with few allowed.
+	released func(now time.Time) time.Time
 	// refresh is how long after a successful check the next one is due.
 	refresh time.Duration
 	fetch   fetchFunc
@@ -143,6 +154,20 @@ var geoSources = []*geoSource{
 		fetch:   fetchIPinfo,
 		test:    testIPinfo,
 	},
+	{
+		id: SourceIP2Location, name: "IP2Location LITE", versionLayout: time.DateOnly,
+		files: []geoFile{
+			{prefix: "ip2location-lite-asn", remote: "DBASNLITEMMDB", format: formatMaxMind, content: geoContent{asn: true}},
+			{prefix: "ip2location-lite-db1", remote: "DB1LITEMMDB", format: formatMaxMind, content: geoContent{country: true}},
+		},
+		// IP2Location publishes on the 1st and 15th, asks for few
+		// downloads, and checking means downloading: each file is
+		// downloaded once per release.
+		released: ip2locationReleased,
+		refresh:  retryStale,
+		fetch:    fetchIP2Location,
+		test:     testIP2Location,
+	},
 }
 
 // sourceByID returns the source with the given ID, or the default source.
@@ -161,7 +186,8 @@ func SourceName(id string) string {
 
 // TestCredentials checks that the source in cfg accepts its credentials,
 // without downloading or changing any data. DB-IP Lite needs none, so it
-// always passes. A refused or missing credential returns an error matching
+// always passes. IP2Location counts every request as a download, so only
+// whether its token is set is checked. A refused or missing credential returns an error matching
 // ErrRejected; a failure to reach the source returns another error. Errors
 // are meant for the user and never contain the credentials.
 func (m *Manager) TestCredentials(ctx context.Context, cfg GeoConfig) error {

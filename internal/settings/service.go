@@ -245,12 +245,15 @@ func (r ReferenceData) withSaved(saved ReferenceData) ReferenceData {
 	case GeoSourceMaxMind:
 		keep(&r.MaxMindAccountID, saved.MaxMindAccountID)
 		keep(&r.MaxMindLicenseKey, saved.MaxMindLicenseKey)
-		r.IPinfoToken = ""
+		r.IPinfoToken, r.IP2LocationToken = "", ""
 	case GeoSourceIPinfo:
 		keep(&r.IPinfoToken, saved.IPinfoToken)
-		r.MaxMindAccountID, r.MaxMindLicenseKey = "", ""
-	default:
+		r.MaxMindAccountID, r.MaxMindLicenseKey, r.IP2LocationToken = "", "", ""
+	case GeoSourceIP2Location:
+		keep(&r.IP2LocationToken, saved.IP2LocationToken)
 		r.MaxMindAccountID, r.MaxMindLicenseKey, r.IPinfoToken = "", "", ""
+	default:
+		r.MaxMindAccountID, r.MaxMindLicenseKey, r.IPinfoToken, r.IP2LocationToken = "", "", "", ""
 	}
 	return r
 }

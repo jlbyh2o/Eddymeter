@@ -20,8 +20,9 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
 /**
  * The credit each AS and country source requires wherever its results are
  * shown, by source ID. DB-IP Lite (CC BY 4.0) asks for a link to db-ip.com,
- * MaxMind's GeoLite license for this notice, and IPinfo Lite (CC BY-SA 4.0)
- * for a link to ipinfo.io.
+ * MaxMind's GeoLite license for this notice, IPinfo Lite (CC BY-SA 4.0) for
+ * a link to ipinfo.io, and IP2Location LITE (CC BY-SA 4.0) for a credit for
+ * each of its two databases with a link to ip2location.com.
  */
 const attributions: Record<string, React.ReactNode> = {
   "dbip-lite": <ExternalLink href="https://db-ip.com">IP Geolocation by DB-IP</ExternalLink>,
@@ -34,6 +35,14 @@ const attributions: Record<string, React.ReactNode> = {
   "ipinfo-lite": (
     <>
       IP address data powered by <ExternalLink href="https://ipinfo.io">IPinfo</ExternalLink>
+    </>
+  ),
+  "ip2location-lite": (
+    <>
+      Eddymeter uses the IP2Location LITE database for{" "}
+      <ExternalLink href="https://www.ip2location.com">IP geolocation</ExternalLink>. Eddymeter uses
+      the IP2Location ASN LITE database for{" "}
+      <ExternalLink href="https://www.ip2location.com">autonomous system lookup</ExternalLink>.
     </>
   ),
 };

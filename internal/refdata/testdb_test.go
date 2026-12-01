@@ -99,12 +99,18 @@ func buildASDBType(t testing.TB, dbType string, records testAS) []byte {
 	t.Helper()
 	tree := newTree(t, dbType)
 	for cidr, rec := range records {
-		insert(t, tree, cidr, mmdbtype.Map{
-			"autonomous_system_number":       mmdbtype.Uint32(rec.Number),
-			"autonomous_system_organization": mmdbtype.String(rec.Organization),
-		})
+		insertAS(t, tree, cidr, rec)
 	}
 	return writeTree(t, tree)
+}
+
+// insertAS adds a GeoLite2-style AS record.
+func insertAS(t testing.TB, tree *mmdbwriter.Tree, cidr string, rec asRecord) {
+	t.Helper()
+	insert(t, tree, cidr, mmdbtype.Map{
+		"autonomous_system_number":       mmdbtype.Uint32(rec.Number),
+		"autonomous_system_organization": mmdbtype.String(rec.Organization),
+	})
 }
 
 // buildCountryDB returns an MMDB file shaped like DB-IP's Country Lite
@@ -120,16 +126,22 @@ func buildCountryDBType(t testing.TB, dbType string, records testCountries) []by
 	t.Helper()
 	tree := newTree(t, dbType)
 	for cidr, code := range records {
-		insert(t, tree, cidr, mmdbtype.Map{
-			"continent": mmdbtype.Map{"code": mmdbtype.String("XX")},
-			"country": mmdbtype.Map{
-				"iso_code":             mmdbtype.String(code),
-				"is_in_european_union": mmdbtype.Bool(false),
-				"names":                mmdbtype.Map{"en": mmdbtype.String(countryNames[code])},
-			},
-		})
+		insertCountry(t, tree, cidr, code)
 	}
 	return writeTree(t, tree)
+}
+
+// insertCountry adds a GeoLite2-style country record.
+func insertCountry(t testing.TB, tree *mmdbwriter.Tree, cidr, code string) {
+	t.Helper()
+	insert(t, tree, cidr, mmdbtype.Map{
+		"continent": mmdbtype.Map{"code": mmdbtype.String("XX")},
+		"country": mmdbtype.Map{
+			"iso_code":             mmdbtype.String(code),
+			"is_in_european_union": mmdbtype.Bool(false),
+			"names":                mmdbtype.Map{"en": mmdbtype.String(countryNames[code])},
+		},
+	})
 }
 
 func gzipBytes(t testing.TB, data []byte) []byte {

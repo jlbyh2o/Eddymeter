@@ -39,7 +39,7 @@ the [audit log](audit-log.md) as `backup.download`.
 
 **Secrets are encrypted with the passphrase:** password hashes, two-factor
 keys, SNMP communities and keys, the TLS private key, and the MaxMind license
-key or IPinfo token. Without the passphrase, the file reveals none of them
+key or IPinfo or IP2Location token. Without the passphrase, the file reveals none of them
 and can't be restored, so keep the passphrase somewhere other than the file.
 The rest of the configuration (device names and addresses, subnet labels,
 usernames, and settings) is readable by anyone with the file, so store it

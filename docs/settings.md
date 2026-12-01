@@ -216,20 +216,24 @@ recorded in the [audit log](audit-log.md).
 | AS and country source | DB-IP Lite |
 | MaxMind account ID and license key | none |
 | IPinfo access token | none |
+| IP2Location download token | none |
 
-AS numbers, AS names, and countries come from one of three free sources:
+AS numbers, AS names, and countries come from one of four free sources:
 
 | Source | Needs | Updated | Eddymeter checks |
 |---|---|---|---|
 | DB-IP Lite | nothing | monthly | every six hours from the start of each month until the new release is out |
 | MaxMind GeoLite | a free [MaxMind account](https://www.maxmind.com/en/geolite2/signup): its account ID and a license key | twice a week | daily, with a request that doesn't count against MaxMind's daily download limit |
 | IPinfo Lite | a free [IPinfo account](https://ipinfo.io/signup): its access token | daily | weekly, because checking means downloading the whole file (about 25 MB) |
+| IP2Location LITE | a free [IP2Location LITE account](https://www.ip2location.com/register?id=lite): its download token | on the 1st and 15th | once per release, a day after it comes out, because checking means downloading both files (about 7 and 6 MB) and IP2Location asks for few downloads |
 
 MaxMind downloads come from `download.maxmind.com`, which redirects to a
 Cloudflare R2 storage host; a firewall or proxy must allow both. IPinfo
-downloads come from `ipinfo.io`.
+downloads come from `ipinfo.io`. IP2Location downloads come from
+`www.ip2location.com`, which also redirects to a Cloudflare R2 storage
+host.
 
-The license key and the token are encrypted before they are stored in
+The license key and the tokens are encrypted before they are stored in
 PostgreSQL, with the same key in `secret.key` that protects two-factor keys.
 If `secret.key` is lost or replaced, they can't be decrypted and must be
 entered again. The API never returns them: the settings say only whether
@@ -241,6 +245,9 @@ to remove them.
 credentials in the form (or the saved ones, for blank fields) without saving
 them or downloading data. For MaxMind it checks the release date of the
 GeoLite ASN database; for IPinfo it asks for the first byte of the database.
+IP2Location counts every request as a download, so it has no test: its
+token is checked when the data downloads after you save, and the dataset
+status shows **Key rejected** if IP2Location refuses it.
 
 When you save a different source, Eddymeter downloads its data at once in
 the background. The data in use stays in use until all of the new source's
@@ -251,6 +258,11 @@ status shows **Key rejected** or **Update failed** with the reason. A
 rejected key is tried again after six hours, or at once when you save new
 credentials or press **Check for updates now**.
 
+IP2Location LITE is downloaded at most once per release, and a failed
+download is tried again after six hours at the soonest, even when no data
+is loaded yet. **Check for updates now** skips its files while the newest
+release is in use or was already checked.
+
 Each source requires an attribution wherever its data is shown, so the
 footer of every page shows the one for the data in use:
 
@@ -259,6 +271,7 @@ footer of every page shows the one for the data in use:
 | DB-IP Lite | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "IP Geolocation by DB-IP", linking to db-ip.com |
 | MaxMind GeoLite | [GeoLite End User License Agreement](https://www.maxmind.com/en/geolite2/eula) | "This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com." |
 | IPinfo Lite | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | "IP address data powered by IPinfo", linking to ipinfo.io |
+| IP2Location LITE | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | "Eddymeter uses the IP2Location LITE database for IP geolocation." and "Eddymeter uses the IP2Location ASN LITE database for autonomous system lookup.", each linking to ip2location.com |
 
 Each install downloads the data with its own account; Eddymeter doesn't
 ship or redistribute any of it.
@@ -332,8 +345,8 @@ The settings page uses these endpoints:
 | `PUT /api/settings/organization` | admins | `{"name": "Example Co", "time_zone": "America/Denver"}` |
 | `PUT /api/settings/retention` | admins | `{"flow_days": 30, "hourly_days": 365}`; without `hourly_days`, the hourly retention is kept |
 | `PUT /api/settings/collection` | admins | `{"listen_addrs": ["2055", "192.0.2.1:4739"], "sflow_listen_addrs": ["6343"]}`; without `sflow_listen_addrs`, the sFlow ports are kept. Every successful save, even an unchanged one, retries ports that could not be opened |
-| `PUT /api/settings/reference-data` | admins | `{"geo_source": "maxmind-geolite", "maxmind_account_id": "123456", "maxmind_license_key": "…", "ipinfo_token": "…"}`; `geo_source` is `dbip-lite`, `maxmind-geolite`, or `ipinfo-lite`. An empty or missing account ID, key, or token of the chosen source keeps the saved one; the other sources' credentials are deleted. Responses never include the key or token, only `maxmind_license_key_set` and `ipinfo_token_set` |
-| `POST /api/settings/reference-data/test` | admins | The same body; checks the credentials without saving them. Returns `{"ok": true}`, or `{"ok": false, "rejected": true, "message": "…"}`, where `rejected` means the source refused them rather than couldn't be reached |
+| `PUT /api/settings/reference-data` | admins | `{"geo_source": "maxmind-geolite", "maxmind_account_id": "123456", "maxmind_license_key": "…", "ipinfo_token": "…", "ip2location_token": "…"}`; `geo_source` is `dbip-lite`, `maxmind-geolite`, `ipinfo-lite`, or `ip2location-lite`. An empty or missing account ID, key, or token of the chosen source keeps the saved one; the other sources' credentials are deleted. Responses never include the key or tokens, only `maxmind_license_key_set`, `ipinfo_token_set`, and `ip2location_token_set` |
+| `POST /api/settings/reference-data/test` | admins | The same body; checks the credentials without saving them. Returns `{"ok": true}`, or `{"ok": false, "rejected": true, "message": "…"}`, where `rejected` means the source refused them rather than couldn't be reached. For IP2Location it checks only that a token is set, since every request to IP2Location counts as a download |
 | `PUT /api/settings/export` | admins | `{"raw_row_cap": 1000000}` |
 | `PUT /api/settings/updates` | admins | `{"check": true}`; without `check`, the setting is kept |
 | `PUT /api/settings/audit` | admins | `{"retention_days": 365}` |

@@ -283,15 +283,16 @@ Eddymeter uses public reference data to describe addresses and ports:
 
 | Data | Source | Updated |
 |---|---|---|
-| AS number and organization of each address | [DB-IP](https://db-ip.com) IP to ASN Lite by default, or MaxMind GeoLite ASN, or IPinfo Lite | Monthly (DB-IP), twice a week (MaxMind), daily (IPinfo) |
-| Country of each address | DB-IP IP to Country Lite by default, or MaxMind GeoLite Country, or IPinfo Lite | The same |
+| AS number and organization of each address | [DB-IP](https://db-ip.com) IP to ASN Lite by default, or MaxMind GeoLite ASN, IPinfo Lite, or IP2Location ASN LITE | Monthly (DB-IP), twice a week (MaxMind), daily (IPinfo), on the 1st and 15th (IP2Location) |
+| Country of each address | DB-IP IP to Country Lite by default, or MaxMind GeoLite Country, IPinfo Lite, or IP2Location LITE DB1 | The same |
 | Service names for ports (443 → HTTPS) and protocol names (6 → TCP) | IANA registries | Built in; refreshed monthly |
 
 Admins choose the AS and country source in the settings and the setup
-wizard; MaxMind needs an account ID and license key, IPinfo an access token
-(see [Settings](settings.md#reference-data)). All three publish MMDB files,
-read with the same reader: DB-IP and MaxMind as one AS file and one country
-file with the same record layout, IPinfo as one file holding both, with AS
+wizard; MaxMind needs an account ID and license key, IPinfo an access token,
+and IP2Location a download token (see [Settings](settings.md#reference-data)).
+All four publish MMDB files, read with the same reader: DB-IP, MaxMind, and
+IP2Location as one AS file and one country file with the same record layout
+(IP2Location's in a ZIP file), IPinfo as one file holding both, with AS
 numbers written as text such as `AS13335`.
 
 The reference data updater downloads the configured source's databases when
@@ -301,8 +302,11 @@ in the Compose deployment), named after the source and release, such as
 `geolite2-asn-2026-11-27.mmdb`. It looks for new releases on each source's
 schedule: DB-IP's at the start of each month, MaxMind's daily by checking
 the release date with a HEAD request (which doesn't count against MaxMind's
-download limit), and IPinfo's weekly by downloading the file and comparing
-its build date. A new release replaces the old one without a restart. The
+download limit), IPinfo's weekly by downloading the file and comparing
+its build date, and IP2Location's once per release, a day after the 1st and
+15th. IP2Location counts every request as a download and asks for few, so
+its files are not downloaded again once the newest release is loaded or was
+checked, and failures are retried after six hours at the soonest. A new release replaces the old one without a restart. The
 status of each dataset, including the last update check, is kept in
 PostgreSQL and shown on the Settings page, where an admin can also check for
 updates at once.
@@ -332,10 +336,13 @@ for the data in use at the bottom of every page: "IP Geolocation by DB-IP"
 with a link to DB-IP ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)),
 MaxMind's "This product includes GeoLite Data created by MaxMind, available
 from https://www.maxmind.com." ([GeoLite End User License Agreement](https://www.maxmind.com/en/geolite2/eula)),
-or "IP address data powered by IPinfo" with a link to IPinfo
-([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Each
-install downloads the data itself, with the admin's own MaxMind or IPinfo
-account; Eddymeter doesn't redistribute it. The IANA registries are free to
+"IP address data powered by IPinfo" with a link to IPinfo
+([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), or
+IP2Location's "Eddymeter uses the IP2Location LITE database for IP
+geolocation." and "Eddymeter uses the IP2Location ASN LITE database for
+autonomous system lookup." with links to IP2Location (CC BY-SA 4.0). Each
+install downloads the data itself, with the admin's own MaxMind, IPinfo, or
+IP2Location account; Eddymeter doesn't redistribute it. The IANA registries are free to
 use for any purpose.
 
 Service and protocol names work in both directions: reports show "443
@@ -517,7 +524,8 @@ own):
   themselves), end the user's sessions, and write an audit entry. See
   [Troubleshooting](troubleshooting.md#locked-out).
 - **Secrets at rest:** TOTP keys, SNMP credentials (communities and SNMPv3
-  keys), the MaxMind license key and IPinfo token, and the TLS private key
+  keys), the MaxMind license key, the IPinfo and IP2Location tokens, and the
+  TLS private key
   are encrypted with AES-256-GCM before they
   are stored in PostgreSQL, each bound to what it is (and to its user or
   device), with a key that Eddymeter generates on first start in
@@ -579,5 +587,5 @@ own):
     grow with it; forms (Settings, Account) and long text keep a readable
     width of their own.
 - **Reference data:** DB-IP Lite for AS and country by default, with optional
-  MaxMind GeoLite or IPinfo Lite; the IANA registries for service and
+  MaxMind GeoLite, IPinfo Lite, or IP2Location LITE; the IANA registries for service and
   protocol names

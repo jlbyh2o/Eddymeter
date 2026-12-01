@@ -26,6 +26,7 @@ var (
 	quad9       = netip.MustParseAddr("9.9.9.9")
 	maxMindCfg  = GeoConfig{Source: SourceMaxMind, MaxMindAccountID: testAccountID, MaxMindLicenseKey: testLicenseKey}
 	ipinfoCfg   = GeoConfig{Source: SourceIPinfo, IPinfoToken: testToken}
+	ip2locCfg   = GeoConfig{Source: SourceIP2Location, IP2LocationToken: testToken}
 	maxMindASes = testAS{
 		"1.1.1.0/24": {Number: 13335, Organization: "Cloudflare, Inc."},
 		"9.9.9.0/24": {Number: 19281, Organization: "Quad9"},
@@ -48,6 +49,10 @@ type fakeGeoServer struct {
 	storage string
 	// noDisposition leaves the file name out of MaxMind HEAD responses.
 	noDisposition bool
+	// ip2location maps an IP2Location download code to its ZIP file.
+	ip2location map[string][]byte
+	// ip2locationReply, if set, is sent as text instead of any database.
+	ip2locationReply string
 }
 
 type maxMindRelease struct {
@@ -57,7 +62,7 @@ type maxMindRelease struct {
 
 func newFakeGeoServer(t *testing.T) *fakeGeoServer {
 	t.Helper()
-	f := &fakeGeoServer{t: t, maxMind: map[string]maxMindRelease{}}
+	f := &fakeGeoServer{t: t, maxMind: map[string]maxMindRelease{}, ip2location: map[string][]byte{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -98,6 +103,27 @@ func (f *fakeGeoServer) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_, _ = w.Write(f.ipinfo)
+	case r.URL.Path == "/ip2location/download":
+		// Refusals are text with status 200.
+		code := r.URL.Query().Get("file")
+		switch {
+		case r.URL.Query().Get("token") != testToken:
+			_, _ = io.WriteString(w, "NO PERMISSION")
+		case f.ip2locationReply != "":
+			_, _ = io.WriteString(w, f.ip2locationReply)
+		case f.ip2location[code] == nil:
+			_, _ = io.WriteString(w, "INVALID DATABASE CODE")
+		default:
+			http.Redirect(w, r, "/ip2storage/"+code+".ZIP", http.StatusFound)
+		}
+	case strings.HasPrefix(r.URL.Path, "/ip2storage/"):
+		data := f.ip2location[strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/ip2storage/"), ".ZIP")]
+		if data == nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/zip")
+		_, _ = w.Write(data)
 	default:
 		http.NotFound(w, r)
 	}
@@ -175,6 +201,7 @@ func (f *fixture) geoManager(t *testing.T, geo *fakeGeoServer, cfg GeoConfig) *M
 		DBIPURL:          f.srv.srv.URL + "/dbip/",
 		MaxMindURL:       geo.srv.URL + "/maxmind/",
 		IPinfoURL:        geo.srv.URL + "/ipinfo/ipinfo_lite.mmdb",
+		IP2LocationURL:   geo.srv.URL + "/ip2location/download",
 		IANAServicesURL:  f.srv.srv.URL + "/iana/services.csv",
 		IANAProtocolsURL: f.srv.srv.URL + "/iana/protocols.csv",
 		Now:              f.clock.Now,
@@ -542,6 +569,9 @@ func TestTestCredentials(t *testing.T) {
 		{"IPinfo", ipinfoCfg, false, ""},
 		{"IPinfo wrong token", GeoConfig{Source: SourceIPinfo, IPinfoToken: "nope"}, true, "did not accept the access token"},
 		{"IPinfo no token", GeoConfig{Source: SourceIPinfo}, true, "enter an IPinfo access token"},
+		// Only whether the token is set: testing it would be a download.
+		{"IP2Location", ip2locCfg, false, ""},
+		{"IP2Location no token", GeoConfig{Source: SourceIP2Location}, true, "enter an IP2Location download token"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -561,7 +591,7 @@ func TestTestCredentials(t *testing.T) {
 	// Testing downloads nothing: the MaxMind check is a HEAD request and
 	// the IPinfo check asks for one byte.
 	for _, r := range geo.takeRequests() {
-		if strings.Contains(r, "/storage/") || strings.HasPrefix(r, "GET /maxmind/") {
+		if strings.Contains(r, "/storage/") || strings.HasPrefix(r, "GET /maxmind/") || strings.Contains(r, "/ip2") {
 			t.Errorf("testing credentials made a download request: %s", r)
 		}
 	}
@@ -617,7 +647,8 @@ func TestErrorBody(t *testing.T) {
 
 func TestSources(t *testing.T) {
 	got := Sources()
-	if len(got) != 3 || got[0].ID != DefaultSource || got[1].ID != SourceMaxMind || got[2].ID != SourceIPinfo {
+	if len(got) != 4 || got[0].ID != DefaultSource || got[1].ID != SourceMaxMind || got[2].ID != SourceIPinfo ||
+		got[3].ID != SourceIP2Location {
 		t.Errorf("Sources = %v", got)
 	}
 	if SourceName("unknown") != "DB-IP Lite" {

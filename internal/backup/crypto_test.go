@@ -35,6 +35,8 @@ func sampleData() (*Data, *Secrets) {
 	}, &Secrets{
 		TOTP: map[int64][]byte{1: bytes.Repeat([]byte{7}, 20)},
 		SNMP: map[uint32]SNMPSecrets{3: {Community: "public-ish"}},
+		// Reference data credentials.
+		IP2LocationToken: "Ab12cD34",
 	}
 }
 

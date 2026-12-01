@@ -48,6 +48,18 @@ func TestReferenceDataCredentials(t *testing.T) {
 	if got := fieldErrors(t, err); got["ipinfo_token"] == "" {
 		t.Errorf("errors without an IPinfo token = %v", got)
 	}
+	_, err = svc.SetReferenceData(ctx, settings.ReferenceData{GeoSource: settings.GeoSourceIP2Location})
+	if got := fieldErrors(t, err); got["ip2location_token"] == "" {
+		t.Errorf("errors without an IP2Location token = %v", got)
+	}
+	// IP2Location tokens are checked for form, since testing one would
+	// count as a download.
+	_, err = svc.SetReferenceData(ctx, settings.ReferenceData{
+		GeoSource: settings.GeoSourceIP2Location, IP2LocationToken: "abc-123_x",
+	})
+	if got := fieldErrors(t, err); got["ip2location_token"] != "The download token has only letters and digits." {
+		t.Errorf("errors for an invalid IP2Location token = %v", got)
+	}
 	_, err = svc.SetReferenceData(ctx, settings.ReferenceData{
 		GeoSource: settings.GeoSourceMaxMind, MaxMindAccountID: "12ab", MaxMindLicenseKey: "has space",
 	})
@@ -131,6 +143,28 @@ func TestReferenceDataCredentials(t *testing.T) {
 	}
 	if v := store.Values(); v[settings.KeyMaxMindLicenseKey] != `""` || v[settings.KeyMaxMindAccountID] != `""` {
 		t.Errorf("stored after switching = %v", v)
+	}
+	got, err = svc.SetReferenceData(ctx, settings.ReferenceData{
+		GeoSource: settings.GeoSourceIP2Location, IP2LocationToken: " Ab12cD34 ", IPinfoToken: "other",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = settings.ReferenceData{GeoSource: settings.GeoSourceIP2Location, IP2LocationToken: "Ab12cD34"}
+	if got.ReferenceData != want {
+		t.Errorf("after switching to IP2Location = %+v, want %+v", got.ReferenceData, want)
+	}
+	v := store.Values()
+	if v[settings.KeyIPinfoToken] != `""` || strings.Contains(v[settings.KeyIP2LocationToken], "Ab12cD34") ||
+		!strings.Contains(v[settings.KeyIP2LocationToken], "sealed") {
+		t.Errorf("stored after switching = %v", v)
+	}
+	if raw, _ := json.Marshal(got); strings.Contains(string(raw), "Ab12cD34") ||
+		!strings.Contains(string(raw), `"ip2location_token_set":true`) {
+		t.Errorf("JSON = %s", raw)
+	}
+	if got := newServiceWithBox(t, store, box).Get().ReferenceData; got != want {
+		t.Errorf("reloaded = %+v, want %+v", got, want)
 	}
 	got, err = svc.SetReferenceData(ctx, settings.ReferenceData{GeoSource: settings.GeoSourceDBIPLite})
 	if err != nil {
