@@ -68,7 +68,9 @@ type logCounter struct {
 	msgs []string
 }
 
-func (l *logCounter) Enabled(_ context.Context, level slog.Level) bool { return level >= slog.LevelInfo }
+func (l *logCounter) Enabled(_ context.Context, level slog.Level) bool {
+	return level >= slog.LevelInfo
+}
 func (l *logCounter) Handle(_ context.Context, r slog.Record) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()

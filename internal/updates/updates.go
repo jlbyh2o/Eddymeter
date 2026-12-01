@@ -166,7 +166,7 @@ func (c *Checker) Run(ctx context.Context) {
 			slog.String("version", c.opts.Current))
 		return
 	}
-	timer := time.NewTimer(c.opts.StartDelay + rand.N(c.opts.StartDelay))
+	timer := time.NewTimer(c.opts.StartDelay + rand.N(c.opts.StartDelay)) //nolint:gosec // Jitter, not a secret.
 	defer timer.Stop()
 	for {
 		select {
@@ -209,7 +209,7 @@ func (c *Checker) nextInterval() time.Duration {
 	if c.opts.Jitter <= 0 {
 		return c.opts.Interval
 	}
-	return max(c.opts.Interval-c.opts.Jitter+rand.N(2*c.opts.Jitter), time.Minute)
+	return max(c.opts.Interval-c.opts.Jitter+rand.N(2*c.opts.Jitter), time.Minute) //nolint:gosec // Jitter, not a secret.
 }
 
 // Status returns what the Checker knows.
