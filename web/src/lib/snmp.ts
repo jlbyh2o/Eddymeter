@@ -191,15 +191,20 @@ export async function testSNMP(deviceId: number, form: SNMPForm): Promise<SNMPIn
   return result.interfaces;
 }
 
-/** A script guide's commands that let this server read the device over SNMP. */
+/**
+ * A script guide's commands that let this server read the device over SNMP.
+ * Some guides derive a value unique to each device from its ID, such as
+ * VyOS's SNMPv3 engine ID.
+ */
 export function snmpScriptSetup(
   script: string,
   address: string,
   form: SNMPForm,
+  deviceId: number,
 ): Promise<SNMPScriptSetup> {
   return apiFetch(`/api/exporter-setup/scripts/${encodeURIComponent(script)}/snmp`, {
     method: "POST",
-    body: { ...form, address },
+    body: { ...form, address, device_id: deviceId },
   });
 }
 

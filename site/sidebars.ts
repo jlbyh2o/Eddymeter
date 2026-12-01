@@ -26,6 +26,7 @@ const sidebars: SidebarsConfig = {
         { type: "doc", id: "exporters/tp-link-omada", label: "TP-Link Omada" },
         { type: "doc", id: "exporters/ubiquiti-edgeos", label: "Ubiquiti EdgeRouter (EdgeOS)" },
         "exporters/sflow",
+        "exporters/vyos",
         "interfaces",
         "snmp",
       ],

@@ -1,0 +1,2 @@
+# error
+VyOS supports MD5 and SHA authentication only, not "SHA-256"; use SHA

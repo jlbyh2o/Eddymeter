@@ -1,0 +1,27 @@
+# setup
+configure
+set service snmp v3 engineid '000000000123456789abcdef'
+set service snmp v3 view eddymeter oid 1
+set service snmp v3 group eddymeter mode ro
+set service snmp v3 group eddymeter seclevel priv
+set service snmp v3 group eddymeter view eddymeter
+delete service snmp v3 user 'monitor'
+set service snmp v3 user 'monitor' auth type sha
+set service snmp v3 user 'monitor' auth plaintext-password 'it'\''s a "key" $HOME'
+set service snmp v3 user 'monitor' privacy type aes
+set service snmp v3 user 'monitor' privacy plaintext-password 'priv-key-1'
+set service snmp v3 user 'monitor' group eddymeter
+set service snmp v3 user 'monitor' mode ro
+commit
+save
+exit
+# undo
+configure
+delete service snmp v3 user 'monitor'
+delete service snmp v3 group eddymeter
+delete service snmp v3 view eddymeter
+commit
+save
+exit
+# verify
+show configuration commands | match snmp

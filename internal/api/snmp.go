@@ -219,6 +219,8 @@ func handleTestSNMP(logger *slog.Logger, svc *snmp.Service) http.HandlerFunc {
 // Empty secrets are written as placeholders.
 type snmpScriptRequest struct {
 	Address string `json:"address"`
+	// DeviceID is the device the commands are for, if any.
+	DeviceID int64 `json:"device_id"`
 	snmpSettingsRequest
 }
 
@@ -273,7 +275,8 @@ func handleScriptSNMP(logger *slog.Logger, id string) http.HandlerFunc {
 		}
 		s := req.snmpSettingsRequest
 		script, err := guide.SNMP(setuphelp.SNMPOptions{
-			Addr: addr,
+			Addr:     addr,
+			DeviceID: req.DeviceID,
 			Credentials: snmp.Credentials{
 				Version: s.Version, Community: s.Community, SecurityLevel: s.SecurityLevel, Username: s.Username,
 				AuthProtocol: s.AuthProtocol, AuthKey: s.AuthKey, PrivProtocol: s.PrivProtocol, PrivKey: s.PrivKey,

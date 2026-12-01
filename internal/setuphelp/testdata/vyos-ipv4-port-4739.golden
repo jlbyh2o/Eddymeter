@@ -1,0 +1,19 @@
+# setup
+configure
+set system flow-accounting netflow interface eth1
+set system flow-accounting enable-egress
+set system flow-accounting netflow version 10
+set system flow-accounting netflow active-timeout 60
+set system flow-accounting netflow server 198.51.100.20 port 4739
+commit
+save
+exit
+# undo
+configure
+delete system flow-accounting netflow server 198.51.100.20
+commit
+save
+exit
+# verify
+show configuration commands | match flow-accounting
+cat /proc/net/stat/ipt_netflow

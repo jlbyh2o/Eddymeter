@@ -1,0 +1,16 @@
+# setup
+configure
+delete service snmp community 'r3ad-0nly!#*'
+set service snmp community 'r3ad-0nly!#*' authorization ro
+set service snmp community 'r3ad-0nly!#*' network 192.0.2.2/32
+commit
+save
+exit
+# undo
+configure
+delete service snmp community 'r3ad-0nly!#*'
+commit
+save
+exit
+# verify
+show configuration commands | match snmp

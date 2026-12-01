@@ -9,3 +9,4 @@ export { openwrt } from "./openwrt";
 export { opnsense } from "./opnsense";
 export { pfsense } from "./pfsense";
 export { sflow } from "./sflow";
+export { vyos } from "./vyos";

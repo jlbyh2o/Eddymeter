@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -202,6 +203,20 @@ func TestScriptSNMP(t *testing.T) {
 		t.Errorf("scripts/mikrotik/snmp = %+v, mikrotik-snmp = %+v", got, legacy)
 	}
 	expectStatus(t, admin.do(http.MethodPost, "/api/exporter-setup/scripts/no-such-device/snmp", body), http.StatusNotFound)
+
+	// VyOS's SNMPv3 engine ID comes from the device ID.
+	vyos := func(deviceID int) string {
+		t.Helper()
+		rec := admin.do(http.MethodPost, "/api/exporter-setup/scripts/vyos/snmp", fmt.Sprintf(
+			`{"address":"192.0.2.2","device_id":%d,"version":"v3","security_level":"authPriv",`+
+				`"auth_protocol":"SHA","auth_key":"auth-key-1","priv_protocol":"AES","priv_key":"priv-key-1"}`, deviceID))
+		expectStatus(t, rec, http.StatusOK)
+		return decode[snmpScriptResponse](t, rec).Setup
+	}
+	if a, b := vyos(7), vyos(8); a != vyos(7) || a == b {
+		t.Errorf("VyOS commands for device 7 = %q, for device 8 = %q; want them the same on every call "+
+			"and different for each device", a, b)
+	}
 }
 
 func TestMikroTikSNMPHelper(t *testing.T) {
