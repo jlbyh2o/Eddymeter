@@ -46,7 +46,8 @@ type Entry struct {
 	// sign-in.
 	ActorID int64
 	// ActorName is the account's username when the entry was written. For
-	// a failed sign-in it is the username that was tried.
+	// a failed sign-in it names the account whose username was tried, if
+	// one exists.
 	ActorName string
 	// ClientAddr is the address the request came from; invalid if unknown.
 	ClientAddr netip.Addr

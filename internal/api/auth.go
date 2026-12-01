@@ -99,7 +99,7 @@ func handleLogin(logger *slog.Logger, authn *auth.Service) http.HandlerFunc {
 			return
 		}
 		if errors.Is(err, auth.ErrInvalidCredentials) {
-			recordAuditAs(r, audit.Actor{Name: auth.NormalizeUsername(req.Username)}, "auth.login_failed", noTarget, "Sign-in failed: wrong username or password")
+			recordFailedSignIn(r, authn, req.Username)
 		}
 		if err != nil {
 			writeError(w, logger, err)
@@ -147,7 +147,7 @@ func handleLoginTwoFactor(logger *slog.Logger, authn *auth.Service) http.Handler
 			auth.ClearChallengeCookie(w)
 		}
 		if errors.Is(err, auth.ErrInvalidCode) {
-			recordAuditAs(r, auditActor(user), "auth.login_failed", auditTarget("user", user.ID), "Sign-in failed: wrong two-factor code")
+			recordAuditAs(r, audit.Actor{Name: user.Username}, "auth.login_failed", auditTarget("user", user.ID), "Sign-in failed: wrong two-factor code")
 		}
 		if err != nil {
 			writeError(w, logger, err)

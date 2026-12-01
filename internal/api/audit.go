@@ -17,6 +17,7 @@ import (
 
 	"github.com/jlbyh2o/Flowalyzer/internal/audit"
 	"github.com/jlbyh2o/Flowalyzer/internal/auth"
+	"github.com/jlbyh2o/Flowalyzer/internal/devices"
 	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
 	"github.com/jlbyh2o/Flowalyzer/internal/labels"
 	"github.com/jlbyh2o/Flowalyzer/internal/savedviews"
@@ -120,6 +121,24 @@ func auditTarget[ID int64 | uint32 | string](typ string, id ID) audit.Target {
 	return audit.Target{Type: typ, ID: fmt.Sprint(id)}
 }
 
+// recordFailedSignIn records a sign-in that failed because of a wrong
+// username or password. The username typed is kept only if an account has
+// it: people sometimes type a password into the username box, and that
+// must not reach the audit log.
+func recordFailedSignIn(r *http.Request, authn *auth.Service, typed string) {
+	name := auth.NormalizeUsername(typed)
+	if users, err := authn.ListUsers(r.Context()); err == nil {
+		for _, u := range users {
+			if u.Username == name {
+				recordAuditAs(r, audit.Actor{Name: u.Username}, "auth.login_failed", auditTarget("user", u.ID),
+					"Sign-in failed: wrong password")
+				return
+			}
+		}
+	}
+	recordAuditAs(r, audit.Actor{}, "auth.login_failed", noTarget, "Sign-in failed: unknown username")
+}
+
 // auditActor returns the audit actor for a user.
 func auditActor(u auth.User) audit.Actor {
 	return audit.Actor{ID: u.ID, Name: u.Username}
@@ -163,6 +182,27 @@ func twoFactorPolicySummary(required bool) string {
 // interfaceTarget names an interface as an audit target: "device:ifIndex".
 func interfaceTarget(key interfaces.Key) audit.Target {
 	return audit.Target{Type: "interface", ID: fmt.Sprintf("%d:%d", key.DeviceID, key.IfIndex)}
+}
+
+// interfaceRenameSummary describes an interface's new name.
+func interfaceRenameSummary(in interfaces.Interface) string {
+	where := fmt.Sprintf("ifIndex %d on device %d", in.IfIndex, in.DeviceID)
+	if in.Name == "" {
+		return "Removed the name of interface " + where
+	}
+	return fmt.Sprintf("Named interface %s %q", where, in.Name)
+}
+
+// deviceLabel describes a device for audit summaries, such as
+// `192.0.2.1 ("Edge router")`, or "" if it is unknown.
+func deviceLabel(v devices.View) string {
+	if !v.Addr.IsValid() {
+		return ""
+	}
+	if v.Name == "" {
+		return v.Addr.String()
+	}
+	return fmt.Sprintf("%s (%q)", v.Addr, v.Name)
 }
 
 // interfaceLabel describes an interface for audit summaries.
@@ -228,10 +268,13 @@ func recordViewChange(r *http.Request, action string, v savedviews.View, format 
 }
 
 // recordViewUpdate records an update that shares a saved view, unshares
-// it, or changes a shared view.
+// it, or changes a shared view. A zero old view means the view before the
+// update is unknown.
 func recordViewUpdate(r *http.Request, old, v savedviews.View) {
 	target := auditTarget("saved_view", v.ID)
 	switch {
+	case old.ID == 0:
+		recordViewChange(r, "saved_view.update", v, "Updated shared view %q")
 	case !old.Shared && v.Shared:
 		recordAudit(r, "saved_view.share", target, "Shared view %q", v.Name)
 	case old.Shared && !v.Shared:
@@ -315,7 +358,8 @@ func queryTime(s string) (time.Time, error) {
 	if s == "" {
 		return time.Time{}, nil
 	}
-	return time.Parse(time.RFC3339Nano, s)
+	// An unencoded "+" in a time zone offset arrives as a space.
+	return time.Parse(time.RFC3339Nano, strings.ReplaceAll(s, " ", "+"))
 }
 
 // recordSettingsChange records a change to a settings section, named by

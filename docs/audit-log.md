@@ -9,7 +9,7 @@ the main navigation; viewers can't see it.
 | Column | Holds |
 |---|---|
 | Time | When it happened, shown in the organization's time zone |
-| User | The account's username, copied when the entry is written, so entries keep naming the user after the account is deleted. For a failed sign-in, the username that was tried |
+| User | The account's username, copied when the entry is written, so entries keep naming the user after the account is deleted. For a failed sign-in, the account whose username was tried; it is empty when no account has that username, because people sometimes type a password into the username box |
 | Action | A stable code such as `device.approve`; see below |
 | Details | A short description of the change, and what it was made to, such as "device 3" |
 | Address | The address the request came from: the connection's remote address, the same one sign-in throttling uses. Flowalyzer is meant to be reached directly; behind a reverse proxy, every entry shows the proxy's address |
@@ -22,7 +22,8 @@ whose name contains "key", "secret", "password", "token", "community", or
 "credential" is listed as changed without its values.
 
 Only changes that succeed are recorded, except failed sign-ins. Saving a
-settings section without changing anything records nothing. If an entry
+settings section without changing anything records nothing, nor does
+accepting suggested interface roles when there are none. If an entry
 can't be written, for example because PostgreSQL is briefly unreachable,
 the change still takes effect and the failure is logged.
 
@@ -31,7 +32,7 @@ the change still takes effect and the failure is logged.
 | Action | Recorded when |
 |---|---|
 | `auth.login` | Someone signs in, with or without two-factor |
-| `auth.login_failed` | A sign-in fails because of a wrong username, password, or two-factor code. Attempts refused because of [throttling](architecture.md#accounts-and-security) are not recorded, so a flood of them can't fill the log |
+| `auth.login_failed` | A sign-in fails because of an unknown username, a wrong password, or a wrong two-factor code. Attempts refused because of [throttling](architecture.md#accounts-and-security) are not recorded, so a flood of them can't fill the log |
 | `auth.password_change` | Users change their own password |
 | `auth.two_factor_enable`, `auth.two_factor_disable` | Users turn their own two-factor on or off |
 | `auth.recovery_codes` | Users replace their own recovery codes |

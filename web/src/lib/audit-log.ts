@@ -9,7 +9,8 @@ export interface AuditEntry {
   actor_id: number | null;
   /**
    * The account's username when the entry was written, so it outlives the
-   * account. For a failed sign-in, the username that was tried.
+   * account. For a failed sign-in, the account whose username was tried,
+   * or empty if no account has it.
    */
   actor_name: string;
   /** The address the request came from; empty if unknown. */
@@ -25,6 +26,13 @@ export interface AuditPage {
   entries: AuditEntry[];
   /** The cursor for the next, older page; empty on the last page. */
   next_cursor: string;
+}
+
+/** Where a page starts: the cursor, and the time a relative range ends. */
+interface AuditPageParam {
+  cursor: string;
+  /** Undefined for the first page, which ranges back from now. */
+  now?: Date;
 }
 
 /** The kinds of action the audit log can be filtered by, as prefixes. */
@@ -94,16 +102,23 @@ export function auditLogPath(filters: AuditFilters, cursor: string, now: Date): 
 
 /**
  * Pages of audit log entries, newest first. Each set of filters starts
- * over from the newest entry.
+ * over from the newest entry. A relative time range ends when the first
+ * page is fetched, including when it is fetched again, and the pages after
+ * it keep that end, so paging doesn't skip or repeat entries.
  */
 export function auditLogQueryOptions(filters: AuditFilters) {
   return infiniteQueryOptions({
     queryKey: ["audit-log", filters] as const,
-    queryFn: ({ pageParam, signal }) =>
-      apiFetch<AuditPage>(auditLogPath(filters, pageParam.cursor, pageParam.now), { signal }),
-    initialPageParam: { cursor: "", now: new Date() },
-    getNextPageParam: (last, _all, param) =>
-      last.next_cursor ? { cursor: last.next_cursor, now: param.now } : undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const now = pageParam.now ?? new Date();
+      const page = await apiFetch<AuditPage>(auditLogPath(filters, pageParam.cursor, now), {
+        signal,
+      });
+      return { ...page, now };
+    },
+    initialPageParam: { cursor: "" } as AuditPageParam,
+    getNextPageParam: (last): AuditPageParam | undefined =>
+      last.next_cursor ? { cursor: last.next_cursor, now: last.now } : undefined,
   });
 }
 

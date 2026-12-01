@@ -87,8 +87,16 @@ func TestAuditRecordsSignInsAndUserChanges(t *testing.T) {
 	expectStatus(t, anon.do(http.MethodPost, "/api/auth/login",
 		`{"username":"Viewer","password":"not the password"}`), http.StatusUnauthorized)
 	failed := f.one(t, "auth.login_failed")
-	if failed.ActorName != "viewer" || failed.ActorID != 0 || failed.ClientAddr.String() != "192.0.2.10" {
+	if failed.ActorName != "viewer" || failed.ActorID != 0 || failed.ClientAddr.String() != "192.0.2.10" ||
+		failed.Summary != "Sign-in failed: wrong password" || failed.TargetType != "user" {
 		t.Errorf("failed sign-in entry = %+v", failed)
+	}
+	// A username no account has may be a password typed in the wrong box,
+	// so it isn't kept.
+	expectStatus(t, anon.do(http.MethodPost, "/api/auth/login",
+		`{"username":"my secret passphrase","password":"x"}`), http.StatusUnauthorized)
+	if e := f.find("auth.login_failed"); len(e) != 2 || e[1].ActorName != "" || e[1].Summary != "Sign-in failed: unknown username" {
+		t.Errorf("unknown username entries = %+v", e)
 	}
 	expectStatus(t, anon.do(http.MethodPost, "/api/auth/login",
 		`{"username":"viewer","password":"`+viewerPassword+`"}`), http.StatusOK)
@@ -128,7 +136,7 @@ func TestAuditRecordsSignInsAndUserChanges(t *testing.T) {
 	if len(page.Entries) != 2 || page.Entries[0].Action != "auth.login" || page.Entries[1].Action != "auth.login_failed" {
 		t.Errorf("viewer's entries = %+v", page.Entries)
 	}
-	f.noSecrets(t, adminPassword, viewerPassword, "not the password", "a new secret password")
+	f.noSecrets(t, adminPassword, viewerPassword, "not the password", "a new secret password", "my secret passphrase")
 }
 
 func TestAuditTwoFactor(t *testing.T) {
@@ -148,7 +156,7 @@ func TestAuditTwoFactor(t *testing.T) {
 		t.Fatalf("a correct password alone was recorded as a sign-in (%d entries)", n)
 	}
 	expectStatus(t, c.do(http.MethodPost, "/api/auth/login/two-factor", `{"code":"000000"}`), http.StatusBadRequest)
-	if e := a.one(t, "auth.login_failed"); e.ActorName != "admin" || e.ActorID == 0 || !strings.Contains(e.Summary, "two-factor") {
+	if e := a.one(t, "auth.login_failed"); e.ActorName != "admin" || e.ActorID != 0 || !strings.Contains(e.Summary, "two-factor") {
 		t.Errorf("failed code entry = %+v", e)
 	}
 	f.clock.advance(time.Minute)
@@ -339,6 +347,12 @@ func TestAuditLogAPI(t *testing.T) {
 	page = decode[auditPageJSON](t, admin.do(http.MethodGet, "/api/audit-log?"+q.Encode(), ""))
 	if len(page.Entries) != 2 || page.Entries[0].TargetID != "2" || page.Entries[1].TargetID != "1" {
 		t.Errorf("time range entries = %+v", page.Entries)
+	}
+
+	// An offset's "+" may arrive unencoded, as a space.
+	page = decode[auditPageJSON](t, admin.do(http.MethodGet, "/api/audit-log?since=2026-01-01T05:00:00+01:00", ""))
+	if len(page.Entries) != 4 {
+		t.Errorf("%d entries since 04:00 UTC, want 4", len(page.Entries))
 	}
 
 	for _, bad := range []string{"since=yesterday", "until=1", "cursor=x", "limit=0", "limit=abc"} {

@@ -166,7 +166,7 @@ func handleRenameInterface(logger *slog.Logger, svc *interfaces.Service) http.Ha
 			writeInterfaceError(w, logger, err)
 			return
 		}
-		recordAudit(r, "interface.rename", interfaceTarget(key), "Named interface %s %q", interfaceLabel(in), in.Name)
+		recordAudit(r, "interface.rename", interfaceTarget(key), "%s", interfaceRenameSummary(in))
 		writeJSON(w, http.StatusOK, oneInterfaceResponse(svc, in))
 	}
 }
@@ -235,7 +235,9 @@ func handleAcceptRoleSuggestions(logger *slog.Logger, svc *interfaces.Service, d
 			writeInterfaceError(w, logger, err)
 			return
 		}
-		recordAudit(r, "interface.accept_suggestions", auditTarget("device", id), "Accepted %d suggested interface roles", n)
+		if n > 0 {
+			recordAudit(r, "interface.accept_suggestions", auditTarget("device", id), "Accepted %d suggested interface roles", n)
+		}
 		writeJSON(w, http.StatusOK, acceptSuggestionsResponse{
 			Accepted:   n,
 			Interfaces: interfacesResponse(svc.ListDevice(id)),

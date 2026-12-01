@@ -3,8 +3,9 @@
 --
 -- actor_id has no foreign key, and actor_name is copied from the account
 -- when the entry is written, so entries keep naming the user after the
--- account is deleted. Both are empty for actions without a signed-in user,
--- except actor_name for a failed sign-in, which holds the username tried.
+-- account is deleted. actor_id is NULL for actions without a signed-in
+-- user, such as failed sign-ins; actor_name then names the account whose
+-- username was tried, or is empty if no account has it.
 -- client_addr is the address the request came from, or NULL if unknown.
 --
 -- action is a stable dotted code such as "device.approve"; target_type and

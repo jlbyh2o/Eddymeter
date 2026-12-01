@@ -211,7 +211,7 @@ func handleDeleteDevice(logger *slog.Logger, svc *devices.Service) http.HandlerF
 			writeDeviceError(w, logger, err)
 			return
 		}
-		recordAudit(r, "device.delete", auditTarget("device", id), "Deleted device %s (%q)", old.Addr, old.Name)
+		recordAudit(r, "device.delete", auditTarget("device", id), "Deleted device %s", deviceLabel(old))
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
