@@ -10,13 +10,13 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/devices/devicestest"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces/interfacestest"
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp/snmptest"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/devices/devicestest"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces/interfacestest"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp/snmptest"
 )
 
 // fakeSNMPPoll records the targets it is asked to poll.
@@ -88,7 +88,7 @@ func setupSNMP(t *testing.T, extra ...Option) (admin, viewer *client, poll *fake
 	return admin, viewer, poll, "/api/devices/" + strconv.FormatUint(uint64(id), 10) + "/snmp"
 }
 
-const v3Request = `{"enabled":true,"version":"v3","security_level":"authPriv","username":"flowalyzer",
+const v3Request = `{"enabled":true,"version":"v3","security_level":"authPriv","username":"eddymeter",
 	"auth_protocol":"SHA-256","auth_key":"auth-key-123","priv_protocol":"AES","priv_key":"priv-key-456"}`
 
 func TestSNMPSettings(t *testing.T) {
@@ -108,7 +108,7 @@ func TestSNMPSettings(t *testing.T) {
 	}
 	got = decode[snmpSettingsJSON](t, rec)
 	if !got.Configured || !got.Enabled || got.Version != snmp.V3 || got.Port != 161 || got.Target != "" ||
-		!got.AuthKeySet || !got.PrivKeySet || got.CommunitySet || got.Username != "flowalyzer" || got.NextPoll == nil {
+		!got.AuthKeySet || !got.PrivKeySet || got.CommunitySet || got.Username != "eddymeter" || got.NextPoll == nil {
 		t.Errorf("saved: %+v", got)
 	}
 
@@ -124,7 +124,7 @@ func TestSNMPSettings(t *testing.T) {
 
 	// Blank keys keep the stored ones.
 	rec = admin.do(http.MethodPut, path, `{"enabled":false,"version":"v3","security_level":"authPriv",
-		"username":"flowalyzer","auth_protocol":"SHA-512","priv_protocol":"AES","port":1161}`)
+		"username":"eddymeter","auth_protocol":"SHA-512","priv_protocol":"AES","port":1161}`)
 	expectStatus(t, rec, http.StatusOK)
 	got = decode[snmpSettingsJSON](t, rec)
 	if got.Enabled || got.AuthProtocol != snmp.AuthSHA512 || !got.AuthKeySet || got.Port != 1161 || got.NextPoll != nil {
@@ -132,12 +132,12 @@ func TestSNMPSettings(t *testing.T) {
 	}
 	// ...but only for the address and user they were saved with.
 	rec = admin.do(http.MethodPut, path, `{"version":"v3","security_level":"authPriv",
-		"username":"flowalyzer","auth_protocol":"SHA-256","priv_protocol":"AES","target":"203.0.113.9"}`)
+		"username":"eddymeter","auth_protocol":"SHA-256","priv_protocol":"AES","target":"203.0.113.9"}`)
 	expectStatus(t, rec, http.StatusBadRequest)
 	if !strings.Contains(rec.Body.String(), "enter the community or keys again") {
 		t.Errorf("error = %s", rec.Body.String())
 	}
-	rec = admin.do(http.MethodPut, path, `{"version":"v3","security_level":"authPriv","username":"flowalyzer",
+	rec = admin.do(http.MethodPut, path, `{"version":"v3","security_level":"authPriv","username":"eddymeter",
 		"auth_protocol":"SHA-256","auth_key":"auth-key-123","priv_protocol":"AES","priv_key":"priv-key-456",
 		"target":"192.0.2.50"}`)
 	expectStatus(t, rec, http.StatusOK)

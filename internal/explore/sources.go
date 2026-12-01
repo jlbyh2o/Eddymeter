@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	"github.com/jlbyh2o/Flowalyzer/internal/labels"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata/iana"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata/iana"
 )
 
 // DeviceLister lists devices. *devices.Service implements it.

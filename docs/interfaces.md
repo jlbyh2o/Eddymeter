@@ -1,6 +1,6 @@
 # Interfaces and roles
 
-Flowalyzer works out which way traffic goes, outbound to the internet,
+Eddymeter works out which way traffic goes, outbound to the internet,
 inbound from it, between internal networks, or to the router itself, from
 the **role** of each interface a flow crosses. Every interface of an
 approved device should have one:
@@ -21,13 +21,13 @@ role fixes past reports too.
 ## Where interfaces come from
 
 Most exporters, MikroTik RouterOS among them, identify interfaces in flows
-only by number: the SNMP `ifIndex`. Flowalyzer discovers each device's
+only by number: the SNMP `ifIndex`. Eddymeter discovers each device's
 interfaces from the numbers in its flows, so an interface appears on the
 device's page within about a minute of the first flows that cross it.
 Interface `0` means the device itself (traffic to or from the router) and is
 not listed.
 
-Flowalyzer saves what it has seen every 30 seconds: when each interface was
+Eddymeter saves what it has seen every 30 seconds: when each interface was
 first and last seen, and how much traffic crossed it, in either direction.
 
 ## Names
@@ -43,7 +43,7 @@ name). Clear the field to remove a name.
 - A name can't be only digits, or `router`: filters read numbers as
   interface numbers and `router` as the device itself.
 
-Flowalyzer can also read names from the device over
+Eddymeter can also read names from the device over
 [SNMP](snmp.md): the interface name (`ifName`), its description (`ifAlias`),
 and its speed. A name you type always takes precedence over one read from
 the device; without one, the interface shows its SNMP name, and reports add
@@ -52,7 +52,7 @@ listed even before they carry flows.
 
 ## Suggested roles
 
-Flowalyzer suggests a role for each interface and applies it right away, so
+Eddymeter suggests a role for each interface and applies it right away, so
 directions work before anyone confirms them. A suggested role is marked
 **Suggested**, with the reason, until an admin confirms or changes it.
 
@@ -67,7 +67,7 @@ Suggestions come from two places, in this order:
    `lan` beat the others, so `vlan-wan` is WAN. A name with words of both
    roles suggests nothing.
 2. **The interface's traffic**, which works without names. For each flow,
-   Flowalyzer looks at the address on the far side of the interface: the
+   Eddymeter looks at the address on the far side of the interface: the
    source of traffic arriving on it, and the destination (after NAT) of
    traffic leaving through it. If at least 80% of the IPv4 bytes are to or
    from public addresses, the interface is probably a WAN; if at least 80%

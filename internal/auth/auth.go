@@ -1,4 +1,4 @@
-// Package auth implements Flowalyzer's local accounts: password hashing,
+// Package auth implements Eddymeter's local accounts: password hashing,
 // server-side sessions, login throttling, roles, and the HTTP middleware that
 // enforces them.
 //

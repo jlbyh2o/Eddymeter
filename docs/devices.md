@@ -1,6 +1,6 @@
 # Devices
 
-A device is a router or switch that sends flows to Flowalyzer. It is
+A device is a router or switch that sends flows to Eddymeter. It is
 identified by the source address of its export packets.
 
 - A new exporter appears on the **Devices** page under **Waiting for
@@ -44,13 +44,13 @@ The **Health** card on a device's page shows:
 - **Packets** and **Flows**: export packets and flow records per second.
 - **Last packet**: when the latest packet arrived.
 - **Counters**, since the collector started tracking the device (when
-  Flowalyzer started, or when the device resumed sending after an hour of
+  Eddymeter started, or when the device resumed sending after an hour of
   silence):
   - **Decode errors**: packets that couldn't be decoded.
-  - **Unsupported packets**: packets of a protocol or version Flowalyzer
+  - **Unsupported packets**: packets of a protocol or version Eddymeter
     doesn't decode, such as sFlow v4.
   - **Template misses**: NetFlow v9 or IPFIX data that arrived before its
-    template. This is normal for a moment after the device or Flowalyzer
+    template. This is normal for a moment after the device or Eddymeter
     restarts: the data is kept and decoded once the template arrives.
   - **Dropped data sets**: data whose template never arrived, or didn't
     match it.
@@ -67,7 +67,7 @@ The **Health** card on a device's page shows:
 
 ### Counting checks
 
-Flowalyzer checks each approved device's recent traffic for signs that
+Eddymeter checks each approved device's recent traffic for signs that
 reports count it wrongly. The checks run over the last hour of traffic, at
 most once a minute, so a hint can take a minute to appear or go away. Hints
 about roles go away as soon as you set the role.
@@ -75,10 +75,10 @@ about roles go away as soon as you set the role.
 | Hint | What it means | What to do |
 |---|---|---|
 | **Interfaces carry traffic but have no role** | Traffic through these interfaces gets the direction *unknown*, so reports can't tell whether it is outbound, inbound, or internal, and leave it out of internet usage. If less than 1% of the device's traffic is affected, this is a note rather than a warning. | Give each interface a role. |
-| **No interface is marked WAN** | The device carries traffic between its interfaces, but none of them faces the internet. Flowalyzer counts each conversation once where it crosses from a LAN to a WAN interface, so nothing counts as outbound or inbound. | Mark the interfaces that face the internet as WAN. |
+| **No interface is marked WAN** | The device carries traffic between its interfaces, but none of them faces the internet. Eddymeter counts each conversation once where it crosses from a LAN to a WAN interface, so nothing counts as outbound or inbound. | Mark the interfaces that face the internet as WAN. |
 | **Conversations also reported by another device** | Another approved device reports many of the same conversations (same addresses, ports, and protocol in the same minute), so reports over both devices count them twice. Typical cause: a core switch and the edge router both export the same traffic. | Mark the interfaces facing the other device as Ignore on one of them, filter reports by device, or stop exporting from one of them. |
 | **Conversations reported twice** | The device reports the same conversation twice: on two interface pairs, or as two identical records (same interfaces, start time, and bytes). Typical cause: exporting flows both where traffic enters and where it leaves, on every interface. | Export flows in one direction only (ingress), or mark one side's interfaces as Ignore. |
-| **The sampling rate changed** | The device's records used one sampling rate earlier in the last day and another now: the old rate stopped before the new one started. Flowalyzer scales traffic by each record's rate, so totals stay comparable, but their accuracy changed. | If you didn't change it, check the device's flow export settings. |
+| **The sampling rate changed** | The device's records used one sampling rate earlier in the last day and another now: the old rate stopped before the new one started. Eddymeter scales traffic by each record's rate, so totals stay comparable, but their accuracy changed. | If you didn't change it, check the device's flow export settings. |
 | **Records use different sampling rates** (note) | Recent records use more than one rate. Some devices sample each interface at its own rate, which is fine. | Nothing, unless it's unexpected. |
 
 A flow that the exporter splits into several records (for example every

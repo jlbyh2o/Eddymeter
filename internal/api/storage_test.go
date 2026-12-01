@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/storage"
+	"github.com/jlbyh2o/Eddymeter/internal/storage"
 )
 
 func TestStorageAPI(t *testing.T) {

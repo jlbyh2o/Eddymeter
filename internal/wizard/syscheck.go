@@ -17,7 +17,7 @@ import (
 
 // Host requirements, in bytes.
 const (
-	// MinMemory is the least RAM Flowalyzer and its databases need.
+	// MinMemory is the least RAM Eddymeter and its databases need.
 	MinMemory = 4 << 30
 	// RecommendedMemory is the RAM recommended for comfortable use.
 	RecommendedMemory = 8 << 30
@@ -79,7 +79,7 @@ type DiskCheck struct {
 	Status string `json:"status"`
 	Path   string `json:"path"`
 	// TotalBytes and FreeBytes are 0 when unknown. FreeBytes is the space
-	// available to Flowalyzer, which excludes blocks reserved for root.
+	// available to Eddymeter, which excludes blocks reserved for root.
 	TotalBytes           uint64 `json:"total_bytes"`
 	FreeBytes            uint64 `json:"free_bytes"`
 	MinFreeBytes         uint64 `json:"min_free_bytes"`
@@ -161,7 +161,7 @@ func checkDatabase(ctx context.Context, name string, version VersionFunc) Databa
 	v, err := version(ctx)
 	if err != nil {
 		out.Status = CheckFailed
-		out.Message = fmt.Sprintf("%s is not reachable. Flowalyzer needs it to store data; check that it is running.", name)
+		out.Message = fmt.Sprintf("%s is not reachable. Eddymeter needs it to store data; check that it is running.", name)
 		return out
 	}
 	out.Status = CheckOK
@@ -233,7 +233,7 @@ func (c *SystemChecker) checkDisk() DiskCheck {
 	switch {
 	case stats.FreeBytes < MinFreeDisk:
 		out.Status = CheckFailed
-		out.Message = fmt.Sprintf("Only %s is free. Flowalyzer needs room to store flows; free some space first.",
+		out.Message = fmt.Sprintf("Only %s is free. Eddymeter needs room to store flows; free some space first.",
 			FormatBytes(stats.FreeBytes))
 	case stats.FreeBytes < RecommendedFreeDisk:
 		out.Status = CheckWarning

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/devices/devicestest"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/devices/devicestest"
 )
 
 func isClosed(ch <-chan struct{}) bool {

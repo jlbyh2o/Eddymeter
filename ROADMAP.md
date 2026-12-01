@@ -1,6 +1,6 @@
 # Roadmap
 
-Flowalyzer is in early development. This roadmap shows the planned order of
+Eddymeter is in early development. This roadmap shows the planned order of
 work, not dates, and it may change. See [docs/architecture.md](docs/architecture.md)
 for the design.
 

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/health"
+	"github.com/jlbyh2o/Eddymeter/internal/health"
 )
 
 // healthSummaryJSON is a device's health status and the reasons for it.

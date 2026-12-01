@@ -32,7 +32,7 @@ const savedV3: SNMPSettings = {
   version: "v3",
   port: 161,
   security_level: "authPriv",
-  username: "flowalyzer",
+  username: "eddymeter",
   auth_protocol: "SHA-512",
   priv_protocol: "AES-256",
   auth_key_set: true,
@@ -73,7 +73,7 @@ describe("validateSNMPForm", () => {
   const v3 = {
     ...formFromSettings(unconfigured),
     version: "v3" as const,
-    username: "flowalyzer",
+    username: "eddymeter",
     auth_key: "auth-key-1",
     priv_key: "priv-key-1",
   };

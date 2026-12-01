@@ -33,4 +33,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/jlbyh2o/Flowalyzer
+        - github.com/jlbyh2o/Eddymeter

@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
 )
 
 // Step identifies a wizard step.

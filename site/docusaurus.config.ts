@@ -1,4 +1,4 @@
-// Docusaurus configuration for the Flowalyzer documentation site.
+// Docusaurus configuration for the Eddymeter documentation site.
 //
 // The pages themselves are the Markdown files in ../docs, unchanged, so they
 // read the same on GitHub and on the site. This directory only holds the site
@@ -6,13 +6,13 @@
 import type * as Preset from "@docusaurus/preset-classic";
 import type { Config } from "@docusaurus/types";
 
-const repo = "https://github.com/jlbyh2o/Flowalyzer";
+const repo = "https://github.com/jlbyh2o/Eddymeter";
 
 const config: Config = {
-  title: "Flowalyzer",
+  title: "Eddymeter",
   tagline: "Easy-to-use network flow analysis for business networks",
   url: "https://jlbyh2o.github.io",
-  baseUrl: "/Flowalyzer/",
+  baseUrl: "/Eddymeter/",
   trailingSlash: false,
 
   // Broken links between pages fail the build, so they're caught in pull
@@ -72,7 +72,7 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: "Flowalyzer",
+      title: "Eddymeter",
       items: [
         { href: `${repo}/releases`, label: "Releases", position: "right" },
         { href: repo, label: "GitHub", position: "right" },
@@ -97,7 +97,7 @@ const config: Config = {
           ],
         },
       ],
-      copyright: "Flowalyzer is licensed under the Apache License 2.0.",
+      copyright: "Eddymeter is licensed under the Apache License 2.0.",
     },
     docs: {
       sidebar: { hideable: true },

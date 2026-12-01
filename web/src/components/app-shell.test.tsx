@@ -69,7 +69,7 @@ describe("AppShell", () => {
     renderShell(base);
     fireEvent.click(await screen.findByRole("button", { name: /Alice/ }));
     const link = await screen.findByRole("menuitem", { name: "Documentation" });
-    expect(link).toHaveAttribute("href", "https://jlbyh2o.github.io/Flowalyzer/");
+    expect(link).toHaveAttribute("href", "https://jlbyh2o.github.io/Eddymeter/");
     expect(link).toHaveAttribute("target", "_blank");
   });
 

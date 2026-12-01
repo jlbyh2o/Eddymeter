@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
+	"github.com/jlbyh2o/Eddymeter/internal/store/clickhouse"
 )
 
 func TestDays(t *testing.T) {
@@ -55,12 +55,12 @@ func TestDays(t *testing.T) {
 // openTestDB returns a connection to a migrated database of its own, so
 // these tests can empty the flow tables without disturbing tests in other
 // packages that share the test database. It skips the test if
-// FLOWALYZER_TEST_CLICKHOUSE_URL is not set.
+// EDDYMETER_TEST_CLICKHOUSE_URL is not set.
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	raw := os.Getenv("FLOWALYZER_TEST_CLICKHOUSE_URL")
+	raw := os.Getenv("EDDYMETER_TEST_CLICKHOUSE_URL")
 	if raw == "" {
-		t.Skip("FLOWALYZER_TEST_CLICKHOUSE_URL is not set")
+		t.Skip("EDDYMETER_TEST_CLICKHOUSE_URL is not set")
 	}
 	ctx := context.Background()
 	u, err := url.Parse(raw)

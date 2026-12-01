@@ -53,7 +53,7 @@ export function CollectionSettings({ data, canEdit, onSaved, submitLabel }: Sect
   return (
     <SectionCard
       title="Flow collection"
-      description="The UDP ports Flowalyzer receives flows on. Every port accepts NetFlow v5, v9, IPFIX, and sFlow v5. Changes take effect immediately."
+      description="The UDP ports Eddymeter receives flows on. Every port accepts NetFlow v5, v9, IPFIX, and sFlow v5. Changes take effect immediately."
       canEdit={canEdit}
       dirty={dirty}
       pending={mutation.isPending}
@@ -214,8 +214,8 @@ export function WebInterfaceInfo({ data }: { data: SectionFormProps["data"] }) {
         ) : (
           "; the plain HTTP redirect is off."
         )}{" "}
-        These are set with the <code className="font-mono">FLOWALYZER_HTTPS_ADDR</code> and{" "}
-        <code className="font-mono">FLOWALYZER_HTTP_ADDR</code> environment variables, so a mistake
+        These are set with the <code className="font-mono">EDDYMETER_HTTPS_ADDR</code> and{" "}
+        <code className="font-mono">EDDYMETER_HTTP_ADDR</code> environment variables, so a mistake
         here can't lock you out.
       </p>
     </div>

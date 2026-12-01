@@ -16,14 +16,14 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/labels"
-	"github.com/jlbyh2o/Flowalyzer/internal/savedviews"
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
-	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
-	"github.com/jlbyh2o/Flowalyzer/internal/wizard"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/savedviews"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/tlscert"
+	"github.com/jlbyh2o/Eddymeter/internal/wizard"
 )
 
 // Options configures a Service.
@@ -141,7 +141,7 @@ func (s *Service) Restore(ctx context.Context, raw []byte, passphrase string) (S
 		// name an address of the old server. Keep this server's ports
 		// rather than fail the move; the admin can change them later.
 		warnings = append(warnings, fmt.Sprintf(
-			"The backup's flow ports couldn't be opened on this server (%s), so Flowalyzer kept listening on %s. Change them in Settings.",
+			"The backup's flow ports couldn't be opened on this server (%s), so Eddymeter kept listening on %s. Change them in Settings.",
 			strings.Join(slices.Collect(maps.Values(v.Fields)), " "),
 			strings.Join(s.settings.Get().Collection.AllListenAddrs(), ", ")))
 		next.Collection = s.settings.Get().Collection
@@ -160,10 +160,10 @@ func (s *Service) Restore(ctx context.Context, raw []byte, passphrase string) (S
 	summary := summarize(h, data)
 	summary.Warnings = warnings
 	s.log.Info("restored a configuration backup",
-		slog.String("from_version", h.FlowalyzerVersion), slog.Time("created", h.CreatedAt),
+		slog.String("from_version", h.EddymeterVersion), slog.Time("created", h.CreatedAt),
 		slog.Int("users", summary.Users), slog.Int("devices", summary.Devices))
 	if err := s.reload(context.WithoutCancel(ctx)); err != nil {
-		s.log.Error("the backup was restored, but some components could not load it; restart Flowalyzer",
+		s.log.Error("the backup was restored, but some components could not load it; restart Eddymeter",
 			slog.Any("error", err))
 	}
 	return summary, nil

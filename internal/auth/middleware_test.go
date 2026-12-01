@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
 )
 
 func TestSessionCookie(t *testing.T) {

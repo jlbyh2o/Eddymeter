@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/health"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/health"
 )
 
 // DeviceHealth reports device health. *health.Service implements it.

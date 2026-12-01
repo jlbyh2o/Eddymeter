@@ -1,6 +1,6 @@
 # SNMP polling
 
-Flowalyzer can read interface names, descriptions, and speeds from your
+Eddymeter can read interface names, descriptions, and speeds from your
 devices over SNMP, so reports say "ether1 – ISP uplink" without anyone typing
 names in. SNMP is optional: everything works without it, and names can
 always be entered by hand.
@@ -33,7 +33,7 @@ read-only SNMP for this server's address only. See
 ## Credentials are kept secret
 
 The community and the SNMPv3 keys are encrypted before they are stored in
-PostgreSQL, with a key that Flowalyzer generates on first start and keeps in
+PostgreSQL, with a key that Eddymeter generates on first start and keeps in
 its data directory (`secret.key`), not in the database. They are never sent
 back to the browser: the form shows that a value is set, and leaving a field
 empty keeps the stored value. A stored value is only used with the address
@@ -41,13 +41,13 @@ empty keeps the stored value. A stored value is only used with the address
 means entering the community or keys again; otherwise they could be sent
 to another host.
 
-Back up the key file along with the database. If it is lost, Flowalyzer
+Back up the key file along with the database. If it is lost, Eddymeter
 can't decrypt the stored credentials; the device page then says so, and
 entering them again fixes it.
 
 ## Polling
 
-- Every 15 minutes, Flowalyzer polls each approved device that has polling
+- Every 15 minutes, Eddymeter polls each approved device that has polling
   on, up to four devices at a time. A device is also polled right after its
   settings are saved.
 - Each request waits up to 2 seconds for a response and is tried three

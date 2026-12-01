@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
 )
 
 // Store is an in-memory interfaces.Store. It is safe for concurrent use.

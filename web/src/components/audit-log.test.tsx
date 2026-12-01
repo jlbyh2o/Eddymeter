@@ -26,7 +26,7 @@ function entry(id: number, overrides: Partial<AuditEntry> = {}): AuditEntry {
 /** Serves /api/audit-log from pages keyed by cursor, and /api/users. */
 function auditFetch(pages: Record<string, AuditPage>) {
   return vi.fn(async (path: string) => {
-    const url = new URL(path, "https://flowalyzer.test");
+    const url = new URL(path, "https://eddymeter.test");
     if (url.pathname === "/api/users") {
       return Response.json({ users: [{ id: 1, username: "admin" }] });
     }
@@ -37,7 +37,7 @@ function auditFetch(pages: Record<string, AuditPage>) {
 
 function auditRequests(fetchMock: ReturnType<typeof auditFetch>): URLSearchParams[] {
   return fetchMock.mock.calls
-    .map(([path]) => new URL(path, "https://flowalyzer.test"))
+    .map(([path]) => new URL(path, "https://eddymeter.test"))
     .filter((url) => url.pathname === "/api/audit-log")
     .map((url) => url.searchParams);
 }

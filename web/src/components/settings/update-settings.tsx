@@ -9,7 +9,7 @@ import {
 } from "./settings-section";
 
 /**
- * Whether to check for new Flowalyzer releases. Only admins see it: they
+ * Whether to check for new Eddymeter releases. Only admins see it: they
  * are the ones told about new releases.
  */
 export function UpdateSettings({ data, canEdit, onSaved, submitLabel }: SectionFormProps) {
@@ -30,7 +30,7 @@ export function UpdateSettings({ data, canEdit, onSaved, submitLabel }: SectionF
       title="Updates"
       description={
         <>
-          Flowalyzer never updates itself. To upgrade, run{" "}
+          Eddymeter never updates itself. To upgrade, run{" "}
           <code className="font-mono">{UPGRADE_COMMAND}</code> in the directory with its
           compose.yaml.
         </>
@@ -55,7 +55,7 @@ export function UpdateSettings({ data, canEdit, onSaved, submitLabel }: SectionF
         </label>
         <p className="text-sm text-muted-foreground">
           About once a day, the server asks GitHub for the latest release and tells admins when a
-          newer one is out. The request names only the Flowalyzer version. Turn this off to make no
+          newer one is out. The request names only the Eddymeter version. Turn this off to make no
           requests.
         </p>
       </div>

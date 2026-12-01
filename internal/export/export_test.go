@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/explore"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/explore"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 func TestCell(t *testing.T) {
@@ -112,7 +112,7 @@ func TestWriteSummary(t *testing.T) {
 	if last := got[len(got)-1]; last[0] != "Total" || last[5] != "9223372036854775809" || len(got) != 5 {
 		t.Errorf("rows %q", got)
 	}
-	if f := SummaryFilename(res); f != "flowalyzer-top-remote.as_in.if-2026-11-30T1100Z-2026-11-30T1200Z.csv" {
+	if f := SummaryFilename(res); f != "eddymeter-top-remote.as_in.if-2026-11-30T1100Z-2026-11-30T1200Z.csv" {
 		t.Errorf("filename %q", f)
 	}
 
@@ -125,7 +125,7 @@ func TestWriteSummary(t *testing.T) {
 	if got := parse(t, buf.Bytes()); len(got) != 2 || got[1][0] != "Total" || len(got[1]) != 5 {
 		t.Errorf("total only: %q", got)
 	}
-	if f := SummaryFilename(res); f != "flowalyzer-total-2026-11-30T1100Z-2026-11-30T1200Z.csv" {
+	if f := SummaryFilename(res); f != "eddymeter-total-2026-11-30T1100Z-2026-11-30T1200Z.csv" {
 		t.Errorf("filename %q", f)
 	}
 }
@@ -231,10 +231,10 @@ func TestRecordWriter(t *testing.T) {
 			t.Errorf("row 2 %s = %q, want %q", k, r2[k], want)
 		}
 	}
-	if f := RecordsFilename(at, at.Add(time.Hour)); f != "flowalyzer-flows-2026-11-30T1200Z-2026-11-30T1300Z.csv" {
+	if f := RecordsFilename(at, at.Add(time.Hour)); f != "eddymeter-flows-2026-11-30T1200Z-2026-11-30T1300Z.csv" {
 		t.Errorf("filename %q", f)
 	}
-	if cd := ContentDisposition("flowalyzer-flows-2026-11-30T1200Z-2026-11-30T1300Z.csv"); cd != `attachment; filename=flowalyzer-flows-2026-11-30T1200Z-2026-11-30T1300Z.csv` {
+	if cd := ContentDisposition("eddymeter-flows-2026-11-30T1200Z-2026-11-30T1300Z.csv"); cd != `attachment; filename=eddymeter-flows-2026-11-30T1200Z-2026-11-30T1300Z.csv` {
 		t.Errorf("Content-Disposition %q", cd)
 	}
 }

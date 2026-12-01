@@ -1,4 +1,4 @@
-// Package refdata provides the reference data Flowalyzer uses to describe
+// Package refdata provides the reference data Eddymeter uses to describe
 // addresses and ports: AS numbers and countries from DB-IP Lite, MaxMind
 // GeoLite, or IPinfo Lite, and service and protocol names from the IANA
 // registries (see package iana).
@@ -32,8 +32,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata/iana"
-	"github.com/jlbyh2o/Flowalyzer/internal/version"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata/iana"
+	"github.com/jlbyh2o/Eddymeter/internal/version"
 )
 
 // DefaultDBIPURL is where DB-IP publishes its free Lite databases.
@@ -174,7 +174,7 @@ func New(opts Options) *Manager {
 	m := &Manager{
 		opts:      opts,
 		logger:    opts.Logger.With(slog.String("component", "refdata")),
-		userAgent: "Flowalyzer/" + version.Version + " (+https://github.com/jlbyh2o/Flowalyzer)",
+		userAgent: "Eddymeter/" + version.Version + " (+https://github.com/jlbyh2o/Eddymeter)",
 		status:    make(map[string]*Status, len(datasetInfo)),
 		checked:   make(map[string]bool, len(datasetInfo)),
 		staged:    make(map[string]fetched),

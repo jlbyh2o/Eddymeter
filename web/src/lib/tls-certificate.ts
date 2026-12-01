@@ -3,7 +3,7 @@ import { apiFetch } from "./api";
 
 /** The certificate the web interface is served with. */
 export interface TLSCertificateInfo {
-  /** Distinguished names, such as "CN=flowalyzer.example,O=Example". */
+  /** Distinguished names, such as "CN=eddymeter.example,O=Example". */
   subject: string;
   issuer: string;
   dns_names: string[];
@@ -14,7 +14,7 @@ export interface TLSCertificateInfo {
   fingerprint_sha256: string;
   /** Certificates served, including the leaf. */
   chain_length: number;
-  /** True for one Flowalyzer generated, false for one an admin uploaded. */
+  /** True for one Eddymeter generated, false for one an admin uploaded. */
   self_signed: boolean;
   /** True within 30 days of not_after. */
   expires_soon: boolean;

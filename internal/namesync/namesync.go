@@ -1,8 +1,8 @@
-// Package namesync copies friendly names from Flowalyzer's in-memory copies
+// Package namesync copies friendly names from Eddymeter's in-memory copies
 // of PostgreSQL data into ClickHouse dictionaries, so queries resolve names
 // at query time and a rename also applies to past flows.
 //
-// ClickHouse never connects to PostgreSQL: Flowalyzer writes each
+// ClickHouse never connects to PostgreSQL: Eddymeter writes each
 // dictionary's rows to a ClickHouse table, and the dictionary reads that
 // table. The dictionaries follow the contract in package query (DictDevices
 // and the other Dict constants):

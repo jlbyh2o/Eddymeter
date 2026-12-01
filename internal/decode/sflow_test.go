@@ -5,7 +5,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
 )
 
 // This file builds sFlow v5 datagrams for tests, following

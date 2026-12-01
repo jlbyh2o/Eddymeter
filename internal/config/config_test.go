@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	testPostgresURL   = "postgres://flowalyzer:secret@127.0.0.1:5432/flowalyzer?sslmode=disable"
-	testClickHouseURL = "clickhouse://flowalyzer:secret@127.0.0.1:9000/flowalyzer"
+	testPostgresURL   = "postgres://eddymeter:secret@127.0.0.1:5432/eddymeter?sslmode=disable"
+	testClickHouseURL = "clickhouse://eddymeter:secret@127.0.0.1:9000/eddymeter"
 )
 
 // env returns a getenv function with the required database URLs set, plus
@@ -60,7 +60,7 @@ func TestLoadOverrides(t *testing.T) {
 		EnvHTTPSAddr: "127.0.0.1:9443",
 		EnvHTTPAddr:  "127.0.0.1:9000",
 		EnvLogLevel:  "debug",
-		EnvDataDir:   " /srv/flowalyzer/data/ ",
+		EnvDataDir:   " /srv/eddymeter/data/ ",
 		EnvFlowAddrs: " 127.0.0.1:2055, [::1]:4739 ,",
 	}))
 	if err != nil {
@@ -75,8 +75,8 @@ func TestLoadOverrides(t *testing.T) {
 	if cfg.LogLevel != slog.LevelDebug {
 		t.Errorf("LogLevel = %v, want %v", cfg.LogLevel, slog.LevelDebug)
 	}
-	if cfg.DataDir != "/srv/flowalyzer/data" {
-		t.Errorf("DataDir = %q, want %q", cfg.DataDir, "/srv/flowalyzer/data")
+	if cfg.DataDir != "/srv/eddymeter/data" {
+		t.Errorf("DataDir = %q, want %q", cfg.DataDir, "/srv/eddymeter/data")
 	}
 	if want := []string{"127.0.0.1:2055", "[::1]:4739"}; !slices.Equal(cfg.FlowAddrs, want) {
 		t.Errorf("FlowAddrs = %q, want %q", cfg.FlowAddrs, want)
@@ -105,9 +105,9 @@ func TestLoadPasswordFiles(t *testing.T) {
 	}
 
 	cfg, err := Load(env(map[string]string{
-		EnvPostgresURL:            "postgres://flowalyzer@db:5432/flowalyzer",
+		EnvPostgresURL:            "postgres://eddymeter@db:5432/eddymeter",
 		EnvPostgresPasswordFile:   pgFile,
-		EnvClickHouseURL:          "clickhouse://flowalyzer:old@ch:9000/flowalyzer",
+		EnvClickHouseURL:          "clickhouse://eddymeter:old@ch:9000/eddymeter",
 		EnvClickHousePasswordFile: chFile,
 	}))
 	if err != nil {
@@ -125,8 +125,8 @@ func TestLoadPasswordFiles(t *testing.T) {
 		if got, _ := u.User.Password(); got != tc.want {
 			t.Errorf("%s password = %q, want %q", name, got, tc.want)
 		}
-		if u.User.Username() != "flowalyzer" {
-			t.Errorf("%s user = %q, want flowalyzer", name, u.User.Username())
+		if u.User.Username() != "eddymeter" {
+			t.Errorf("%s user = %q, want eddymeter", name, u.User.Username())
 		}
 	}
 }
@@ -152,7 +152,7 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		"wrong clickhouse scheme":     {EnvClickHouseURL: "http://u@h:8123/db"},
 		"missing password file":       {EnvPostgresPasswordFile: filepath.Join(dir, "nope")},
 		"empty password file":         {EnvClickHousePasswordFile: empty},
-		"password file without user":  {EnvPostgresURL: "postgres://db:5432/flowalyzer", EnvPostgresPasswordFile: empty},
+		"password file without user":  {EnvPostgresURL: "postgres://db:5432/eddymeter", EnvPostgresPasswordFile: empty},
 	}
 	for name, vars := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -172,7 +172,7 @@ func TestLoadPostgresURL(t *testing.T) {
 	// Nothing but the PostgreSQL settings is needed, and other invalid
 	// settings are ignored.
 	vars := map[string]string{
-		EnvPostgresURL:          "postgres://flowalyzer@db:5432/flowalyzer",
+		EnvPostgresURL:          "postgres://eddymeter@db:5432/eddymeter",
 		EnvPostgresPasswordFile: pgFile,
 		EnvFlowAddrs:            "not an address",
 	}
@@ -180,7 +180,7 @@ func TestLoadPostgresURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadPostgresURL: %v", err)
 	}
-	if got != "postgres://flowalyzer:pg-pass@db:5432/flowalyzer" {
+	if got != "postgres://eddymeter:pg-pass@db:5432/eddymeter" {
 		t.Errorf("LoadPostgresURL = %q", got)
 	}
 

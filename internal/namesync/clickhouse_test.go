@@ -15,10 +15,10 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/namesync"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
-	"github.com/jlbyh2o/Flowalyzer/internal/query/querytest"
-	chstore "github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
+	"github.com/jlbyh2o/Eddymeter/internal/namesync"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query/querytest"
+	chstore "github.com/jlbyh2o/Eddymeter/internal/store/clickhouse"
 )
 
 // source is a Watch whose rows a test can change.
@@ -47,7 +47,7 @@ func (s *source[T]) set(rows ...T) {
 }
 
 // testDatabase is the database these tests use, next to the test database
-// named in FLOWALYZER_TEST_CLICKHOUSE_URL. The tests in package query
+// named in EDDYMETER_TEST_CLICKHOUSE_URL. The tests in package query
 // create stand-in dictionaries with the same names, so sharing a database
 // with them would race.
 const testDatabaseSuffix = "_namesync"
@@ -56,9 +56,9 @@ const testDatabaseSuffix = "_namesync"
 // returns a connection to it and the options it was opened with.
 func setupClickHouse(t *testing.T) (driver.Conn, *clickhouse.Options) {
 	t.Helper()
-	raw := os.Getenv("FLOWALYZER_TEST_CLICKHOUSE_URL")
+	raw := os.Getenv("EDDYMETER_TEST_CLICKHOUSE_URL")
 	if raw == "" {
-		t.Skip("FLOWALYZER_TEST_CLICKHOUSE_URL is not set")
+		t.Skip("EDDYMETER_TEST_CLICKHOUSE_URL is not set")
 	}
 	ctx := context.Background()
 	base, err := chstore.OpenConn(ctx, raw)

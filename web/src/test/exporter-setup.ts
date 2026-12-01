@@ -35,7 +35,7 @@ export function exporterSetupFetch(
     Response.json({ error: "not found" }, { status: 404 }),
 ) {
   return vi.fn(async (path: string, init?: RequestInit) => {
-    const url = new URL(path, "https://flowalyzer.test");
+    const url = new URL(path, "https://eddymeter.test");
     if (url.pathname === "/api/exporter-setup") {
       return Response.json(serverSetup);
     }

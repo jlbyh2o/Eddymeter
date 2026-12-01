@@ -1,19 +1,19 @@
 # First-run setup wizard
 
-The first time you open Flowalyzer in a browser, it starts a setup wizard.
+The first time you open Eddymeter in a browser, it starts a setup wizard.
 Until the first admin account exists, the wizard is the only page you can
-open. It takes a few minutes and walks through everything Flowalyzer needs
+open. It takes a few minutes and walks through everything Eddymeter needs
 to show correct reports. Every choice can be changed later in **Settings**
 and on the **Devices** page.
 
-Open `https://<server>:8443/`. Flowalyzer uses a self-signed certificate
+Open `https://<server>:8443/`. Eddymeter uses a self-signed certificate
 until you install your own, so your browser asks you to accept it first.
 
 ## Steps
 
 1. **Welcome.** A system check confirms that PostgreSQL and ClickHouse are
    reachable, with their versions, and shows the server's memory and the free
-   disk space where Flowalyzer keeps its data. It warns when the server has
+   disk space where Eddymeter keeps its data. It warns when the server has
    less than the 8 GiB of memory recommended, flags less than the 4 GiB
    minimum, and warns when less than 10 GiB of disk is free. Warnings don't
    stop you; a database that can't be reached does. On a new install, this
@@ -30,7 +30,7 @@ until you install your own, so your browser asks you to accept it first.
    flows are arriving, for example when you come back to this step later,
    it also estimates the disk space the retention needs; see
    [Storage](settings.md#storage). See [Settings](settings.md).
-5. **Reference data.** Flowalyzer downloads free AS and country data
+5. **Reference data.** Eddymeter downloads free AS and country data
    (DB-IP Lite, which needs no account) and keeps it up to date. You can
    choose MaxMind GeoLite or IPinfo Lite instead, with your account's key or
    token, and test it before saving. The step shows the download's
@@ -43,20 +43,20 @@ until you install your own, so your browser asks you to accept it first.
    sending appears within seconds, and you approve it and give it a name.
    Flows from a device are discarded until it is approved.
 7. **Interfaces.** Confirm the roles of the approved device's interfaces:
-   **WAN** for the internet side, **LAN** for your own networks. Flowalyzer
+   **WAN** for the internet side, **LAN** for your own networks. Eddymeter
    suggests roles from interface names and traffic, and **Accept all
    suggestions** confirms them in one click. Roles decide the direction of
    traffic, so totals are only right once every interface has one; see
    [Interfaces and roles](interfaces.md). Interfaces appear about a minute
    after the device's first flows.
-8. **Done.** A summary of the setup. **Finish setup** opens Flowalyzer.
+8. **Done.** A summary of the setup. **Finish setup** opens Eddymeter.
 
 **Back** and **Next** move between steps. Settings steps save with their own
 **Save** button; **Next** waits until unsaved changes are saved.
 
 ## Restoring a backup
 
-Moving Flowalyzer to a new server? In the **Welcome** step, select
+Moving Eddymeter to a new server? In the **Welcome** step, select
 **Restore a backup**, choose a [configuration backup](backup.md) downloaded
 from **Settings → Backup**, and enter its passphrase. **Check backup** shows
 what the backup holds; **Restore** restores it, marks setup as finished, and
@@ -98,6 +98,6 @@ skipped steps: **Finish setup** opens the wizard at the first one, and
   (`GET /api/setup/system-check`).
 - Memory is read from `/proc/meminfo`, which in a container shows the
   host's memory. Disk space is that of the file system holding the data
-  directory (`FLOWALYZER_DATA_DIR`, `/var/lib/flowalyzer` by default).
+  directory (`EDDYMETER_DATA_DIR`, `/var/lib/eddymeter` by default).
   ClickHouse keeps flow data in its own volume, which may be on another
   disk; [Storage](settings.md#storage) shows the space on that disk.

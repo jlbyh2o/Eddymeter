@@ -4,7 +4,7 @@ import { type AuditEntry, auditLogPath, auditTarget, noAuditFilters } from "./au
 const now = new Date("2026-11-30T12:00:00Z");
 
 function params(path: string): Record<string, string> {
-  const url = new URL(path, "https://flowalyzer.test");
+  const url = new URL(path, "https://eddymeter.test");
   expect(url.pathname).toBe("/api/audit-log");
   return Object.fromEntries(url.searchParams);
 }

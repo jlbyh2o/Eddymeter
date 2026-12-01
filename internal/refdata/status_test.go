@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 )
 
 // TestPostgresStore needs a running PostgreSQL server. Start the development
 // databases with `mise run db:up`; the mise environment sets the URL.
 func TestPostgresStore(t *testing.T) {
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	pool, err := postgres.Open(ctx, url)
@@ -76,9 +76,9 @@ func TestPostgresStore(t *testing.T) {
 // TestPostgresSourceSwitch switches sources with the status in PostgreSQL,
 // including a restart after a failed switch.
 func TestPostgresSourceSwitch(t *testing.T) {
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	pool, err := postgres.Open(ctx, url)

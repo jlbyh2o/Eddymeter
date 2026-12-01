@@ -10,12 +10,12 @@ func TestRedirectToHTTPS(t *testing.T) {
 	tests := []struct {
 		port, host, target, want string
 	}{
-		{"8443", "flowalyzer.example:8080", "/explore?range=1h", "https://flowalyzer.example:8443/explore?range=1h"},
-		{"8443", "flowalyzer.example", "/", "https://flowalyzer.example:8443/"},
+		{"8443", "eddymeter.example:8080", "/explore?range=1h", "https://eddymeter.example:8443/explore?range=1h"},
+		{"8443", "eddymeter.example", "/", "https://eddymeter.example:8443/"},
 		{"8443", "192.0.2.5:8080", "/api/health", "https://192.0.2.5:8443/api/health"},
 		{"8443", "[2001:db8::5]:8080", "/", "https://[2001:db8::5]:8443/"},
 		{"8443", "[2001:db8::5]", "/", "https://[2001:db8::5]:8443/"},
-		{"443", "flowalyzer.example:80", "/a", "https://flowalyzer.example/a"},
+		{"443", "eddymeter.example:80", "/a", "https://eddymeter.example/a"},
 		{"443", "[2001:db8::5]:80", "/a", "https://[2001:db8::5]/a"},
 	}
 	for _, tc := range tests {

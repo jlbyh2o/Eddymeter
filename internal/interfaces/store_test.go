@@ -12,13 +12,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces/interfacestest"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces/interfacestest"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 )
 
 // The same behavior is checked against the in-memory store and, when
-// FLOWALYZER_TEST_POSTGRES_URL is set, against PostgreSQL.
+// EDDYMETER_TEST_POSTGRES_URL is set, against PostgreSQL.
 
 // storeHarness is a store plus ways to add and delete the devices its
 // interfaces belong to.
@@ -50,9 +50,9 @@ const testSchema = "interfaces_test"
 
 func openTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	setup, err := postgres.Open(ctx, url)

@@ -11,7 +11,7 @@ import (
 // attribute's default (an empty string or 0). It returns the new SQL and the
 // names of the dictionaries it stubbed out, sorted.
 //
-// This lets reports run before Flowalyzer has created the dictionaries, with
+// This lets reports run before Eddymeter has created the dictionaries, with
 // the meaning an empty dictionary has: without an interface dictionary every
 // interface is unassigned (so direction is router or unknown), and without a
 // subnet dictionary no address has a label.

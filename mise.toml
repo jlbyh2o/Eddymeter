@@ -1,4 +1,4 @@
-# Toolchain and development tasks for Flowalyzer.
+# Toolchain and development tasks for Eddymeter.
 # Install everything with `mise install`, then list tasks with `mise tasks`.
 #
 # Machine-specific settings (ports, local overrides) belong in mise.local.toml,
@@ -14,10 +14,10 @@ golangci-lint = "2.15.0"
 # Development defaults. They match deploy/compose.dev.yaml with its default
 # ports; override them in mise.local.toml if you change those ports.
 [env]
-FLOWALYZER_POSTGRES_URL = "postgres://flowalyzer:flowalyzer@127.0.0.1:5432/flowalyzer?sslmode=disable"
-FLOWALYZER_CLICKHOUSE_URL = "clickhouse://flowalyzer:flowalyzer@127.0.0.1:9000/flowalyzer"
+EDDYMETER_POSTGRES_URL = "postgres://eddymeter:eddymeter@127.0.0.1:5432/eddymeter?sslmode=disable"
+EDDYMETER_CLICKHOUSE_URL = "clickhouse://eddymeter:eddymeter@127.0.0.1:9000/eddymeter"
 # Downloaded reference data (AS and country databases), kept out of git.
-FLOWALYZER_DATA_DIR = "{{config_root}}/.data"
+EDDYMETER_DATA_DIR = "{{config_root}}/.data"
 
 [tasks."web:install"]
 description = "Install web UI dependencies"
@@ -54,9 +54,9 @@ dir = "site"
 run = "pnpm build"
 
 [tasks.build]
-description = "Build the flowalyzer binary with the web UI embedded"
+description = "Build the eddymeter binary with the web UI embedded"
 depends = ["web:build"]
-run = "go build -tags webui -o bin/flowalyzer ./cmd/flowalyzer"
+run = "go build -tags webui -o bin/eddymeter ./cmd/eddymeter"
 
 [tasks."db:up"]
 description = "Start the development databases (PostgreSQL and ClickHouse)"
@@ -76,7 +76,7 @@ run = [
 [tasks.dev]
 description = "Run the Go service in development mode (use with web:dev)"
 depends = ["db:up"]
-run = "go run ./cmd/flowalyzer"
+run = "go run ./cmd/eddymeter"
 
 [tasks.test]
 description = "Run all tests"
@@ -85,7 +85,7 @@ depends = ["test:go", "test:web"]
 [tasks."test:go"]
 description = "Run Go tests, including database tests against the dev databases"
 depends = ["db:up"]
-env = { FLOWALYZER_TEST_POSTGRES_URL = "{{ env.FLOWALYZER_POSTGRES_URL }}", FLOWALYZER_TEST_CLICKHOUSE_URL = "{{ env.FLOWALYZER_CLICKHOUSE_URL }}" }
+env = { EDDYMETER_TEST_POSTGRES_URL = "{{ env.EDDYMETER_POSTGRES_URL }}", EDDYMETER_TEST_CLICKHOUSE_URL = "{{ env.EDDYMETER_CLICKHOUSE_URL }}" }
 run = "go test -race ./..."
 
 [tasks."test:web"]

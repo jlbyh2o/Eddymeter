@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Flowalyzer isn't working as expected.
+description: Something in Eddymeter isn't working as expected.
 labels: [bug]
 body:
   - type: markdown
@@ -28,14 +28,14 @@ body:
   - type: input
     id: version
     attributes:
-      label: Flowalyzer version
-      description: Shown in the web UI, or run `docker compose exec flowalyzer /flowalyzer version`.
+      label: Eddymeter version
+      description: Shown in the web UI, or run `docker compose exec eddymeter /eddymeter version`.
     validations:
       required: true
   - type: dropdown
     id: deployment
     attributes:
-      label: How is Flowalyzer deployed?
+      label: How is Eddymeter deployed?
       options:
         - Docker Compose (provided compose.yaml)
         - Docker Compose (customized)
@@ -52,7 +52,7 @@ body:
     id: logs
     attributes:
       label: Relevant logs
-      description: For example, the output of `docker compose logs flowalyzer`. Remove anything sensitive first.
+      description: For example, the output of `docker compose logs eddymeter`. Remove anything sensitive first.
       render: text
   - type: checkboxes
     id: checks

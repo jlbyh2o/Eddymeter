@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/explore"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/explore"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // rowsText describes a report's rows and totals, for comparing reports.

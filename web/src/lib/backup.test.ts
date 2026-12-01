@@ -13,10 +13,10 @@ describe("passphraseProblem", () => {
 
 describe("filenameFrom", () => {
   it("reads the file name from Content-Disposition", () => {
-    expect(filenameFrom('attachment; filename="flowalyzer-backup-2026-06-01.json"')).toBe(
-      "flowalyzer-backup-2026-06-01.json",
+    expect(filenameFrom('attachment; filename="eddymeter-backup-2026-06-01.json"')).toBe(
+      "eddymeter-backup-2026-06-01.json",
     );
-    expect(filenameFrom(null)).toBe("flowalyzer-backup.json");
+    expect(filenameFrom(null)).toBe("eddymeter-backup.json");
   });
 });
 

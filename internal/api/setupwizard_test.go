@@ -7,8 +7,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/settings/settingstest"
-	"github.com/jlbyh2o/Flowalyzer/internal/wizard"
+	"github.com/jlbyh2o/Eddymeter/internal/settings/settingstest"
+	"github.com/jlbyh2o/Eddymeter/internal/wizard"
 )
 
 func newWizardHandler(t *testing.T) (http.Handler, *wizard.Service) {

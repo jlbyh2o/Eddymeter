@@ -24,8 +24,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/explore"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/explore"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // ContentType is the media type of the files.
@@ -177,7 +177,7 @@ func Name(f query.Field, v explore.GroupValue) string {
 const stamp = "2006-01-02T1504Z"
 
 // SummaryFilename returns the file name of a summary, such as
-// flowalyzer-top-remote.as-2026-11-30T1100Z-2026-11-30T1200Z.csv.
+// eddymeter-top-remote.as-2026-11-30T1100Z-2026-11-30T1200Z.csv.
 func SummaryFilename(res *explore.Result) string {
 	what := "total"
 	if len(res.GroupBy) > 0 {
@@ -187,13 +187,13 @@ func SummaryFilename(res *explore.Result) string {
 		}
 		what = "top-" + strings.Join(fields, "_")
 	}
-	return "flowalyzer-" + what + "-" + res.From.UTC().Format(stamp) + "-" + res.To.UTC().Format(stamp) + ".csv"
+	return "eddymeter-" + what + "-" + res.From.UTC().Format(stamp) + "-" + res.To.UTC().Format(stamp) + ".csv"
 }
 
 // RecordsFilename returns the file name of a raw export, such as
-// flowalyzer-flows-2026-11-30T1100Z-2026-11-30T1200Z.csv.
+// eddymeter-flows-2026-11-30T1100Z-2026-11-30T1200Z.csv.
 func RecordsFilename(from, to time.Time) string {
-	return "flowalyzer-flows-" + from.UTC().Format(stamp) + "-" + to.UTC().Format(stamp) + ".csv"
+	return "eddymeter-flows-" + from.UTC().Format(stamp) + "-" + to.UTC().Format(stamp) + ".csv"
 }
 
 // ContentDisposition returns a Content-Disposition header value that

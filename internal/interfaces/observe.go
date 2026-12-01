@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
 )
 
 // observation is the traffic of one batch on one interface.

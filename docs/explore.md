@@ -10,7 +10,7 @@ dimensions you group by.
 ![Explore: traffic over time grouped by direction, with a table of totals](images/explore-dark.webp#gh-dark-mode-only)
 
 Everything on the page is in the URL, so you can bookmark a view or paste a
-link into a ticket or chat. To keep a view in Flowalyzer itself, save it
+link into a ticket or chat. To keep a view in Eddymeter itself, save it
 (see [Saved views](#saved-views)).
 
 ## Time range
@@ -25,7 +25,7 @@ custom range is entered in that time zone too.
 
 ### Resolution
 
-Flowalyzer keeps two kinds of flow data, and each report picks one
+Eddymeter keeps two kinds of flow data, and each report picks one
 automatically:
 
 - **Flow records**, one per record an exporter sent, kept for the flow
@@ -267,10 +267,10 @@ The export endpoints take the same settings as URL query parameters:
 (comma-separated or repeated), `metric`, `limit`, and `include_ignored`
 (`1` or `true`); the raw export ignores grouping, metric, and top N. The
 file name is in the `Content-Disposition` header, such as
-`flowalyzer-top-remote.as-2026-11-30T1100Z-2026-11-30T1200Z.csv`. A raw
-export sends the row limit in the `X-Flowalyzer-Row-Cap` header. Whether it
+`eddymeter-top-remote.as-2026-11-30T1100Z-2026-11-30T1200Z.csv`. A raw
+export sends the row limit in the `X-Eddymeter-Row-Cap` header. Whether it
 was cut short is known only at the end, so it comes as HTTP trailers:
-`X-Flowalyzer-Rows` (the number of records sent) and `X-Flowalyzer-Capped`
+`X-Eddymeter-Rows` (the number of records sent) and `X-Eddymeter-Capped`
 (`true` if more records matched). The file itself has no marker line, so it
 stays valid CSV. A request that is invalid, or a query that fails before any
 data is sent, gets a JSON error as for reports; if the query fails partway,

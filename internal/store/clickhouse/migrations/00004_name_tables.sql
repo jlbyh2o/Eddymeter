@@ -4,11 +4,11 @@
 -- (dict_devices, dict_interfaces, dict_subnets, dict_labels, dict_as_names)
 -- that queries read at query time, so a rename also applies to past flows.
 --
--- Flowalyzer fills these tables; ClickHouse never connects to PostgreSQL.
+-- Eddymeter fills these tables; ClickHouse never connects to PostgreSQL.
 -- Each sync writes the full contents to the matching _staging table and
 -- swaps the two with EXCHANGE TABLES, so the dictionaries never read a
 -- half-written table. The dictionaries themselves are created by
--- Flowalyzer at startup, not here, because their source must name the
+-- Eddymeter at startup, not here, because their source must name the
 -- ClickHouse user and password, which don't belong in a migration.
 --
 -- MergeTree rather than Memory, so the names survive a ClickHouse restart.

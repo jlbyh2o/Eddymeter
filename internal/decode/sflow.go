@@ -6,14 +6,14 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
 )
 
 // sFlow v5 datagrams (https://sflow.org/sflow_version_5.txt) are decoded
 // here rather than with GoFlow2's sFlow package: GoFlow2 sizes some slices
 // from untrusted counts in the datagram and rejects a whole datagram for an
 // unknown sample format, which the sFlow specification says collectors must
-// skip. Flowalyzer needs only flow samples and a few record types, which
+// skip. Eddymeter needs only flow samples and a few record types, which
 // this decoder reads in place, without allocating.
 //
 // sFlow structures are XDR (RFC 4506): big-endian 32-bit words, with opaque

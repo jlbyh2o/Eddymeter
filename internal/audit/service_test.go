@@ -9,8 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
-	"github.com/jlbyh2o/Flowalyzer/internal/audit/audittest"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/audit/audittest"
 )
 
 func TestMemoryStore(t *testing.T) {

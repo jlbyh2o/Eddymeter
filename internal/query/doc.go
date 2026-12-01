@@ -1,4 +1,4 @@
-// Package query implements Flowalyzer's filter language: a lexer and
+// Package query implements Eddymeter's filter language: a lexer and
 // recursive-descent parser that turn filter text into an AST, a checker that
 // type-checks the AST against the field catalog and resolves friendly names
 // (AS names, countries, services, devices, interfaces, subnet labels) to

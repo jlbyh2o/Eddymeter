@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea or improvement for Flowalyzer.
+description: Suggest an idea or improvement for Eddymeter.
 labels: [enhancement]
 body:
   - type: textarea
@@ -23,7 +23,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [roadmap](https://github.com/jlbyh2o/Flowalyzer/blob/master/ROADMAP.md)
+        Check the [roadmap](https://github.com/jlbyh2o/Eddymeter/blob/master/ROADMAP.md)
         first; your idea may already be planned. Alerting and email are
         currently out of scope.
   - type: checkboxes

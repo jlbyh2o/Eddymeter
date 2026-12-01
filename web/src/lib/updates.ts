@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { apiFetch } from "./api";
 
-/** A published Flowalyzer release. */
+/** A published Eddymeter release. */
 export interface Release {
   /** Semantic version, such as "1.3.0". */
   version: string;
@@ -39,7 +39,7 @@ export const updateStatusQueryOptions = queryOptions({
 });
 
 /** The localStorage key holding the release version an admin dismissed. */
-export const DISMISSED_UPDATE_KEY = "flowalyzer-dismissed-update";
+export const DISMISSED_UPDATE_KEY = "eddymeter-dismissed-update";
 
 /** Reports whether the notice for version was dismissed in this browser. */
 export function isUpdateDismissed(version: string): boolean {

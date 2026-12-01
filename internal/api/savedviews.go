@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/savedviews"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/savedviews"
 )
 
 // WithSavedViews adds the saved Explore view API. Every signed-in user can

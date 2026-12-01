@@ -4,7 +4,7 @@ Two-factor authentication (2FA) adds a second step to signing in: after the
 password, you enter a 6-digit code from an authenticator app on your phone.
 Someone who learns your password still can't sign in without the phone.
 
-Flowalyzer uses standard time-based one-time passwords (TOTP, RFC 6238), so
+Eddymeter uses standard time-based one-time passwords (TOTP, RFC 6238), so
 any authenticator app works, such as Google Authenticator, Microsoft
 Authenticator, 1Password, Bitwarden, or Aegis.
 
@@ -68,11 +68,11 @@ requirement can't lock you out.
 
 If the only admin loses both their phone and their recovery codes, reset
 their two-factor from the server. With the Docker Compose installation, run
-this in the directory with Flowalyzer's `compose.yaml`, replacing `admin`
+this in the directory with Eddymeter's `compose.yaml`, replacing `admin`
 with the username:
 
 ```sh
-docker compose exec flowalyzer /flowalyzer admin reset-two-factor admin
+docker compose exec eddymeter /eddymeter admin reset-two-factor admin
 ```
 
 The admin is signed out everywhere and can sign in with their password
@@ -85,8 +85,8 @@ for this and for a forgotten password.
 
 Each user's TOTP key is encrypted with AES-256-GCM before it is stored in
 PostgreSQL. The encryption key is generated on first start and kept in the
-file `secret.key` in the data directory (`FLOWALYZER_DATA_DIR`, by default
-`/var/lib/flowalyzer`; a volume in the Docker Compose installation), so a copy
+file `secret.key` in the data directory (`EDDYMETER_DATA_DIR`, by default
+`/var/lib/eddymeter`; a volume in the Docker Compose installation), so a copy
 of the database alone does not reveal the keys. Recovery codes are stored
 only as SHA-256 hashes.
 

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { exporterSetupQueryOptions } from "@/lib/exporter-setup";
 
 /**
- * General instructions for exporters Flowalyzer has no helper for: where to
+ * General instructions for exporters Eddymeter has no helper for: where to
  * send flows and which settings work well.
  */
 export function GenericExporterGuidance() {
@@ -71,7 +71,7 @@ export function GenericExporterGuidance() {
         <li>
           For sFlow, sample ingress traffic on the ports you want to see, about 1 in 1,000 packets
           on 1 Gb/s ports and 1 in 10,000 on 10 Gb/s ports (more often on quiet networks, such as 1
-          in 256). Flowalyzer scales the samples by the sampling rate.
+          in 256). Eddymeter scales the samples by the sampling rate.
         </li>
         <li>
           Point the device at one address and port only; sending the same flows twice doubles the

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/wizard"
+	"github.com/jlbyh2o/Eddymeter/internal/wizard"
 )
 
 // WithSetupWizard adds the first-run setup wizard's API. The progress

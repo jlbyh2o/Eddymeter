@@ -10,22 +10,22 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/auth/authtest"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/auth/authtest"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 )
 
 // The same behavior is checked against the in-memory store and, when
-// FLOWALYZER_TEST_POSTGRES_URL is set, against PostgreSQL.
+// EDDYMETER_TEST_POSTGRES_URL is set, against PostgreSQL.
 
 func TestMemoryStore(t *testing.T) {
 	testStore(t, func(*testing.T) auth.Store { return authtest.NewStore() })
 }
 
 func TestPostgresStore(t *testing.T) {
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	pool, err := postgres.Open(ctx, url)

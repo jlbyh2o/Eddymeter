@@ -18,30 +18,30 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/api"
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/backup"
-	"github.com/jlbyh2o/Flowalyzer/internal/config"
-	"github.com/jlbyh2o/Flowalyzer/internal/explore"
-	"github.com/jlbyh2o/Flowalyzer/internal/health"
-	"github.com/jlbyh2o/Flowalyzer/internal/labels"
-	"github.com/jlbyh2o/Flowalyzer/internal/namesync"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
-	"github.com/jlbyh2o/Flowalyzer/internal/savedviews"
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
-	"github.com/jlbyh2o/Flowalyzer/internal/storage"
-	"github.com/jlbyh2o/Flowalyzer/internal/store"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
-	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
-	"github.com/jlbyh2o/Flowalyzer/internal/updates"
-	"github.com/jlbyh2o/Flowalyzer/internal/version"
-	"github.com/jlbyh2o/Flowalyzer/internal/webui"
-	"github.com/jlbyh2o/Flowalyzer/internal/wizard"
+	"github.com/jlbyh2o/Eddymeter/internal/api"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/backup"
+	"github.com/jlbyh2o/Eddymeter/internal/config"
+	"github.com/jlbyh2o/Eddymeter/internal/explore"
+	"github.com/jlbyh2o/Eddymeter/internal/health"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/namesync"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata"
+	"github.com/jlbyh2o/Eddymeter/internal/savedviews"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/storage"
+	"github.com/jlbyh2o/Eddymeter/internal/store"
+	"github.com/jlbyh2o/Eddymeter/internal/store/clickhouse"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/tlscert"
+	"github.com/jlbyh2o/Eddymeter/internal/updates"
+	"github.com/jlbyh2o/Eddymeter/internal/version"
+	"github.com/jlbyh2o/Eddymeter/internal/webui"
+	"github.com/jlbyh2o/Eddymeter/internal/wizard"
 )
 
 const (
@@ -58,7 +58,7 @@ func serve() error {
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	slog.SetDefault(logger)
-	logger.Info("flowalyzer starting", slog.String("version", version.Version))
+	logger.Info("eddymeter starting", slog.String("version", version.Version))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -163,7 +163,7 @@ func serve() error {
 	go auditLog.Run(ctx)
 
 	// Flow collection starts before the web server. A UDP port from
-	// FLOWALYZER_FLOW_ADDRS that is already in use stops startup with a
+	// EDDYMETER_FLOW_ADDRS that is already in use stops startup with a
 	// clear error; one from the settings is reported on the Settings page.
 	knownPort := func(protocol uint8, port uint16) bool {
 		_, ok := refs.IANA().Service(protocol, port)
@@ -352,7 +352,7 @@ func serve() error {
 		go func() { serveErr <- httpServer.Serve(httpListener) }()
 		attrs = append(attrs, slog.String("http_redirect", httpListener.Addr().String()))
 	}
-	logger.Info("flowalyzer started", attrs...)
+	logger.Info("eddymeter started", attrs...)
 
 	var runErr error
 	select {

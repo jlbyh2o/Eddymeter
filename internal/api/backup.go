@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
-	"github.com/jlbyh2o/Flowalyzer/internal/backup"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/backup"
 )
 
 // Backups writes and restores configuration backups. *backup.Service
@@ -39,7 +39,7 @@ const restoreReadTimeout = 5 * time.Minute
 // Both check the backup and return its summary; /api/setup/restore then
 // restores it, after which the user signs in with an account from it:
 //
-//	{"summary": {"version": 1, "flowalyzer_version": "1.2.0", "created_at": "...",
+//	{"summary": {"version": 1, "eddymeter_version": "1.2.0", "created_at": "...",
 //	  "users": 2, "admins": 1, "devices": 3, "interfaces": 24, "snmp_devices": 1,
 //	  "subnet_labels": 5, "saved_views": 4, "tls_certificate": true,
 //	  "organization_name": "Example"}}
@@ -70,7 +70,7 @@ func handleCreateBackup(logger *slog.Logger, backups Backups) http.HandlerFunc {
 			return
 		}
 		recordAudit(r, "backup.download", noTarget, "Downloaded a configuration backup (%s)", backupCounts(summary))
-		name := "flowalyzer-backup-" + summary.CreatedAt.Format("2006-01-02") + ".json"
+		name := "eddymeter-backup-" + summary.CreatedAt.Format("2006-01-02") + ".json"
 		h := w.Header()
 		h.Set("Content-Type", "application/json")
 		h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
@@ -126,8 +126,8 @@ func handleRestore(logger *slog.Logger, rt *router, backups Backups, restore boo
 			return
 		}
 		recordAuditAs(r, audit.Actor{}, "restore.complete", noTarget,
-			"Restored the configuration from a backup made %s by Flowalyzer %s (%s)",
-			summary.CreatedAt.Format("2006-01-02 15:04 MST"), summary.FlowalyzerVersion, backupCounts(summary))
+			"Restored the configuration from a backup made %s by Eddymeter %s (%s)",
+			summary.CreatedAt.Format("2006-01-02 15:04 MST"), summary.EddymeterVersion, backupCounts(summary))
 		writeJSON(w, http.StatusOK, restoreResponse{Summary: summary})
 	}
 }

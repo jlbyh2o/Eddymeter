@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
 )
 
 var docAddr = netip.MustParseAddr("192.0.2.2")
@@ -69,7 +69,7 @@ func TestMikroTikSNMPScriptPlaceholders(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !script.Placeholders || !strings.Contains(script.Setup, PlaceholderPrivKey) ||
-		strings.Contains(script.Setup, PlaceholderAuthKey) || !strings.Contains(script.Setup, "name=\"flowalyzer\"") {
+		strings.Contains(script.Setup, PlaceholderAuthKey) || !strings.Contains(script.Setup, "name=\"eddymeter\"") {
 		t.Errorf("Setup = %q, placeholders %v", script.Setup, script.Placeholders)
 	}
 	script, err = MikroTikSNMPScript(MikroTikSNMPOptions{Addr: docAddr, Credentials: snmp.Credentials{

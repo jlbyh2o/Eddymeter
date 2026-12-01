@@ -48,10 +48,10 @@ describe("BackupSettings", () => {
   it("downloads the backup", async () => {
     const fetchMock = vi.fn(
       async () =>
-        new Response('{"format":"flowalyzer-config-backup"}', {
+        new Response('{"format":"eddymeter-config-backup"}', {
           headers: {
             "Content-Type": "application/json",
-            "Content-Disposition": 'attachment; filename="flowalyzer-backup-2026-06-01.json"',
+            "Content-Disposition": 'attachment; filename="eddymeter-backup-2026-06-01.json"',
           },
         }),
     );
@@ -65,7 +65,7 @@ describe("BackupSettings", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
       this: HTMLAnchorElement,
     ) {
-      expect(this.download).toBe("flowalyzer-backup-2026-06-01.json");
+      expect(this.download).toBe("eddymeter-backup-2026-06-01.json");
       expect(this.href).toBe("blob:backup");
     });
     const form = renderBackup();

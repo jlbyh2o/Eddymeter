@@ -38,7 +38,7 @@ function LoginPage() {
       description={
         search.restored
           ? "The configuration backup was restored. Sign in with an account from the backup."
-          : "Sign in to your Flowalyzer account."
+          : "Sign in to your Eddymeter account."
       }
     >
       <LoginForm

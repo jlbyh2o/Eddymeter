@@ -36,7 +36,17 @@ const (
 	kdfArgon2id   = "argon2id"
 	cipherAES256G = "aes-256-gcm"
 	saltBytes     = 16
-	keyCheckLabel = "flowalyzer config backup key check"
+	keyCheckLabel = "eddymeter config backup key check"
+)
+
+// The project was called Flowalyzer before its first release. Version 1
+// backups made under that name carry it in the format identifier, the
+// version member (see file.LegacyVersion), and the key check label, all of
+// which the passphrase authenticates. Restore still reads them, so an
+// install set up under the old name can move over by backup and restore.
+const (
+	legacyFormat        = "flowalyzer-config-backup"
+	legacyKeyCheckLabel = "flowalyzer config backup key check"
 )
 
 // kdfParams are the Argon2id parameters new backups use: those of RFC 9106's
@@ -78,7 +88,7 @@ type keys struct {
 	check []byte
 }
 
-func deriveKeys(passphrase string, enc encryption) (keys, error) {
+func deriveKeys(passphrase string, enc encryption, label string) (keys, error) {
 	raw := argon2.IDKey([]byte(passphrase), enc.Salt, enc.Iterations, enc.MemoryKiB, enc.Parallelism, 64)
 	block, err := aes.NewCipher(raw[:32])
 	if err != nil {
@@ -89,15 +99,15 @@ func deriveKeys(passphrase string, enc encryption) (keys, error) {
 		return keys{}, err
 	}
 	mac := hmac.New(sha256.New, raw[32:])
-	mac.Write([]byte(keyCheckLabel))
+	mac.Write([]byte(label))
 	return keys{aead: aead, check: mac.Sum(nil)}, nil
 }
 
 // header is the part of a backup that is read before decrypting it.
 type header struct {
-	Version           int
-	FlowalyzerVersion string
-	CreatedAt         time.Time
+	Version          int
+	EddymeterVersion string
+	CreatedAt        time.Time
 }
 
 // associatedData binds the encrypted secrets to the header and the data, so
@@ -107,19 +117,29 @@ func associatedData(f *file) []byte {
 	var compact bytes.Buffer
 	_ = json.Compact(&compact, f.Data) // f.Data was decoded as JSON, so it is valid.
 	sum := sha256.Sum256(compact.Bytes())
+	if f.Format == legacyFormat {
+		ad, _ := json.Marshal(struct {
+			Format     string `json:"format"`
+			Version    int    `json:"version"`
+			AppVersion string `json:"flowalyzer_version"`
+			CreatedAt  string `json:"created_at"`
+			DataSHA256 string `json:"data_sha256"`
+		}{f.Format, f.Version, f.LegacyVersion, f.CreatedAt, hex.EncodeToString(sum[:])})
+		return ad
+	}
 	ad, _ := json.Marshal(struct {
-		Format            string `json:"format"`
-		Version           int    `json:"version"`
-		FlowalyzerVersion string `json:"flowalyzer_version"`
-		CreatedAt         string `json:"created_at"`
-		DataSHA256        string `json:"data_sha256"`
-	}{f.Format, f.Version, f.FlowalyzerVersion, f.CreatedAt, hex.EncodeToString(sum[:])})
+		Format           string `json:"format"`
+		Version          int    `json:"version"`
+		EddymeterVersion string `json:"eddymeter_version"`
+		CreatedAt        string `json:"created_at"`
+		DataSHA256       string `json:"data_sha256"`
+	}{f.Format, f.Version, f.EddymeterVersion, f.CreatedAt, hex.EncodeToString(sum[:])})
 	return ad
 }
 
 // seal encrypts the backup's data and secrets under passphrase and returns
 // the file.
-func seal(data *Data, sec *Secrets, passphrase, flowalyzerVersion string, now time.Time) ([]byte, error) {
+func seal(data *Data, sec *Secrets, passphrase, eddymeterVersion string, now time.Time) ([]byte, error) {
 	if err := CheckPassphrase(passphrase); err != nil {
 		return nil, err
 	}
@@ -142,19 +162,19 @@ func seal(data *Data, sec *Secrets, passphrase, flowalyzerVersion string, now ti
 	if _, err := rand.Read(enc.Salt); err != nil {
 		return nil, err
 	}
-	k, err := deriveKeys(passphrase, enc)
+	k, err := deriveKeys(passphrase, enc, keyCheckLabel)
 	if err != nil {
 		return nil, err
 	}
 	enc.KeyCheck = k.check
 
 	f := file{
-		Format:            Format,
-		Version:           Version,
-		FlowalyzerVersion: flowalyzerVersion,
-		CreatedAt:         now.UTC().Format(time.RFC3339),
-		Encryption:        enc,
-		Data:              dataJSON,
+		Format:           Format,
+		Version:          Version,
+		EddymeterVersion: eddymeterVersion,
+		CreatedAt:        now.UTC().Format(time.RFC3339),
+		Encryption:       enc,
+		Data:             dataJSON,
 	}
 	nonce := make([]byte, k.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
@@ -178,16 +198,26 @@ func open(raw []byte, passphrase string) (header, *Data, *Secrets, error) {
 	}
 	var f file
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	if err := dec.Decode(&f); err != nil || f.Format != Format {
-		return header{}, nil, nil, invalid("This is not a Flowalyzer configuration backup.")
+	if err := dec.Decode(&f); err != nil {
+		return header{}, nil, nil, invalid("This is not an Eddymeter configuration backup.")
+	}
+	label := keyCheckLabel
+	switch {
+	case f.Format == Format:
+		f.LegacyVersion = ""
+	case f.Format == legacyFormat && f.Version == 1:
+		f.EddymeterVersion = f.LegacyVersion
+		label = legacyKeyCheckLabel
+	default:
+		return header{}, nil, nil, invalid("This is not an Eddymeter configuration backup.")
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return header{}, nil, nil, invalid("This is not a Flowalyzer configuration backup.")
+		return header{}, nil, nil, invalid("This is not an Eddymeter configuration backup.")
 	}
 	if f.Version > Version {
 		return header{}, nil, nil, invalid(
-			"This backup was made by a newer version of Flowalyzer (%s, backup format %d); this version reads formats up to %d. Upgrade Flowalyzer, then restore it.",
-			orUnknown(f.FlowalyzerVersion), f.Version, Version)
+			"This backup was made by a newer version of Eddymeter (%s, backup format %d); this version reads formats up to %d. Upgrade Eddymeter, then restore it.",
+			orUnknown(f.EddymeterVersion), f.Version, Version)
 	}
 	if f.Version < 1 {
 		return header{}, nil, nil, invalid("The backup's format version (%d) is not valid.", f.Version)
@@ -196,12 +226,12 @@ func open(raw []byte, passphrase string) (header, *Data, *Secrets, error) {
 	if err != nil {
 		return header{}, nil, nil, ErrTampered
 	}
-	h := header{Version: f.Version, FlowalyzerVersion: f.FlowalyzerVersion, CreatedAt: created.UTC()}
+	h := header{Version: f.Version, EddymeterVersion: f.EddymeterVersion, CreatedAt: created.UTC()}
 
 	enc := f.Encryption
 	switch {
 	case enc.KDF != kdfArgon2id || enc.Cipher != cipherAES256G:
-		return header{}, nil, nil, invalid("The backup is encrypted in a way this version of Flowalyzer doesn't support.")
+		return header{}, nil, nil, invalid("The backup is encrypted in a way this version of Eddymeter doesn't support.")
 	case len(enc.Salt) < 8 || len(enc.Salt) > 64 || len(enc.KeyCheck) != sha256.Size,
 		enc.MemoryKiB < minMemoryKiB || enc.MemoryKiB > maxMemoryKiB,
 		enc.Iterations < 1 || enc.Iterations > maxIterations,
@@ -211,7 +241,7 @@ func open(raw []byte, passphrase string) (header, *Data, *Secrets, error) {
 	if passphrase == "" || len(passphrase) > MaxPassphraseLength {
 		return header{}, nil, nil, ErrWrongPassphrase
 	}
-	k, err := deriveKeys(passphrase, enc)
+	k, err := deriveKeys(passphrase, enc, label)
 	if err != nil {
 		return header{}, nil, nil, err
 	}

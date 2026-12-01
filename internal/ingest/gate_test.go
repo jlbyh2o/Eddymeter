@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
 )
 
 // fakeTable is a DeviceTable backed by a map.

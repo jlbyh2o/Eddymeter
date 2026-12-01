@@ -78,7 +78,7 @@ function MikroTikSetupForm({ server }: { server: ExporterSetup }) {
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
         <div className="grid gap-2">
-          <Label htmlFor="mikrotik-address">Flowalyzer address</Label>
+          <Label htmlFor="mikrotik-address">Eddymeter address</Label>
           {typing ? (
             <Input
               id="mikrotik-address"
@@ -147,12 +147,12 @@ function MikroTikSetupForm({ server }: { server: ExporterSetup }) {
       </div>
 
       {port === 0 && (
-        <FormError message="Flowalyzer isn't listening for flows on any port. Check the collector settings." />
+        <FormError message="Eddymeter isn't listening for flows on any port. Check the collector settings." />
       )}
       {!stale && <FormError message={errorText(commands.error)} />}
       {commands.data && !commands.data.listening && !stale && (
         <FormError
-          message={`Flowalyzer isn't receiving flows on ${commands.data.address} port ${commands.data.port}. Check that the router can reach this address.`}
+          message={`Eddymeter isn't receiving flows on ${commands.data.address} port ${commands.data.port}. Check that the router can reach this address.`}
         />
       )}
 
@@ -210,7 +210,7 @@ function WhyTheseSettings({
       </li>
       <li>
         The commands first remove any target that already points at this address on one of
-        Flowalyzer's ports, so pasting them twice or switching ports doesn't make the router send
+        Eddymeter's ports, so pasting them twice or switching ports doesn't make the router send
         every flow twice. Targets for other collectors are left alone.
       </li>
       <li>

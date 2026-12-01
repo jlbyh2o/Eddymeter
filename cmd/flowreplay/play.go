@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/capture"
-	"github.com/jlbyh2o/Flowalyzer/internal/replay"
+	"github.com/jlbyh2o/Eddymeter/internal/capture"
+	"github.com/jlbyh2o/Eddymeter/internal/replay"
 )
 
 // play sends the packets in a capture to a collector.

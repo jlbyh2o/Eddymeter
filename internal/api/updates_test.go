@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/updates"
+	"github.com/jlbyh2o/Eddymeter/internal/updates"
 )
 
 // setupWithOptions returns signed-in admin and viewer clients for a handler
@@ -51,7 +51,7 @@ func TestUpdatesAPI(t *testing.T) {
 	st = updates.Status{
 		Enabled: true, Current: "1.2.3", UpdateAvailable: true, CheckedAt: checked,
 		Latest: &updates.Release{Version: "1.3.0", Tag: "v1.3.0",
-			URL: "https://github.com/jlbyh2o/Flowalyzer/releases/tag/v1.3.0", PublishedAt: published},
+			URL: "https://github.com/jlbyh2o/Eddymeter/releases/tag/v1.3.0", PublishedAt: published},
 	}
 	got := decode[updateStatusJSON](t, admin.do(http.MethodGet, "/api/updates", ""))
 	if !got.UpdateAvailable || got.LatestRelease == nil || got.LatestRelease.Version != "1.3.0" ||

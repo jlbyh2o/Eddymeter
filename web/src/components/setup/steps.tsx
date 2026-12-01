@@ -105,7 +105,7 @@ export function WelcomeStep({ onNext, onRestored }: StepProps & { onRestored?: (
   return (
     <div className="space-y-6">
       <p className="text-muted-foreground">
-        Flowalyzer collects NetFlow and IPFIX from your routers and shows who uses your network and
+        Eddymeter collects NetFlow and IPFIX from your routers and shows who uses your network and
         how. This wizard takes a few minutes: you create an admin account, choose a few settings,
         and connect your first router. Everything can be changed later in Settings.
       </p>
@@ -115,7 +115,7 @@ export function WelcomeStep({ onNext, onRestored }: StepProps & { onRestored?: (
             <div className="space-y-1">
               <CardTitle>System check</CardTitle>
               <CardDescription>
-                Flowalyzer needs both databases, at least 4 GiB of memory (8 GiB recommended), and
+                Eddymeter needs both databases, at least 4 GiB of memory (8 GiB recommended), and
                 disk space for flow data.
               </CardDescription>
             </div>
@@ -191,9 +191,9 @@ export function WelcomeStep({ onNext, onRestored }: StepProps & { onRestored?: (
         nextDisabled={blocked}
         note={
           data && blocked
-            ? "Flowalyzer can't continue until both databases are reachable."
+            ? "Eddymeter can't continue until both databases are reachable."
             : data?.status === "warning" || data?.status === "failed"
-              ? "You can continue, but Flowalyzer may be slow or run out of space."
+              ? "You can continue, but Eddymeter may be slow or run out of space."
               : undefined
         }
       />
@@ -330,10 +330,10 @@ export function ReferenceDataStep({ onBack, onNext, unsaved }: StepProps) {
           </div>
         ) : status.isSuccess && offline ? (
           <InternetRequiredNotice>
-            Flowalyzer couldn't download its IP database, so AS numbers, network names, and
-            countries show as unknown. Flows are still collected and everything else works. The
-            download is retried automatically, or use <strong>Check for updates now</strong> once
-            this server can reach the internet.
+            Eddymeter couldn't download its IP database, so AS numbers, network names, and countries
+            show as unknown. Flows are still collected and everything else works. The download is
+            retried automatically, or use <strong>Check for updates now</strong> once this server
+            can reach the internet.
           </InternetRequiredNotice>
         ) : status.isSuccess && downloading ? (
           <Waiting>Downloading reference data…</Waiting>
@@ -383,9 +383,9 @@ export function DeviceStep({ onBack, onNext }: StepProps) {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Point a router at Flowalyzer</CardTitle>
+          <CardTitle>Point a router at Eddymeter</CardTitle>
           <CardDescription>
-            Configure your router to send flows to this server. For a MikroTik router, Flowalyzer
+            Configure your router to send flows to this server. For a MikroTik router, Eddymeter
             writes the commands for you.
           </CardDescription>
         </CardHeader>
@@ -440,7 +440,7 @@ export function DeviceStep({ onBack, onNext }: StepProps) {
                 onSkip: () => onNext({ skipped: true }),
                 warning: (
                   <>
-                    Without an approved device, Flowalyzer has no traffic to show. You can add one
+                    Without an approved device, Eddymeter has no traffic to show. You can add one
                     later on the Devices page, or finish this step from the banner at the top of
                     every page.
                   </>
@@ -471,13 +471,13 @@ export function InterfacesStep({ onBack, onNext }: StepProps) {
     <div className="space-y-6">
       <div className="space-y-2 text-sm">
         <p>
-          Flowalyzer works out which way traffic goes from the <strong>role</strong> of each
+          Eddymeter works out which way traffic goes from the <strong>role</strong> of each
           interface it crosses: <strong>WAN</strong> faces the internet, <strong>LAN</strong> faces
           your own networks, and <strong>Ignore</strong> leaves an interface's traffic out.
         </p>
         <p className="text-muted-foreground">
           Roles decide what counts as downloads and uploads, which hosts are yours, and which
-          traffic is internal, so totals are only right once every interface has one. Flowalyzer
+          traffic is internal, so totals are only right once every interface has one. Eddymeter
           suggests roles from interface names and traffic; check them and accept or change them. You
           can change roles later on each device's page, and reports follow, including past ones.
         </p>
@@ -545,7 +545,7 @@ export function DoneStep({
 
   return (
     <div className="space-y-6">
-      <p>Flowalyzer is ready. Here is what you set up:</p>
+      <p>Eddymeter is ready. Here is what you set up:</p>
       {s && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
           <dt className="text-muted-foreground">Organization</dt>

@@ -88,7 +88,7 @@ describe("theme", () => {
 
   it("restores the saved choice on the next page load", async () => {
     mockColorScheme(false);
-    localStorage.setItem("flowalyzer-theme", "dark");
+    localStorage.setItem("eddymeter-theme", "dark");
     const theme = await loadTheme();
     theme.initTheme();
     expect(theme.getTheme()).toBe("dark");
@@ -97,7 +97,7 @@ describe("theme", () => {
 
   it("ignores an unknown saved value", async () => {
     mockColorScheme(false);
-    localStorage.setItem("flowalyzer-theme", "sepia");
+    localStorage.setItem("eddymeter-theme", "sepia");
     const theme = await loadTheme();
     expect(theme.getTheme()).toBe("system");
   });
@@ -119,11 +119,11 @@ describe("theme-init.js", () => {
 
   it("applies the saved choice", () => {
     mockColorScheme(false);
-    localStorage.setItem("flowalyzer-theme", "dark");
+    localStorage.setItem("eddymeter-theme", "dark");
     run();
     expect(root).toHaveClass("dark");
 
-    localStorage.setItem("flowalyzer-theme", "light");
+    localStorage.setItem("eddymeter-theme", "light");
     mockColorScheme(true);
     run();
     expect(root).not.toHaveClass("dark");

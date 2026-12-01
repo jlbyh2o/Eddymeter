@@ -13,9 +13,9 @@ import (
 // databases with `mise run db:up`; the mise environment sets the URL.
 func testURL(t *testing.T) string {
 	t.Helper()
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	return url
 }

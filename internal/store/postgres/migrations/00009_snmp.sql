@@ -1,7 +1,7 @@
 -- +goose Up
 -- Optional SNMP polling of each device's interface names, descriptions, and
 -- speeds. Secrets (the v2c community and the v3 keys) are encrypted by
--- Flowalyzer with a key kept outside the database; NULL means not set.
+-- Eddymeter with a key kept outside the database; NULL means not set.
 CREATE TABLE device_snmp (
     device_id      integer PRIMARY KEY REFERENCES devices (id) ON DELETE CASCADE,
     enabled        boolean NOT NULL DEFAULT false,

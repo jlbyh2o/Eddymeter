@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
+	"github.com/jlbyh2o/Eddymeter/internal/tlscert"
 )
 
 type memoryCertStore struct {
@@ -93,7 +93,7 @@ func TestTLSCertificateUploadAndRevert(t *testing.T) {
 
 	// httptest requests are for example.com, which this certificate covers.
 	body := decode[tlsCertificateResponse](t, admin.do(http.MethodPut, "/api/tls-certificate", uploadBody(t, "example.com")))
-	if body.Certificate.SelfSigned || body.Certificate.Subject != "CN=example.com,O=Flowalyzer self-signed" ||
+	if body.Certificate.SelfSigned || body.Certificate.Subject != "CN=example.com,O=Eddymeter self-signed" ||
 		strings.Join(body.Certificate.DNSNames, ",") != "example.com" || len(body.Warnings) != 0 {
 		t.Errorf("upload = %+v", body)
 	}
@@ -142,12 +142,12 @@ func TestTLSCertificateUploadErrors(t *testing.T) {
 
 func TestRequestHost(t *testing.T) {
 	for host, want := range map[string]string{
-		"example.com":         "example.com",
-		"example.com:8443":    "example.com",
-		"192.0.2.1:8443":      "192.0.2.1",
-		"[2001:db8::1]:8443":  "2001:db8::1",
-		"[2001:db8::1]":       "2001:db8::1",
-		"flowalyzer.example.": "flowalyzer.example",
+		"example.com":        "example.com",
+		"example.com:8443":   "example.com",
+		"192.0.2.1:8443":     "192.0.2.1",
+		"[2001:db8::1]:8443": "2001:db8::1",
+		"[2001:db8::1]":      "2001:db8::1",
+		"eddymeter.example.": "eddymeter.example",
 	} {
 		r, _ := http.NewRequest(http.MethodGet, "/", nil)
 		r.Host = host

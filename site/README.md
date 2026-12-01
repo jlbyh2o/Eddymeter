@@ -1,7 +1,7 @@
 # Documentation site
 
 This directory builds the Markdown in [`../docs`](../docs/README.md) into the
-documentation site at <https://jlbyh2o.github.io/Flowalyzer/>, using
+documentation site at <https://jlbyh2o.github.io/Eddymeter/>, using
 [Docusaurus](https://docusaurus.io/). The pages themselves live in `docs/`;
 only the site's configuration is here.
 

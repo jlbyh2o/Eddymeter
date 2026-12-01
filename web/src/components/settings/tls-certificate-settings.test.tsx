@@ -15,9 +15,9 @@ const fingerprint = Array.from({ length: 32 }, (_, i) =>
 function certificate(overrides: Partial<TLSCertificateInfo> = {}): TLSCertificateResponse {
   return {
     certificate: {
-      subject: "CN=flowalyzer,O=Flowalyzer self-signed",
-      issuer: "CN=flowalyzer,O=Flowalyzer self-signed",
-      dns_names: ["flowalyzer", "localhost"],
+      subject: "CN=eddymeter,O=Eddymeter self-signed",
+      issuer: "CN=eddymeter,O=Eddymeter self-signed",
+      dns_names: ["eddymeter", "localhost"],
       ip_addresses: ["192.0.2.5", "::1"],
       not_before: "2026-06-01T12:00:00Z",
       not_after: "2027-07-03T12:00:00Z",
@@ -78,8 +78,8 @@ describe("TLSCertificateSettings", () => {
     renderSettings(false);
 
     expect(await screen.findByText("Self-signed")).toBeInTheDocument();
-    expect(screen.getAllByText("CN=flowalyzer,O=Flowalyzer self-signed")).toHaveLength(2);
-    expect(screen.getByText("flowalyzer, localhost, 192.0.2.5, ::1")).toBeInTheDocument();
+    expect(screen.getAllByText("CN=eddymeter,O=Eddymeter self-signed")).toHaveLength(2);
+    expect(screen.getByText("eddymeter, localhost, 192.0.2.5, ::1")).toBeInTheDocument();
     expect(screen.getByText(fingerprint)).toBeInTheDocument();
     expect(screen.getByText("SHA-256 fingerprint")).toBeInTheDocument();
     // Viewers can't change it.

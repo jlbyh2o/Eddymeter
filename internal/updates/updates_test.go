@@ -58,7 +58,7 @@ func (s *releaseServer) lastRequest() *http.Request {
 }
 
 func release(tag string) string {
-	return `{"tag_name":"` + tag + `","html_url":"https://github.com/jlbyh2o/Flowalyzer/releases/tag/` + tag +
+	return `{"tag_name":"` + tag + `","html_url":"https://github.com/jlbyh2o/Eddymeter/releases/tag/` + tag +
 		`","published_at":"2026-11-20T15:04:05Z","draft":false,"prerelease":false,"assets":[]}`
 }
 
@@ -106,14 +106,14 @@ func TestCheckFindsANewerRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := srv.lastRequest()
-	if ua := req.Header.Get("User-Agent"); ua != "Flowalyzer/1.2.3" {
+	if ua := req.Header.Get("User-Agent"); ua != "Eddymeter/1.2.3" {
 		t.Errorf("User-Agent = %q", ua)
 	}
 	if req.Header.Get("If-None-Match") != "" {
 		t.Error("the first request sent If-None-Match")
 	}
 	st := c.Status()
-	want := Release{Version: "1.3.0", Tag: "v1.3.0", URL: "https://github.com/jlbyh2o/Flowalyzer/releases/tag/v1.3.0",
+	want := Release{Version: "1.3.0", Tag: "v1.3.0", URL: "https://github.com/jlbyh2o/Eddymeter/releases/tag/v1.3.0",
 		PublishedAt: time.Date(2026, 11, 20, 15, 4, 5, 0, time.UTC)}
 	if st.Latest == nil || *st.Latest != want || !st.UpdateAvailable || !st.CheckedAt.Equal(now) ||
 		st.Current != "1.2.3" || st.DevelopmentBuild {
@@ -184,7 +184,7 @@ func TestCheckIgnoresReleasesThatAreNotStable(t *testing.T) {
 	if err := c.Check(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if st := c.Status(); st.Latest == nil || st.Latest.URL != "https://github.com/jlbyh2o/Flowalyzer/releases/tag/v2.0.0" {
+	if st := c.Status(); st.Latest == nil || st.Latest.URL != "https://github.com/jlbyh2o/Eddymeter/releases/tag/v2.0.0" {
 		t.Errorf("Status = %+v, latest %+v", st, st.Latest)
 	}
 }
@@ -214,7 +214,7 @@ func TestCheckFailsQuietly(t *testing.T) {
 	if err := c.Check(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if logs.count("new Flowalyzer release is available") != 1 {
+	if logs.count("new Eddymeter release is available") != 1 {
 		t.Errorf("logs = %v, want the new release logged", logs.msgs)
 	}
 
@@ -242,7 +242,7 @@ func TestCheckFailsQuietly(t *testing.T) {
 	if n := logs.count("could not check"); n != 2 {
 		t.Errorf("failure logged %d times, want twice: once per kind of failure", n)
 	}
-	if logs.count("new Flowalyzer release is available") != 1 {
+	if logs.count("new Eddymeter release is available") != 1 {
 		t.Errorf("the same release was logged again: %v", logs.msgs)
 	}
 }

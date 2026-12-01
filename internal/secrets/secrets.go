@@ -1,6 +1,6 @@
 // Package secrets generates the database passwords used by a Docker Compose
 // installation, so nobody has to choose them by hand, and encrypts secrets
-// that Flowalyzer stores in PostgreSQL (see Box).
+// that Eddymeter stores in PostgreSQL (see Box).
 package secrets
 
 import (
@@ -27,7 +27,7 @@ const passwordBytes = 32
 // again is safe. It returns the names of the files it created.
 //
 // The files are world-readable (0644) because the database containers and
-// Flowalyzer run as different users. Keep dir in a volume that only those
+// Eddymeter run as different users. Keep dir in a volume that only those
 // containers mount.
 func Init(dir string) ([]string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // Readable by the database containers; see above.

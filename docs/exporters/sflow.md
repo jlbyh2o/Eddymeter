@@ -4,10 +4,10 @@ Many managed switches, and some routers and firewalls, export **sFlow v5**
 instead of NetFlow or IPFIX. sFlow doesn't track connections: the switch
 copies the first bytes of one packet in every *N* (the sampling rate) and
 sends them to the collector with the ports the packet came in and went out
-on. Flowalyzer decodes each sample and scales it by the sampling rate, so
+on. Eddymeter decodes each sample and scales it by the sampling rate, so
 reports estimate the real traffic.
 
-Addresses below use documentation ranges: `192.0.2.2` is Flowalyzer and
+Addresses below use documentation ranges: `192.0.2.2` is Eddymeter and
 `192.0.2.20` is a switch's management address.
 
 ## Configure the switch
@@ -17,7 +17,7 @@ everywhere. Look for **sFlow** under monitoring or management.
 
 | Setting | Value |
 |---|---|
-| Collector (receiver) address | Flowalyzer's address, such as `192.0.2.2` |
+| Collector (receiver) address | Eddymeter's address, such as `192.0.2.2` |
 | Collector port | UDP `6343`, the standard sFlow port |
 | Agent address | The switch's management address, such as `192.0.2.20` |
 | Sampling rate | See [Choosing a sampling rate](#choosing-a-sampling-rate) |
@@ -27,7 +27,7 @@ everywhere. Look for **sFlow** under monitoring or management.
 | Maximum header size | The default, usually 128 bytes |
 | Maximum datagram size | The default, usually 1400 bytes |
 
-The collector port must be one Flowalyzer listens on. By default it listens
+The collector port must be one Eddymeter listens on. By default it listens
 for sFlow on UDP 6343; the **Flow collection** section of the Settings page
 lists the ports in use and lets you change them (see
 [Settings](../settings.md#flow-collection)). Every port accepts every
@@ -47,7 +47,7 @@ that sampling is turned on for the ports, not just globally.
 
 The sampling rate *N* means one packet in every *N* is sampled. A lower *N*
 gives more accurate totals but more work for the switch and more data for
-Flowalyzer. Common starting points, by port speed, are:
+Eddymeter. Common starting points, by port speed, are:
 
 | Port speed | Sampling rate |
 |---|---|
@@ -76,9 +76,9 @@ a host that sent a few packets in a short window may not show up at all.
   that duplicate another device's view as `ignore` (see
   [Interfaces and roles](../interfaces.md)).
 
-## What Flowalyzer reads
+## What Eddymeter reads
 
-For each **flow sample** (compact or expanded), Flowalyzer reads:
+For each **flow sample** (compact or expanded), Eddymeter reads:
 
 - the sampling rate, input interface, and output interface;
 - the **raw packet header**: Ethernet MAC addresses, the 802.1Q VLAN ID (the
@@ -100,7 +100,7 @@ Each sample becomes one flow record:
 - The record's time is when the datagram arrived: sFlow samples are single
   packets, not flows with a start and end.
 
-Flowalyzer skips, without error:
+Eddymeter skips, without error:
 
 - **counter samples**, which carry interface counters (they may be used
   later);
@@ -115,7 +115,7 @@ its samples are kept. sFlow versions before 5 are counted as unsupported.
 ### Interfaces
 
 sFlow identifies interfaces by SNMP `ifIndex`, as NetFlow does, and
-Flowalyzer discovers each switch's interfaces from its samples. Some values
+Eddymeter discovers each switch's interfaces from its samples. Some values
 have special meanings:
 
 | sFlow value | Stored as | Meaning |
@@ -141,4 +141,4 @@ address keeps one rule for all protocols and means a device can't appear
 under an address it merely claims.
 
 One consequence: an sFlow relay that forwards datagrams from several agents
-appears as a single device. Point switches at Flowalyzer directly.
+appears as a single device. Point switches at Eddymeter directly.

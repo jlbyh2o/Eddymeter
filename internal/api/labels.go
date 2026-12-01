@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
 )
 
 // WithSubnetLabels adds the subnet label API. Any signed-in user can list

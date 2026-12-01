@@ -1,6 +1,6 @@
 // Package tlscert manages the TLS certificate for the web UI.
 //
-// On first run Flowalyzer generates a self-signed certificate for the host's
+// On first run Eddymeter generates a self-signed certificate for the host's
 // names and addresses and stores it in PostgreSQL, so it survives restarts
 // and container upgrades. A self-signed certificate is renewed automatically
 // before it expires.
@@ -52,7 +52,7 @@ type Stored struct {
 	// CertificatePEM may hold a chain, leaf first.
 	CertificatePEM string
 	PrivateKeyPEM  string
-	// SelfSigned is true for a certificate Flowalyzer generated, which it
+	// SelfSigned is true for a certificate Eddymeter generated, which it
 	// renews automatically.
 	SelfSigned bool
 	// Fallback is the self-signed certificate that was in use when an
@@ -178,7 +178,7 @@ func (m *Manager) Leaf() *x509.Certificate {
 // Info describes the certificate being served.
 type Info struct {
 	// Subject and Issuer are distinguished names, such as
-	// "CN=flowalyzer.example,O=Example".
+	// "CN=eddymeter.example,O=Example".
 	Subject     string    `json:"subject"`
 	Issuer      string    `json:"issuer"`
 	DNSNames    []string  `json:"dns_names"`
@@ -190,7 +190,7 @@ type Info struct {
 	FingerprintSHA256 string `json:"fingerprint_sha256"`
 	// ChainLength counts the certificates served, including the leaf.
 	ChainLength int `json:"chain_length"`
-	// SelfSigned is true for a certificate Flowalyzer generated, and false
+	// SelfSigned is true for a certificate Eddymeter generated, and false
 	// for one an admin uploaded.
 	SelfSigned bool `json:"self_signed"`
 	// ExpiresSoon is true within RenewBefore of NotAfter; Expired once it
@@ -513,13 +513,13 @@ func Generate(names []string, ips []net.IP, now time.Time) (certPEM, keyPEM []by
 		return nil, nil, fmt.Errorf("generate serial number: %w", err)
 	}
 
-	commonName := "Flowalyzer"
+	commonName := "Eddymeter"
 	if len(names) > 0 {
 		commonName = names[0]
 	}
 	template := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: commonName, Organization: []string{"Flowalyzer self-signed"}},
+		Subject:               pkix.Name{CommonName: commonName, Organization: []string{"Eddymeter self-signed"}},
 		NotBefore:             now.Add(-backdate),
 		NotAfter:              now.Add(Validity),
 		KeyUsage:              x509.KeyUsageDigitalSignature,

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/capture"
+	"github.com/jlbyh2o/Eddymeter/internal/capture"
 )
 
 func packet(src string, dstPort uint16, payload ...byte) capture.Packet {

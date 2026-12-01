@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/savedviews"
-	"github.com/jlbyh2o/Flowalyzer/internal/savedviews/savedviewstest"
+	"github.com/jlbyh2o/Eddymeter/internal/savedviews"
+	"github.com/jlbyh2o/Eddymeter/internal/savedviews/savedviewstest"
 )
 
 type viewJSON struct {

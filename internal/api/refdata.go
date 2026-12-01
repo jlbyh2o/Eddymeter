@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata"
 )
 
 // Option adds optional endpoints to the API.

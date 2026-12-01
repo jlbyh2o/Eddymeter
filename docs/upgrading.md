@@ -1,17 +1,17 @@
 # Upgrading
 
-Flowalyzer never updates itself. Admins see a notice in the web UI when a
+Eddymeter never updates itself. Admins see a notice in the web UI when a
 new release is out, with a link to its release notes (turn the check off
 under [Settings → Updates](settings.md#updates)). Read the release notes
 first for anything that needs your attention.
 
-To upgrade, run this in the directory with Flowalyzer's `compose.yaml`:
+To upgrade, run this in the directory with Eddymeter's `compose.yaml`:
 
 ```sh
 docker compose pull && docker compose up -d
 ```
 
-If your `.env` file pins a version with `FLOWALYZER_VERSION`, set it to the
+If your `.env` file pins a version with `EDDYMETER_VERSION`, set it to the
 new version first; without it, Compose uses the `latest` release. When the
 release notes say `compose.yaml` changed, download it again from the new
 release, the same way as in [Installation](installation.md#install), before

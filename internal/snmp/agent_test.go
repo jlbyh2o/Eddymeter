@@ -38,7 +38,7 @@ func newV2cAgent(t *testing.T, community string, vars []gosnmp.SnmpPDU) *fakeAge
 }
 
 func newV3Agent(t *testing.T, user *gosnmp.UsmSecurityParameters, level gosnmp.SnmpV3MsgFlags, vars []gosnmp.SnmpPDU) *fakeAgent {
-	a := &fakeAgent{t: t, user: user, level: level, engineID: "\x80\x00\x1f\x88\x04flowalyzer-test"}
+	a := &fakeAgent{t: t, user: user, level: level, engineID: "\x80\x00\x1f\x88\x04eddymeter-test"}
 	user.AuthoritativeEngineID = a.engineID
 	user.AuthoritativeEngineBoots = 3
 	user.AuthoritativeEngineTime = 1000

@@ -1,13 +1,13 @@
 # Installation
 
-Flowalyzer runs with Docker Compose on one Linux server: the Flowalyzer
+Eddymeter runs with Docker Compose on one Linux server: the Eddymeter
 service, PostgreSQL for settings and accounts, and ClickHouse for flow
 records. One `compose.yaml` file holds everything; there are no other
 configuration files to write.
 
-> **Note:** Flowalyzer has no published release yet. These steps work once
+> **Note:** Eddymeter has no published release yet. These steps work once
 > the first release is out; until then, follow the project on
-> [GitHub](https://github.com/jlbyh2o/Flowalyzer).
+> [GitHub](https://github.com/jlbyh2o/Eddymeter).
 
 ## Requirements
 
@@ -22,16 +22,16 @@ configuration files to write.
 
 ## Install
 
-1. Make a directory for Flowalyzer, download `compose.yaml` from the
+1. Make a directory for Eddymeter, download `compose.yaml` from the
    release you want to run, and pin that version in a `.env` file. Find the
    latest version on the
-   [releases page](https://github.com/jlbyh2o/Flowalyzer/releases).
+   [releases page](https://github.com/jlbyh2o/Eddymeter/releases).
 
    ```sh
    VERSION=1.2.3  # the release to install
-   mkdir flowalyzer && cd flowalyzer
-   curl -fsSLO "https://raw.githubusercontent.com/jlbyh2o/Flowalyzer/v$VERSION/deploy/compose.yaml"
-   echo "FLOWALYZER_VERSION=$VERSION" > .env
+   mkdir eddymeter && cd eddymeter
+   curl -fsSLO "https://raw.githubusercontent.com/jlbyh2o/Eddymeter/v$VERSION/deploy/compose.yaml"
+   echo "EDDYMETER_VERSION=$VERSION" > .env
    ```
 
    The compose file and the image then come from the same release.
@@ -52,7 +52,7 @@ configuration files to write.
    `http://<server>:8080/` redirects to HTTPS.
 
 4. The [setup wizard](setup-wizard.md) creates the admin account and walks
-   you through the rest, including pointing your first router at Flowalyzer.
+   you through the rest, including pointing your first router at Eddymeter.
 
 ## Ports
 
@@ -68,11 +68,11 @@ ports can be changed in [Settings](settings.md#flow-collection). The web
 ports are set in a `.env` file next to `compose.yaml`:
 
 ```sh
-FLOWALYZER_HTTPS_PORT=9443
-FLOWALYZER_HTTP_PORT=9080
+EDDYMETER_HTTPS_PORT=9443
+EDDYMETER_HTTP_PORT=9080
 ```
 
-Flowalyzer uses the host's network directly (`network_mode: host`), so it
+Eddymeter uses the host's network directly (`network_mode: host`), so it
 sees the real address of each router and switch that sends it flows; that
 address is how it tells devices apart. For the same reason, PostgreSQL and
 ClickHouse listen on the host, but only on `127.0.0.1`, on ports 15432 and
@@ -80,13 +80,13 @@ ClickHouse listen on the host, but only on `127.0.0.1`, on ports 15432 and
 `.env`:
 
 ```sh
-FLOWALYZER_POSTGRES_PORT=25432
-FLOWALYZER_CLICKHOUSE_PORT=29000
+EDDYMETER_POSTGRES_PORT=25432
+EDDYMETER_CLICKHOUSE_PORT=29000
 ```
 
 ## Choosing a version
 
-`FLOWALYZER_VERSION` in `.env` sets the release Compose runs. Without it,
+`EDDYMETER_VERSION` in `.env` sets the release Compose runs. Without it,
 Compose runs the `latest` release, which can be newer than your
 `compose.yaml`; pinning the version keeps the two in step. See
 [Upgrading](upgrading.md) for moving to a new release.
@@ -97,10 +97,10 @@ Compose keeps everything in named volumes:
 
 | Volume | Holds |
 |---|---|
-| `flowalyzer_postgres-data` | Settings, accounts, devices, and names |
-| `flowalyzer_clickhouse-data` | Flow records and hourly totals |
-| `flowalyzer_flowalyzer-data` | Downloaded AS and country data, and `secret.key`, which encrypts secrets stored in PostgreSQL |
-| `flowalyzer_secrets` | The generated database passwords |
+| `eddymeter_postgres-data` | Settings, accounts, devices, and names |
+| `eddymeter_clickhouse-data` | Flow records and hourly totals |
+| `eddymeter_eddymeter-data` | Downloaded AS and country data, and `secret.key`, which encrypts secrets stored in PostgreSQL |
+| `eddymeter_secrets` | The generated database passwords |
 
-`docker compose down` stops Flowalyzer and keeps these volumes;
+`docker compose down` stops Eddymeter and keeps these volumes;
 `docker compose down --volumes` deletes them and all data with them.

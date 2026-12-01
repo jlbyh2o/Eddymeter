@@ -233,7 +233,7 @@ func (s *Syncer) sync(ctx context.Context, f *feed, created *bool, columns []any
 	ctx, cancel := context.WithTimeout(ctx, syncTimeout)
 	defer cancel()
 	if !*created {
-		// Created once per process, so a new Flowalyzer version or a
+		// Created once per process, so a new Eddymeter version or a
 		// changed ClickHouse password takes effect at startup.
 		if err := s.w.create(ctx, f.dict); err != nil {
 			return err

@@ -36,7 +36,7 @@
 --   view, with a token derived from the original one. Without a
 --   deduplication window here, the rollup would count the retried batch
 --   twice.
--- * The TTL starts at 365 days; Flowalyzer changes it at startup and when
+-- * The TTL starts at 365 days; Eddymeter changes it at startup and when
 --   the hourly retention setting changes (ALTER TABLE flows_hourly MODIFY
 --   TTL).
 CREATE TABLE IF NOT EXISTS flows_hourly
@@ -100,7 +100,7 @@ GROUP BY hour, device_id, in_if, out_if,
 -- it runs: if the migration is interrupted after the copy and runs again,
 -- the rollup is rebuilt rather than counted twice.
 --
--- An earlier run that was interrupted on the Flowalyzer side (a restart
+-- An earlier run that was interrupted on the Eddymeter side (a restart
 -- during a long copy) can still be running in ClickHouse, which would add
 -- its rows after the TRUNCATE below. Stop it first and wait until it has
 -- stopped.

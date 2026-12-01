@@ -6,7 +6,7 @@
 (() => {
   let theme = null;
   try {
-    theme = localStorage.getItem("flowalyzer-theme");
+    theme = localStorage.getItem("eddymeter-theme");
   } catch {
     // Storage can be unavailable (for example, blocked by the browser).
   }

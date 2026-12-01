@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
 )
 
 const testPassphrase = "correct horse battery"
@@ -63,7 +64,7 @@ func TestSealOpen(t *testing.T) {
 	if got := data.Users[0].PasswordHash; got != wantHash {
 		t.Errorf("password hash = %q, want %q", got, wantHash)
 	}
-	if h.Version != Version || h.FlowalyzerVersion != "1.2.3" || !h.CreatedAt.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) {
+	if h.Version != Version || h.EddymeterVersion != "1.2.3" || !h.CreatedAt.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) {
 		t.Errorf("header = %+v", h)
 	}
 	wantData, wantSec := sampleData()
@@ -112,9 +113,9 @@ func TestOpenTampered(t *testing.T) {
 		"role": func(m map[string]any) {
 			m["data"].(map[string]any)["users"].([]any)[0].(map[string]any)["role"] = "viewer"
 		},
-		"created_at":         func(m map[string]any) { m["created_at"] = "2026-01-02T03:04:06Z" },
-		"flowalyzer_version": func(m map[string]any) { m["flowalyzer_version"] = "1.2.4" },
-		"secrets":            func(m map[string]any) { m["secrets"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
+		"created_at":        func(m map[string]any) { m["created_at"] = "2026-01-02T03:04:06Z" },
+		"eddymeter_version": func(m map[string]any) { m["eddymeter_version"] = "1.2.4" },
+		"secrets":           func(m map[string]any) { m["secrets"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
 		"memory": func(m map[string]any) {
 			m["encryption"].(map[string]any)["memory_kib"] = float64(1 << 30)
 		},
@@ -136,11 +137,61 @@ func TestOpenTampered(t *testing.T) {
 	}
 }
 
+// legacyVersionMember is the version member of a legacy backup.
+const legacyVersionMember = "flowalyzer_version"
+
+// TestOpenLegacyFormat opens a version 1 backup written before the project
+// was renamed, which carries the old name (see legacyFormat).
+func TestOpenLegacyFormat(t *testing.T) {
+	raw, err := os.ReadFile("testdata/legacy-v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, data, sec, err := open(raw, testPassphrase)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if h.Version != 1 || h.EddymeterVersion != "1.2.3" || !h.CreatedAt.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) {
+		t.Errorf("header = %+v", h)
+	}
+	if len(data.Users) != 1 || data.Users[0].PasswordHash != "$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$aGFzaA" {
+		t.Errorf("users = %+v", data.Users)
+	}
+	if sec.SNMP[3].Community != "public-ish" {
+		t.Errorf("SNMP secrets = %+v", sec.SNMP)
+	}
+
+	if _, _, _, err := open(raw, testPassphrase+"!"); !errors.Is(err, ErrWrongPassphrase) {
+		t.Errorf("open with a wrong passphrase: %v, want ErrWrongPassphrase", err)
+	}
+	for name, change := range map[string]func(m map[string]any){
+		"version member": func(m map[string]any) { m[legacyVersionMember] = "1.2.4" },
+		"format": func(m map[string]any) {
+			m["format"] = Format
+			m["eddymeter_version"] = m[legacyVersionMember]
+			delete(m, legacyVersionMember)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, _, _, err := open(edit(t, raw, change), testPassphrase); err == nil {
+				t.Error("open of a changed legacy backup succeeded")
+			}
+		})
+	}
+
+	// Only version 1 backups were written with the old name.
+	v2 := edit(t, raw, func(m map[string]any) { m["version"] = float64(2) })
+	var v *ValidationError
+	if _, _, _, err := open(v2, testPassphrase); !errors.As(err, &v) || !strings.Contains(v.Message, "not an Eddymeter configuration backup") {
+		t.Errorf("open of a version 2 legacy backup: %v", err)
+	}
+}
+
 func TestOpenNewerVersion(t *testing.T) {
 	raw := edit(t, sealSample(t), func(m map[string]any) { m["version"] = float64(Version + 1) })
 	_, _, _, err := open(raw, testPassphrase)
 	var v *ValidationError
-	if !errors.As(err, &v) || !strings.Contains(v.Message, "newer version of Flowalyzer") {
+	if !errors.As(err, &v) || !strings.Contains(v.Message, "newer version of Eddymeter") {
 		t.Errorf("open: %v, want a newer-version error", err)
 	}
 }

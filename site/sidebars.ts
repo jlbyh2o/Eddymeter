@@ -27,7 +27,7 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: "category",
-      label: "Using Flowalyzer",
+      label: "Using Eddymeter",
       collapsible: false,
       items: ["dashboard", "explore", "filter-language", "subnet-labels"],
     },

@@ -8,7 +8,7 @@ import (
 
 	"github.com/netsampler/goflow2/v2/decoders/netflow"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/capture"
+	"github.com/jlbyh2o/Eddymeter/internal/capture"
 )
 
 // captureTotals summarizes decoding a capture.
@@ -85,11 +85,11 @@ func hasNATTemplate(s *Session) bool {
 }
 
 // TestCapture decodes a real capture of flow exports, such as one recorded
-// with `flowreplay record`, when FLOWALYZER_TEST_PCAP names the file.
+// with `flowreplay record`, when EDDYMETER_TEST_PCAP names the file.
 func TestCapture(t *testing.T) {
-	path := os.Getenv("FLOWALYZER_TEST_PCAP")
+	path := os.Getenv("EDDYMETER_TEST_PCAP")
 	if path == "" {
-		t.Skip("FLOWALYZER_TEST_PCAP isn't set")
+		t.Skip("EDDYMETER_TEST_PCAP isn't set")
 	}
 	packets, _, err := capture.ReadFile(path)
 	if err != nil {

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
 )
 
 // Store is an in-memory devices.Store. It is safe for concurrent use.

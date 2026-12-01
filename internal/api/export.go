@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/explore"
-	"github.com/jlbyh2o/Flowalyzer/internal/export"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/explore"
+	"github.com/jlbyh2o/Eddymeter/internal/export"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // RecordStream is a validated raw record query. *explore.Records
@@ -55,9 +55,9 @@ type ExportOptions struct {
 // cap was hit and how many rows were sent are only known at the end, so
 // they are HTTP trailers.
 const (
-	headerRowCap = "X-Flowalyzer-Row-Cap"
-	trailerRows  = "X-Flowalyzer-Rows"
-	trailerCap   = "X-Flowalyzer-Capped"
+	headerRowCap = "X-Eddymeter-Row-Cap"
+	trailerRows  = "X-Eddymeter-Rows"
+	trailerCap   = "X-Eddymeter-Capped"
 )
 
 // WithExport adds the CSV export API. Any signed-in user can export.

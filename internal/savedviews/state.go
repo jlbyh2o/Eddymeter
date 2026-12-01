@@ -66,7 +66,7 @@ func ValidateState(raw json.RawMessage) (json.RawMessage, error) {
 		return nil, invalid("the view state has no version")
 	}
 	if n, err := version.Int64(); err != nil || n != StateVersion {
-		return nil, invalid("view state version %s is not supported; this version of Flowalyzer saves version %d", version, StateVersion)
+		return nil, invalid("view state version %s is not supported; this version of Eddymeter saves version %d", version, StateVersion)
 	}
 
 	search, ok := top["search"].(map[string]any)

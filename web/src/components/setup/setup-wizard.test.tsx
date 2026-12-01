@@ -52,7 +52,7 @@ function systemCheck(overrides: Partial<SystemCheck> = {}): SystemCheck {
     },
     disk: {
       status: "ok",
-      path: "/var/lib/flowalyzer",
+      path: "/var/lib/eddymeter",
       total_bytes: 500 * gib,
       free_bytes: 200 * gib,
       min_free_bytes: gib,
@@ -92,7 +92,7 @@ const settings: SettingsResponse = {
   server: {
     https_addr: ":8443",
     http_addr: ":8080",
-    flow_addrs_env: "FLOWALYZER_FLOW_ADDRS",
+    flow_addrs_env: "EDDYMETER_FLOW_ADDRS",
     flow_addrs_override: null,
     flow_listening: ["[::]:2055", "[::]:4739"],
     flow_listen_problems: [],
@@ -105,7 +105,7 @@ function progress(overrides: Partial<SetupProgress> = {}): SetupProgress {
 
 const backupSummary: BackupSummary = {
   version: 1,
-  flowalyzer_version: "1.2.3",
+  eddymeter_version: "1.2.3",
   created_at: "2026-06-01T12:00:00Z",
   users: 3,
   admins: 1,
@@ -248,9 +248,9 @@ describe("SetupWizard", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Check backup" }));
     expect(await within(form).findByText("Choose the backup file.")).toBeInTheDocument();
 
-    const text = '{\n  "format": "flowalyzer-config-backup"\n}\n';
+    const text = '{\n  "format": "eddymeter-config-backup"\n}\n';
     fireEvent.change(within(form).getByLabelText("Backup file"), {
-      target: { files: [new File([text], "flowalyzer-backup.json", { type: "application/json" })] },
+      target: { files: [new File([text], "eddymeter-backup.json", { type: "application/json" })] },
     });
     fireEvent.change(within(form).getByLabelText("Passphrase"), {
       target: { value: "wrong passphrase" },
@@ -266,7 +266,7 @@ describe("SetupWizard", () => {
     });
     fireEvent.click(within(form).getByRole("button", { name: "Check backup" }));
     const contents = await within(form).findByRole("region", { name: "Backup contents" });
-    expect(contents).toHaveTextContent("by Flowalyzer 1.2.3 for Example Co");
+    expect(contents).toHaveTextContent("by Eddymeter 1.2.3 for Example Co");
     expect(contents).toHaveTextContent("3 users (1 admin)");
     expect(contents).toHaveTextContent("2 devices with 12 interfaces, 1 polled with SNMP");
     expect(contents).toHaveTextContent("An uploaded TLS certificate");

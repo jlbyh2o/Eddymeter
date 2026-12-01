@@ -187,7 +187,7 @@ export function SetupWizard({
     <div className="min-h-screen bg-muted/40">
       <header className="border-b bg-background">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4">
-          <span className="font-semibold tracking-tight">Flowalyzer</span>
+          <span className="font-semibold tracking-tight">Eddymeter</span>
           <span className="text-muted-foreground">Setup</span>
         </div>
       </header>
@@ -219,7 +219,7 @@ export function SetupWizard({
 }
 
 const stepHeadings: Record<StepId, string> = {
-  welcome: "Welcome to Flowalyzer",
+  welcome: "Welcome to Eddymeter",
   admin: "Create the admin account",
   organization: "Your organization",
   collection: "Flow collection",

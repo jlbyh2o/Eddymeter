@@ -19,7 +19,7 @@ export function ReferenceDataNotice() {
   }
   return (
     <InternetRequiredNotice>
-      AS numbers and countries are shown once Flowalyzer can download its IP database.
+      AS numbers and countries are shown once Eddymeter can download its IP database.
     </InternetRequiredNotice>
   );
 }

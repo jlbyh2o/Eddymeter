@@ -8,7 +8,7 @@
 // and is not an interface.
 //
 // Every interface has a role, WAN, LAN, or ignore, or is unassigned. Roles
-// decide the direction of traffic at query time. Flowalyzer suggests roles
+// decide the direction of traffic at query time. Eddymeter suggests roles
 // from interface names and from the addresses seen on each interface, and
 // applies a suggestion until an admin sets the role. A role an admin set is
 // never replaced by a suggestion.
@@ -70,14 +70,14 @@ type RoleSource string
 
 // Role sources.
 const (
-	// SourceSuggested is a role Flowalyzer suggested and an admin has not
+	// SourceSuggested is a role Eddymeter suggested and an admin has not
 	// confirmed yet.
 	SourceSuggested RoleSource = "suggested"
 	// SourceManual is a role an admin set or confirmed.
 	SourceManual RoleSource = "manual"
 )
 
-// Suggestion is a role Flowalyzer suggests for an interface, with the
+// Suggestion is a role Eddymeter suggests for an interface, with the
 // reason. A zero Suggestion means there is none.
 type Suggestion struct {
 	Role Role

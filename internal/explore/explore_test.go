@@ -17,10 +17,10 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/explore"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
-	"github.com/jlbyh2o/Flowalyzer/internal/query/querytest"
-	chstore "github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
+	"github.com/jlbyh2o/Eddymeter/internal/explore"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query/querytest"
+	chstore "github.com/jlbyh2o/Eddymeter/internal/store/clickhouse"
 )
 
 // testRow is one flow record of the test data.
@@ -78,9 +78,9 @@ var testSources = query.Sources{
 // share the test database, and returns its URL.
 func testDB(t *testing.T, suffix string) string {
 	t.Helper()
-	raw := os.Getenv("FLOWALYZER_TEST_CLICKHOUSE_URL")
+	raw := os.Getenv("EDDYMETER_TEST_CLICKHOUSE_URL")
 	if raw == "" {
-		t.Skip("FLOWALYZER_TEST_CLICKHOUSE_URL is not set")
+		t.Skip("EDDYMETER_TEST_CLICKHOUSE_URL is not set")
 	}
 	u, err := url.Parse(raw)
 	if err != nil {

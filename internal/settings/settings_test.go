@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings/settingstest"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/settings/settingstest"
 )
 
 func newService(t *testing.T, store settings.Store) *settings.Service {

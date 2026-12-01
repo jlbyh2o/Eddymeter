@@ -30,7 +30,7 @@ import { navItems, visibleNavItems } from "@/lib/nav";
 import { setTheme, type Theme, themeOptions, useTheme } from "@/lib/theme";
 
 /** The user documentation site, built from docs/ in the repository. */
-const docsUrl = "https://jlbyh2o.github.io/Flowalyzer/";
+const docsUrl = "https://jlbyh2o.github.io/Eddymeter/";
 
 /** The layout for signed-in pages: a header with navigation and a user menu. */
 export function AppShell({ user, children }: { user: User; children: React.ReactNode }) {
@@ -39,7 +39,7 @@ export function AppShell({ user, children }: { user: User; children: React.React
       <header className="border-b">
         <div className="flex h-14 items-center gap-3 px-4 sm:gap-6 sm:px-6">
           <Link to="/" className="shrink-0 font-semibold tracking-tight">
-            Flowalyzer
+            Eddymeter
           </Link>
           <nav
             aria-label="Main"

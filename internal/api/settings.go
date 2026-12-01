@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
-	"github.com/jlbyh2o/Flowalyzer/internal/config"
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/config"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
 )
 
 // ServerInfo describes the running server for the settings page: what it
@@ -21,7 +21,7 @@ type ServerInfo struct {
 	HTTPSAddr string
 	HTTPAddr  string
 	// FlowAddrsOverride holds the flow listen addresses set by
-	// FLOWALYZER_FLOW_ADDRS, which take precedence over the saved setting.
+	// EDDYMETER_FLOW_ADDRS, which take precedence over the saved setting.
 	// It is nil when the variable is not set.
 	FlowAddrsOverride []string
 	// FlowListening returns the addresses the collector is listening on.

@@ -57,7 +57,7 @@ func newTreeBuilt(t testing.TB, dbType string, built time.Time) *mmdbwriter.Tree
 	tree, err := mmdbwriter.New(mmdbwriter.Options{
 		BuildEpoch:   epoch,
 		DatabaseType: dbType,
-		Description:  map[string]string{"en": "Flowalyzer test database"},
+		Description:  map[string]string{"en": "Eddymeter test database"},
 		RecordSize:   24,
 		Languages:    []string{"en"},
 	})

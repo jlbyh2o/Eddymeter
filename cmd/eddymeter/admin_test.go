@@ -13,9 +13,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/config"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/config"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 )
 
 func TestParseAdminArgs(t *testing.T) {
@@ -102,7 +102,7 @@ func TestRunAdminUsage(t *testing.T) {
 
 func TestRunAdminUnreachableDatabase(t *testing.T) {
 	// Port 1 on the loopback interface refuses connections.
-	env := adminEnv("postgres://flowalyzer:pw@127.0.0.1:1/flowalyzer?sslmode=disable&connect_timeout=5")
+	env := adminEnv("postgres://eddymeter:pw@127.0.0.1:1/eddymeter?sslmode=disable&connect_timeout=5")
 	var stdout, stderr bytes.Buffer
 	if code := runAdmin(context.Background(), []string{cmdResetTwoFactor, "admin"}, env, &stdout, &stderr); code != exitError {
 		t.Errorf("exit code = %d, want %d", code, exitError)
@@ -137,14 +137,14 @@ func adminEnv(postgresURL string) func(string) string {
 }
 
 // The tests below need a running PostgreSQL server; they skip when
-// FLOWALYZER_TEST_POSTGRES_URL is not set. Each uses its own usernames and
+// EDDYMETER_TEST_POSTGRES_URL is not set. Each uses its own usernames and
 // deletes what it creates, so the database may hold other data.
 
 func testPostgres(t *testing.T) (string, *pgxpool.Pool) {
 	t.Helper()
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	pool, err := postgres.Open(ctx, url)
@@ -332,7 +332,7 @@ func TestAdminUnmigratedDatabase(t *testing.T) {
 	if code != exitError {
 		t.Errorf("exit code = %d, want %d", code, exitError)
 	}
-	if !strings.Contains(stderr.String(), "no Flowalyzer tables") {
+	if !strings.Contains(stderr.String(), "no Eddymeter tables") {
 		t.Errorf("stderr = %q", stderr.String())
 	}
 	if n := countRows(t, pool, "SELECT count(*) FROM pg_tables WHERE schemaname = $1", schema); n != 0 {

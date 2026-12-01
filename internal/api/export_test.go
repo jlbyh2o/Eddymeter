@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/explore"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
-	"github.com/jlbyh2o/Flowalyzer/internal/query/querytest"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/explore"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query/querytest"
 )
 
 // summaryReporter returns a fixed result for any request.
@@ -163,7 +163,7 @@ func TestExportSummary(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct != "text/csv; charset=utf-8" {
 		t.Errorf("Content-Type %q", ct)
 	}
-	if cd := rec.Header().Get("Content-Disposition"); cd != "attachment; filename=flowalyzer-top-remote.as_direction-2026-11-30T1100Z-2026-11-30T1200Z.csv" {
+	if cd := rec.Header().Get("Content-Disposition"); cd != "attachment; filename=eddymeter-top-remote.as_direction-2026-11-30T1100Z-2026-11-30T1200Z.csv" {
 		t.Errorf("Content-Disposition %q", cd)
 	}
 	rows := readCSV(t, rec.Body.Bytes())
@@ -241,10 +241,10 @@ func TestExportFlows(t *testing.T) {
 	if r := stream.req; r.Limit != 3 || !r.IncludeIgnored || r.Filter == nil || !r.From.Equal(exportFrom) {
 		t.Errorf("request %+v", r)
 	}
-	if cd := rec.Header().Get("Content-Disposition"); cd != "attachment; filename=flowalyzer-flows-2026-11-30T1100Z-2026-11-30T1200Z.csv" {
+	if cd := rec.Header().Get("Content-Disposition"); cd != "attachment; filename=eddymeter-flows-2026-11-30T1100Z-2026-11-30T1200Z.csv" {
 		t.Errorf("Content-Disposition %q", cd)
 	}
-	if v := rec.Header().Get("X-Flowalyzer-Row-Cap"); v != "3" {
+	if v := rec.Header().Get("X-Eddymeter-Row-Cap"); v != "3" {
 		t.Errorf("row cap header %q", v)
 	}
 	rows := readCSV(t, rec.Body.Bytes())
@@ -252,14 +252,14 @@ func TestExportFlows(t *testing.T) {
 		t.Errorf("rows %q", rows)
 	}
 	tr := rec.Result().Trailer
-	if tr.Get("X-Flowalyzer-Rows") != "3" || tr.Get("X-Flowalyzer-Capped") != "true" {
+	if tr.Get("X-Eddymeter-Rows") != "3" || tr.Get("X-Eddymeter-Capped") != "true" {
 		t.Errorf("trailers %v", tr)
 	}
 
 	// Under the cap.
 	stream.n = 2
 	rec = viewer.do(http.MethodGet, "/api/export/flows?"+exportQuery(nil), "")
-	if tr := rec.Result().Trailer; tr.Get("X-Flowalyzer-Rows") != "2" || tr.Get("X-Flowalyzer-Capped") != "false" {
+	if tr := rec.Result().Trailer; tr.Get("X-Eddymeter-Rows") != "2" || tr.Get("X-Eddymeter-Capped") != "false" {
 		t.Errorf("trailers %v", tr)
 	}
 

@@ -5,9 +5,9 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata/iana"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata/iana"
 )
 
 // The reference data manager is the GeoLookup used in production.

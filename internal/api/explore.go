@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/explore"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/explore"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // Reporter runs Explore reports. *explore.Service implements it.

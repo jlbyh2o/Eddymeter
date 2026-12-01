@@ -52,7 +52,7 @@ bytes > 100M
 ```
 
 Field names and keywords are case-insensitive (`SRC.PORT`, `AND`, and
-`Not In` all work); Flowalyzer shows them in lower case.
+`Not In` all work); Eddymeter shows them in lower case.
 
 ### Operators
 
@@ -80,7 +80,7 @@ not (protocol = tcp or protocol = udp)
 ```
 
 `not` binds tightest, then `and`, then `or`, so `a or b and c` means
-`a or (b and c)`. When Flowalyzer writes a filter back out, it always adds
+`a or (b and c)`. When Eddymeter writes a filter back out, it always adds
 parentheses around an `and` inside an `or`, so you never have to remember
 this.
 
@@ -109,7 +109,7 @@ missing: `internal.subnet = none` (no subnet label), `remote.country = none`
 |---|---|
 | Number | Decimal digits. `bytes` and `packets` also take `k`, `M`, `G`, or `T` (powers of 1000): `100M` is 100,000,000. |
 | IP address | IPv4 (`192.0.2.1`) or IPv6 in any standard form (`2001:db8::1`, `::ffff:192.0.2.1`). |
-| Network | `address/length`, such as `10.0.0.0/8` or `2001:db8::/32`, with `within`. If host bits are set (`10.0.0.5/24`), Flowalyzer reads it as the network (`10.0.0.0/24`) and tells you so. |
+| Network | `address/length`, such as `10.0.0.0/8` or `2001:db8::/32`, with `within`. If host bits are set (`10.0.0.5/24`), Eddymeter reads it as the network (`10.0.0.0/24`) and tells you so. |
 | MAC address | `aa:bb:cc:dd:ee:ff`, `aa-bb-cc-dd-ee-ff`, or `aabb.ccdd.eeff`, in any case. |
 | Names | AS names, countries, services, protocols, devices, interfaces, and subnet labels, matched ignoring case and extra spaces. See [Names](#names). |
 
@@ -185,7 +185,7 @@ aren't allowed, because they almost always match; use `src.port` or
 
 ## Direction, internal host, and remote host
 
-Every interface has a role: `lan`, `wan`, or `ignore`. Flowalyzer derives
+Every interface has a role: `lan`, `wan`, or `ignore`. Eddymeter derives
 each record's direction from the roles of its input and output interfaces,
 checking these rules in order:
 
@@ -233,7 +233,7 @@ or a subnet label also fixes reports about the past.
 
 | Kind | What works |
 |---|---|
-| AS | Numbers (`13335`, `AS13335`) or names (`"Cloudflare"`). Several AS numbers often share one name; a name matches all of them, and Flowalyzer says how many. For partial names, use `contains`. |
+| AS | Numbers (`13335`, `AS13335`) or names (`"Cloudflare"`). Several AS numbers often share one name; a name matches all of them, and Eddymeter says how many. For partial names, use `contains`. |
 | Country | Two-letter ISO codes (`US`, `DE`), English names (`"United States"`), and common aliases (`USA`, `UK`, `Russia`, `South Korea`). |
 | Service | Port numbers and registered service names (`https`, `domain`), plus a few common short names: `dns`, `dot`, `rdp`, `smb`, `ntp`, `http`, `https`, `ssh`, `dhcp`, `snmp`, `syslog`, `sip`, `ike`, `mdns`. A name with several ports, such as `sip` (5060 and 5061), matches all of them. |
 | Protocol | Numbers or names (`tcp`, `udp`, `icmp`, `icmpv6`, `gre`, `esp`, …). |
@@ -241,7 +241,7 @@ or a subnet label also fixes reports about the past.
 | Interface | The interface name (`ether1`) or description (`"ISP Uplink"`), on every device. An interface name that exists on several devices matches all of them; to pick one, write `"Main Router/ether1"` or add `device = …`. A number is an ifIndex; `router` is the device itself. |
 | Subnet label | The label's name. A label can cover several networks, IPv4 and IPv6; it matches all of them. |
 
-Names are matched ignoring letter case and extra spaces. Anything Flowalyzer
+Names are matched ignoring letter case and extra spaces. Anything Eddymeter
 displays can be pasted back into a filter, such as `"AS13335 Cloudflare"`,
 `"443 (HTTPS)"`, `"ether1 – ISP Uplink"`, or `"10.0.20.15 (Accounting)"`.
 A number is always a number, never a name.

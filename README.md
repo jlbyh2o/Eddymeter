@@ -1,19 +1,19 @@
-# Flowalyzer
+# Eddymeter
 
 **Easy-to-use network flow analysis for business networks.**
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > [!NOTE]
-> Flowalyzer is in early development and is not ready for use yet. Watch or
+> Eddymeter is in early development and is not ready for use yet. Watch or
 > star the repository to follow progress, and see the [roadmap](ROADMAP.md)
 > for what's planned.
 
-Flowalyzer collects NetFlow, IPFIX, and sFlow data from your routers and
+Eddymeter collects NetFlow, IPFIX, and sFlow data from your routers and
 switches and turns it into clear, fast reports. You can see who is using your
 network, what they're talking to, and how much bandwidth it takes.
 
-## Why Flowalyzer?
+## Why Eddymeter?
 
 Flow data answers everyday questions:
 
@@ -22,7 +22,7 @@ Flow data answers everyday questions:
 - How much traffic goes to cloud backup each night?
 
 The tools that answer these questions are often hard to deploy and harder to
-read. Flowalyzer is built around a simple goal: go from install to useful
+read. Eddymeter is built around a simple goal: go from install to useful
 answers in minutes, without config files and without memorizing port numbers
 or AS numbers.
 
@@ -56,7 +56,7 @@ or AS numbers.
 | NetFlow v5 | Planned, Milestone 1 |
 | sFlow v5 | Supported, Milestone 2 |
 
-Flowalyzer aims to work with any device that exports these standard
+Eddymeter aims to work with any device that exports these standard
 protocols. MikroTik RouterOS v7 is the first platform with a built-in setup
 helper. Support for more vendors will be tested and documented over time.
 Setup guides: [MikroTik RouterOS](docs/exporters/mikrotik-routeros.md) and
@@ -72,7 +72,7 @@ Setup guides: [MikroTik RouterOS](docs/exporters/mikrotik-routeros.md) and
 
 ## Getting started
 
-See [Installation](docs/installation.md). Flowalyzer has no published
+See [Installation](docs/installation.md). Eddymeter has no published
 release yet; the instructions apply once the first one is out.
 
 After installing, open `https://<server>:8443/` in a browser. A
@@ -85,7 +85,7 @@ Settings.
 
 ## Upgrading
 
-Flowalyzer never updates itself; admins see a notice in the web UI when a
+Eddymeter never updates itself; admins see a notice in the web UI when a
 new release is out. To upgrade, run
 `docker compose pull && docker compose up -d` next to `compose.yaml`. See
 [Upgrading](docs/upgrading.md) for details.
@@ -93,11 +93,11 @@ new release is out. To upgrade, run
 ## Documentation
 
 The user documentation is published at
-**<https://jlbyh2o.github.io/Flowalyzer/>**, with search. The same pages
+**<https://jlbyh2o.github.io/Eddymeter/>**, with search. The same pages
 are in the [docs](docs/README.md) directory, starting with
 [Installation](docs/installation.md) and the
 [setup wizard](docs/setup-wizard.md). [Architecture](docs/architecture.md)
-explains how Flowalyzer works, and the [roadmap](ROADMAP.md) what's planned
+explains how Eddymeter works, and the [roadmap](ROADMAP.md) what's planned
 and in what order.
 
 ## Contributing
@@ -108,4 +108,4 @@ project is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
-Flowalyzer is licensed under the [Apache License 2.0](LICENSE).
+Eddymeter is licensed under the [Apache License 2.0](LICENSE).

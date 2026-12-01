@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/jlbyh2o/flowalyzer
+  IMAGE: ghcr.io/jlbyh2o/eddymeter
 
 jobs:
   release:
@@ -92,7 +92,7 @@ jobs:
           PRERELEASE: ${{ steps.meta.outputs.prerelease }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          flags=(--verify-tag --generate-notes --title "Flowalyzer $TAG")
+          flags=(--verify-tag --generate-notes --title "Eddymeter $TAG")
           if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); fi
           printf 'Container image: `%s:%s`\n\nDigest: `%s`\n' "$IMAGE" "${TAG#v}" "$DIGEST" > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" "${flags[@]}" --notes-file "$RUNNER_TEMP/notes.md"

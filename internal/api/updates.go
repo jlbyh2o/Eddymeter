@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/updates"
+	"github.com/jlbyh2o/Eddymeter/internal/updates"
 )
 
 // WithUpdates adds the API that tells admins about a newer release. status

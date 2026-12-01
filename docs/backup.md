@@ -1,8 +1,8 @@
 # Configuration backup
 
 A configuration backup is one file that holds everything you set up in
-Flowalyzer. Restore it in the setup wizard of a new install to move
-Flowalyzer to another server, or to rebuild a server you lost, without
+Eddymeter. Restore it in the setup wizard of a new install to move
+Eddymeter to another server, or to rebuild a server you lost, without
 setting everything up again.
 
 ## What a backup holds
@@ -34,7 +34,7 @@ again.
 
 Admins download a backup from **Settings → Backup**. Choose a passphrase of
 at least 12 characters, type it twice, and select **Download backup**. The
-file is named `flowalyzer-backup-<date>.json`. Each download is recorded in
+file is named `eddymeter-backup-<date>.json`. Each download is recorded in
 the [audit log](audit-log.md) as `backup.download`.
 
 **Secrets are encrypted with the passphrase:** password hashes, two-factor
@@ -46,7 +46,7 @@ usernames, and settings) is readable by anyone with the file, so store it
 safely.
 
 The server's own encryption key (`secret.key` in the data directory) is
-never written to a backup. Flowalyzer decrypts each secret with it and
+never written to a backup. Eddymeter decrypts each secret with it and
 encrypts it again with the passphrase, so the backup doesn't depend on the
 old server.
 
@@ -61,20 +61,20 @@ A backup is restored only on a new install, in the first step of the
 [setup wizard](setup-wizard.md), before the first admin account exists.
 That way nothing has to be merged: the backup becomes the configuration.
 
-1. Install Flowalyzer on the new server and open it in a browser.
+1. Install Eddymeter on the new server and open it in a browser.
 2. In the wizard's **Welcome** step, select **Restore a backup**.
 3. Choose the backup file and enter its passphrase, then select **Check
-   backup**. Flowalyzer checks the whole file and shows what it holds: the
-   version of Flowalyzer that made it, when, and how many users, devices,
+   backup**. Eddymeter checks the whole file and shows what it holds: the
+   version of Eddymeter that made it, when, and how many users, devices,
    interfaces, subnet labels, and saved views it has.
 4. Select **Restore**. Then sign in with an account from the backup.
 
-The restore is all or nothing: Flowalyzer checks everything first and then
+The restore is all or nothing: Eddymeter checks everything first and then
 writes it in one database transaction, so a problem leaves the new install
 as it was. The settings take effect at once: flow ports, retention, and an
 uploaded TLS certificate, which new connections use right away. If the
 backup's flow ports can't be opened on the new server, typically because
-they name one of the old server's addresses, Flowalyzer keeps listening on
+they name one of the old server's addresses, Eddymeter keeps listening on
 its current ports, restores everything else, and says so; change the ports
 in [Settings](settings.md#flow-collection) afterward. Setup is
 marked as finished. Devices that sent flows to the new install before the
@@ -90,7 +90,7 @@ A backup is refused if:
   passphrase also protects the rest of the file against changes, so an
   edited backup isn't restored. Changes to spacing and line breaks alone
   don't matter.
-- **It was made by a newer version of Flowalyzer** whose backup format this
+- **It was made by a newer version of Eddymeter** whose backup format this
   version doesn't know. Upgrade the new install first. Backups made by older
   versions are always accepted.
 - **An admin account already exists.** Then setup is done, and restoring is
@@ -106,9 +106,9 @@ The file is JSON:
 
 ```json
 {
-  "format": "flowalyzer-config-backup",
+  "format": "eddymeter-config-backup",
   "version": 1,
-  "flowalyzer_version": "1.2.0",
+  "eddymeter_version": "1.2.0",
   "created_at": "2026-01-02T03:04:05Z",
   "encryption": {
     "kdf": "argon2id", "salt": "…", "memory_kib": 65536, "iterations": 3,
@@ -126,7 +126,7 @@ The file is JSON:
 - `secrets` is the secrets as JSON, encrypted with AES-256-GCM. The key is
   derived from the passphrase with Argon2id, using the salt and parameters
   in `encryption`. The encryption also authenticates the header and `data`,
-  so changing either makes the restore fail. `key_check` lets Flowalyzer
+  so changing either makes the restore fail. `key_check` lets Eddymeter
   tell a wrong passphrase from a changed file.
 
 ## API

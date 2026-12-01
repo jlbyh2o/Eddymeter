@@ -19,13 +19,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
-	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
-	"github.com/jlbyh2o/Flowalyzer/internal/wizard"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/tlscert"
+	"github.com/jlbyh2o/Eddymeter/internal/wizard"
 )
 
 // tempDatabase creates an empty, migrated database of its own, dropped when
@@ -33,9 +33,9 @@ import (
 // test database with other packages' tests.
 func tempDatabase(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, url)
@@ -80,7 +80,7 @@ func newBox(t *testing.T) *secrets.Box {
 	return box
 }
 
-// install is a Flowalyzer install's backup service and what it depends on.
+// install is an Eddymeter install's backup service and what it depends on.
 type install struct {
 	pool     *pgxpool.Pool
 	box      *secrets.Box

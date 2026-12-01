@@ -1,22 +1,22 @@
-# Flowalyzer for Docker Compose.
+# Eddymeter for Docker Compose.
 #
 #   docker compose up -d
 #
 # This file is all you need: ClickHouse's settings for a small host are
 # included below under "configs".
 #
-# Then open https://<this-server>:8443 in a browser. Flowalyzer creates a
+# Then open https://<this-server>:8443 in a browser. Eddymeter creates a
 # self-signed certificate on first start, so the browser asks you to accept
 # it once. Plain http://<this-server>:8080 redirects to HTTPS.
 #
 # Settings below can be changed with environment variables or a .env file
-# next to this one, for example FLOWALYZER_HTTPS_PORT=9443.
-name: flowalyzer
+# next to this one, for example EDDYMETER_HTTPS_PORT=9443.
+name: eddymeter
 
 services:
   # Generates random database passwords on first start. Runs once and exits.
   init:
-    image: ghcr.io/jlbyh2o/flowalyzer:${FLOWALYZER_VERSION:-latest}
+    image: ghcr.io/jlbyh2o/eddymeter:${EDDYMETER_VERSION:-latest}
     command: ["init-secrets", "-dir", "/secrets"]
     user: "0:0"
     volumes:
@@ -26,12 +26,12 @@ services:
   postgres:
     image: postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
-      POSTGRES_USER: flowalyzer
-      POSTGRES_DB: flowalyzer
+      POSTGRES_USER: eddymeter
+      POSTGRES_DB: eddymeter
       POSTGRES_PASSWORD_FILE: /secrets/postgres_password
     ports:
-      # Reachable only from this host, where Flowalyzer runs.
-      - "127.0.0.1:${FLOWALYZER_POSTGRES_PORT:-15432}:5432"
+      # Reachable only from this host, where Eddymeter runs.
+      - "127.0.0.1:${EDDYMETER_POSTGRES_PORT:-15432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
       - secrets:/secrets:ro
@@ -39,7 +39,7 @@ services:
       init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "flowalyzer", "-d", "flowalyzer"]
+      test: ["CMD", "pg_isready", "-U", "eddymeter", "-d", "eddymeter"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -48,12 +48,12 @@ services:
   clickhouse:
     image: clickhouse/clickhouse-server:26.11.6.4@sha256:75d29438e179971ced4dddf72e3afcf04a45862e98b51b7bb2017b76075155ee
     environment:
-      CLICKHOUSE_USER: flowalyzer
-      CLICKHOUSE_DB: flowalyzer
+      CLICKHOUSE_USER: eddymeter
+      CLICKHOUSE_DB: eddymeter
       CLICKHOUSE_PASSWORD_FILE: /secrets/clickhouse_password
     ports:
-      # Reachable only from this host, where Flowalyzer runs.
-      - "127.0.0.1:${FLOWALYZER_CLICKHOUSE_PORT:-19000}:9000"
+      # Reachable only from this host, where Eddymeter runs.
+      - "127.0.0.1:${EDDYMETER_CLICKHOUSE_PORT:-19000}:9000"
     ulimits:
       nofile:
         soft: 262144
@@ -62,9 +62,9 @@ services:
     # system logs. See docs/architecture.md.
     configs:
       - source: clickhouse-server
-        target: /etc/clickhouse-server/config.d/flowalyzer.xml
+        target: /etc/clickhouse-server/config.d/eddymeter.xml
       - source: clickhouse-users
-        target: /etc/clickhouse-server/users.d/flowalyzer.xml
+        target: /etc/clickhouse-server/users.d/eddymeter.xml
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - secrets:/secrets:ro
@@ -78,34 +78,34 @@ services:
       retries: 30
     restart: unless-stopped
 
-  flowalyzer:
-    image: ghcr.io/jlbyh2o/flowalyzer:${FLOWALYZER_VERSION:-latest}
+  eddymeter:
+    image: ghcr.io/jlbyh2o/eddymeter:${EDDYMETER_VERSION:-latest}
     # Host networking preserves the real source address of each flow
-    # exporter, which is how Flowalyzer identifies devices. Flows arrive on
+    # exporter, which is how Eddymeter identifies devices. Flows arrive on
     # UDP 2055 and 4739 (NetFlow and IPFIX) and 6343 (sFlow) by default;
     # change the ports on the Settings page.
     network_mode: host
     environment:
-      FLOWALYZER_HTTPS_ADDR: ":${FLOWALYZER_HTTPS_PORT:-8443}"
-      FLOWALYZER_HTTP_ADDR: ":${FLOWALYZER_HTTP_PORT:-8080}"
-      FLOWALYZER_POSTGRES_URL: "postgres://flowalyzer@127.0.0.1:${FLOWALYZER_POSTGRES_PORT:-15432}/flowalyzer?sslmode=disable"
-      FLOWALYZER_POSTGRES_PASSWORD_FILE: /secrets/postgres_password
-      FLOWALYZER_CLICKHOUSE_URL: "clickhouse://flowalyzer@127.0.0.1:${FLOWALYZER_CLICKHOUSE_PORT:-19000}/flowalyzer"
-      FLOWALYZER_CLICKHOUSE_PASSWORD_FILE: /secrets/clickhouse_password
-      FLOWALYZER_DATA_DIR: /var/lib/flowalyzer
+      EDDYMETER_HTTPS_ADDR: ":${EDDYMETER_HTTPS_PORT:-8443}"
+      EDDYMETER_HTTP_ADDR: ":${EDDYMETER_HTTP_PORT:-8080}"
+      EDDYMETER_POSTGRES_URL: "postgres://eddymeter@127.0.0.1:${EDDYMETER_POSTGRES_PORT:-15432}/eddymeter?sslmode=disable"
+      EDDYMETER_POSTGRES_PASSWORD_FILE: /secrets/postgres_password
+      EDDYMETER_CLICKHOUSE_URL: "clickhouse://eddymeter@127.0.0.1:${EDDYMETER_CLICKHOUSE_PORT:-19000}/eddymeter"
+      EDDYMETER_CLICKHOUSE_PASSWORD_FILE: /secrets/clickhouse_password
+      EDDYMETER_DATA_DIR: /var/lib/eddymeter
     volumes:
       - secrets:/secrets:ro
       # Downloaded reference data (the AS and country databases) and
       # secret.key, which encrypts secrets stored in PostgreSQL. Back up this
       # volume along with the database.
-      - flowalyzer-data:/var/lib/flowalyzer
+      - eddymeter-data:/var/lib/eddymeter
     depends_on:
       postgres:
         condition: service_healthy
       clickhouse:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "/flowalyzer", "healthcheck"]
+      test: ["CMD", "/eddymeter", "healthcheck"]
       interval: 15s
       timeout: 10s
       start_period: 2m
@@ -116,16 +116,16 @@ volumes:
   secrets:
   postgres-data:
   clickhouse-data:
-  flowalyzer-data:
+  eddymeter-data:
 
 configs:
   clickhouse-server:
     content: |
       <!--
-        ClickHouse server settings for Flowalyzer.
+        ClickHouse server settings for Eddymeter.
 
-        The defaults assume a dedicated server with lots of memory. Flowalyzer runs
-        ClickHouse next to PostgreSQL and the Flowalyzer service on a host with 4 to
+        The defaults assume a dedicated server with lots of memory. Eddymeter runs
+        ClickHouse next to PostgreSQL and the Eddymeter service on a host with 4 to
         8 GB of RAM, so these overrides cap memory, shrink caches and background
         pools, and keep the server's own logs from filling the disk.
       -->
@@ -142,14 +142,14 @@ configs:
           <mark_cache_size>268435456</mark_cache_size>                     <!-- 256 MiB -->
           <index_mark_cache_size>67108864</index_mark_cache_size>          <!-- 64 MiB -->
           <primary_index_cache_size>134217728</primary_index_cache_size>   <!-- 128 MiB -->
-          <!-- Only used by queries that opt in, which Flowalyzer doesn't. -->
+          <!-- Only used by queries that opt in, which Eddymeter doesn't. -->
           <uncompressed_cache_size>0</uncompressed_cache_size>
           <query_cache>
               <max_size_in_bytes>67108864</max_size_in_bytes>              <!-- 64 MiB -->
           </query_cache>
 
           <!--
-            Concurrency. A handful of people use Flowalyzer at once, and its writer
+            Concurrency. A handful of people use Eddymeter at once, and its writer
             sends one insert at a time, so a few merge threads keep up easily.
           -->
           <max_concurrent_queries>50</max_concurrent_queries>
@@ -215,7 +215,7 @@ configs:
   clickhouse-users:
     content: |
       <!--
-        Query settings for Flowalyzer, applied to every ClickHouse user through the
+        Query settings for Eddymeter, applied to every ClickHouse user through the
         default settings profile.
       -->
       <clickhouse>
@@ -223,7 +223,7 @@ configs:
               <default>
                   <!--
                     The sampling query profiler writes to system.trace_log, which is
-                    turned off in config.d/flowalyzer.xml. Turn the profiler off too
+                    turned off in config.d/eddymeter.xml. Turn the profiler off too
                     so it costs nothing.
                   -->
                   <query_profiler_real_time_period_ns>0</query_profiler_real_time_period_ns>

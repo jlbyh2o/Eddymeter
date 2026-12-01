@@ -1,4 +1,4 @@
-// Package audit records who changed Flowalyzer's configuration, and when,
+// Package audit records who changed Eddymeter's configuration, and when,
 // along with sign-ins, and lets admins page through the record.
 //
 // Each Entry says when something happened, who did it (the account's ID and

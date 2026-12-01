@@ -1,6 +1,6 @@
-// Package setuphelp helps admins point flow exporters at Flowalyzer. It
+// Package setuphelp helps admins point flow exporters at Eddymeter. It
 // lists the server's addresses that an exporter can send to, and it writes
-// ready-to-paste configuration for exporters that Flowalyzer has a helper
+// ready-to-paste configuration for exporters that Eddymeter has a helper
 // for, such as MikroTik RouterOS.
 package setuphelp
 

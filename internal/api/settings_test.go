@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings/settingstest"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/settings/settingstest"
 )
 
 // setupSettings returns signed-in admin and viewer clients for a handler
@@ -86,7 +86,7 @@ func TestSettingsAPI(t *testing.T) {
 		t.Errorf("limits = %+v", body.Limits)
 	}
 	s := body.Server
-	if s.HTTPSAddr != ":8443" || s.HTTPAddr != ":8080" || s.FlowAddrsEnv != "FLOWALYZER_FLOW_ADDRS" ||
+	if s.HTTPSAddr != ":8443" || s.HTTPAddr != ":8080" || s.FlowAddrsEnv != "EDDYMETER_FLOW_ADDRS" ||
 		s.FlowAddrsOverride != nil || !slices.Equal(s.FlowListening, []string{"[::]:2055", "[::]:4739"}) ||
 		!slices.Equal(s.FlowListenProblems, []string{"UDP port 6343 is already in use by another program."}) {
 		t.Errorf("server = %+v", s)

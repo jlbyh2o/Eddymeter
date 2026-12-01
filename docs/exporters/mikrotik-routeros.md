@@ -3,20 +3,20 @@
 These notes describe what RouterOS v7 exports with **Traffic Flow** set to
 IPFIX, based on packet captures from a MikroTik router running RouterOS 7.25.1 with
 VLANs on a bridge, IPv4 masquerade NAT, FastTrack enabled, and native IPv6.
-They guide how Flowalyzer decodes, stores, and counts MikroTik flows.
+They guide how Eddymeter decodes, stores, and counts MikroTik flows.
 
 Addresses below use documentation ranges: `192.0.2.0/24` is a LAN with
-Flowalyzer at `192.0.2.2`, `198.51.100.7` is the router's public address,
+Eddymeter at `192.0.2.2`, `198.51.100.7` is the router's public address,
 and `203.0.113.5` is a server on the internet.
 
 ## Recommended configuration
 
 The easiest way to set up a router is the **MikroTik RouterOS** helper in
-Flowalyzer: on the **Devices** page, choose **Add a device**, or open a
+Eddymeter: on the **Devices** page, choose **Add a device**, or open a
 device that is marked as MikroTik. It fills in this server's address and a
 port the collector listens on, and shows commands to paste into the router's
 terminal (WinBox, WebFig, or SSH). They are the same as the ones below, with
-`192.0.2.2` replaced by Flowalyzer's address and `2055`, `4739`, and `6343`
+`192.0.2.2` replaced by Eddymeter's address and `2055`, `4739`, and `6343`
 (the default ports) by the ports it listens on:
 
 ```routeros
@@ -34,9 +34,9 @@ terminal (WinBox, WebFig, or SSH). They are the same as the ones below, with
   every router is configured the same way.
 - **`interfaces=all`:** this does **not** cause duplicate records (see below).
 - **Removing existing targets first:** the `remove` lines delete any target
-  that already points at Flowalyzer's address on one of its ports. Pasting the
+  that already points at Eddymeter's address on one of its ports. Pasting the
   commands again, or switching to another port, leaves exactly one target, so
-  the router never sends Flowalyzer each flow twice. Targets for other
+  the router never sends Eddymeter each flow twice. Targets for other
   collectors are left alone.
 - **Target comments:** `target add` doesn't accept a `comment` parameter.
 
@@ -47,7 +47,7 @@ To check the configuration:
 /ip traffic-flow target print
 ```
 
-To stop sending flows to Flowalyzer, remove its target. Traffic Flow is
+To stop sending flows to Eddymeter, remove its target. Traffic Flow is
 turned off only if no other targets remain; the timeouts are left as they
 are:
 
@@ -78,7 +78,7 @@ Both templates include:
   are the boot time plus the switched values.
 
 Templates are refreshed every 20 packets by default, so after a collector
-restart, records may arrive briefly before their template. Flowalyzer keeps
+restart, records may arrive briefly before their template. Eddymeter keeps
 such records and decodes them once the template arrives.
 
 ## Interfaces
@@ -91,28 +91,28 @@ such records and decodes them once the template arrives.
 - **Interface `0` is the router itself.** Traffic to or from the router
   (DNS, ping, management) has `0` as its input or output interface.
 
-Flowalyzer lists these interfaces by number as their flows arrive. Name them
+Eddymeter lists these interfaces by number as their flows arrive. Name them
 after their RouterOS names (for example `ether1`, `bridge`, `vlan20`, or
-`pppoe-out1`) so reports are readable, or let Flowalyzer read the names over
+`pppoe-out1`) so reports are readable, or let Eddymeter read the names over
 SNMP (below). Check the suggested roles: the WAN port, or the PPPoE or LTE
 interface on top of it, is WAN; the bridge and VLAN interfaces are LAN. See
 [Interfaces and roles](../interfaces.md).
 
 ## SNMP (optional)
 
-With read-only SNMP turned on, Flowalyzer reads each interface's RouterOS
+With read-only SNMP turned on, Eddymeter reads each interface's RouterOS
 name, its comment (as the description), and its speed, so you don't have to
-name interfaces by hand. See [SNMP polling](../snmp.md) for what Flowalyzer
+name interfaces by hand. See [SNMP polling](../snmp.md) for what Eddymeter
 does with them.
 
 The **SNMP** section of a MikroTik device's page shows these commands with
 your values filled in: this server's address and the community, or the
 SNMPv3 user and keys, from the form. The examples below use placeholders
 such as `CHANGE-ME-COMMUNITY`; replace them before pasting. The router allows
-only Flowalyzer's address (`192.0.2.2` here) and never grants write access.
+only Eddymeter's address (`192.0.2.2` here) and never grants write access.
 
 **SNMP v2c**, with a community. The community travels in clear text, so
-prefer SNMPv3 when the path between Flowalyzer and the router isn't trusted:
+prefer SNMPv3 when the path between Eddymeter and the router isn't trusted:
 
 ```routeros
 /snmp community remove [find name="CHANGE-ME-COMMUNITY"]
@@ -121,21 +121,21 @@ prefer SNMPv3 when the path between Flowalyzer and the router isn't trusted:
 ```
 
 **SNMPv3**, with authentication and encryption. In RouterOS, the SNMPv3
-user name is the community's name. Set Flowalyzer to SHA-256 and AES with
+user name is the community's name. Set Eddymeter to SHA-256 and AES with
 the same keys (at least 8 characters each):
 
 ```routeros
-/snmp community remove [find name="flowalyzer"]
-/snmp community add name="flowalyzer" addresses=192.0.2.2/32 security=private authentication-protocol=SHA256 authentication-password="CHANGE-ME-AUTH-KEY" encryption-protocol=AES encryption-password="CHANGE-ME-PRIVACY-KEY" read-access=yes write-access=no
+/snmp community remove [find name="eddymeter"]
+/snmp community add name="eddymeter" addresses=192.0.2.2/32 security=private authentication-protocol=SHA256 authentication-password="CHANGE-ME-AUTH-KEY" encryption-protocol=AES encryption-password="CHANGE-ME-PRIVACY-KEY" read-access=yes write-access=no
 /snmp set enabled=yes
 ```
 
 - RouterOS v7 supports MD5, SHA1, SHA256, SHA384, and SHA512 for
   authentication, and DES, AES, and AES256 for encryption. The helper writes
-  AES (128-bit), which RouterOS and Flowalyzer implement the same way;
+  AES (128-bit), which RouterOS and Eddymeter implement the same way;
   RouterOS doesn't document how its AES256 derives keys.
 - `security=authorized` instead of `private` authenticates without
-  encrypting (Flowalyzer's *authNoPriv* level).
+  encrypting (Eddymeter's *authNoPriv* level).
 - Pasting the commands again replaces the community rather than adding a
   second one.
 
@@ -161,7 +161,7 @@ address. When it differs from the address the router exports flows from,
 enter it in the **Address** field of the device's SNMP settings; otherwise
 the **Test** button reports that the router refused the request.
 
-To stop Flowalyzer from reading the router, remove its community. If nothing
+To stop Eddymeter from reading the router, remove its community. If nothing
 else uses SNMP, turn it off too with `/snmp set enabled=no`. For the v2c
 example:
 
@@ -172,7 +172,7 @@ example:
 For the SNMPv3 example:
 
 ```routeros
-/snmp community remove [find name="flowalyzer"]
+/snmp community remove [find name="eddymeter"]
 ```
 
 ## One record per direction, not per interface

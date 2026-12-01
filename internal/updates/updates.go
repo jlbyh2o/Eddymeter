@@ -1,4 +1,4 @@
-// Package updates checks GitHub for a newer Flowalyzer release, so the UI
+// Package updates checks GitHub for a newer Eddymeter release, so the UI
 // can tell admins about it. It never downloads or installs anything:
 // upgrading stays a deliberate "docker compose pull && docker compose up -d".
 //
@@ -21,15 +21,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/version"
+	"github.com/jlbyh2o/Eddymeter/internal/version"
 )
 
-// DefaultURL is GitHub's API for the latest Flowalyzer release. It leaves
+// DefaultURL is GitHub's API for the latest Eddymeter release. It leaves
 // out drafts and prereleases.
-const DefaultURL = "https://api.github.com/repos/jlbyh2o/Flowalyzer/releases/latest"
+const DefaultURL = "https://api.github.com/repos/jlbyh2o/Eddymeter/releases/latest"
 
 // releasesPage is linked when a release has no usable page of its own.
-const releasesPage = "https://github.com/jlbyh2o/Flowalyzer/releases"
+const releasesPage = "https://github.com/jlbyh2o/Eddymeter/releases"
 
 // Defaults.
 const (
@@ -46,7 +46,7 @@ const (
 	maxResponse = 1 << 20
 )
 
-// Release describes a published Flowalyzer release.
+// Release describes a published Eddymeter release.
 type Release struct {
 	// Version is the release's semantic version, such as "1.3.0".
 	Version string
@@ -256,18 +256,18 @@ func (c *Checker) Check(ctx context.Context) error {
 		c.log.Debug("release check failed", slog.Any("error", err))
 		if msg := err.Error(); msg != c.failing {
 			c.failing = msg
-			c.log.Info("could not check for a new Flowalyzer release; will try again later", slog.Any("error", err))
+			c.log.Info("could not check for a new Eddymeter release; will try again later", slog.Any("error", err))
 		}
 		return err
 	}
 	if c.failing != "" {
 		c.failing = ""
-		c.log.Info("checking for new Flowalyzer releases works again")
+		c.log.Info("checking for new Eddymeter releases works again")
 	}
 	if c.latest != nil && c.latest.Version != c.announced {
 		if v, ok := version.Parse(c.latest.Version); ok && version.Compare(v, c.current) > 0 {
 			c.announced = c.latest.Version
-			c.log.Info("a new Flowalyzer release is available",
+			c.log.Info("a new Eddymeter release is available",
 				slog.String("version", c.latest.Version), slog.String("current", c.opts.Current),
 				slog.String("release_notes", c.latest.URL))
 		}
@@ -284,7 +284,7 @@ func (c *Checker) fetch(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "Flowalyzer/"+c.opts.Current)
+	req.Header.Set("User-Agent", "Eddymeter/"+c.opts.Current)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	c.mu.Lock()

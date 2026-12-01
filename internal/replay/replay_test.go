@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/capture"
+	"github.com/jlbyh2o/Eddymeter/internal/capture"
 )
 
 // listen returns a UDP socket for a fake collector and a socket connected to it.

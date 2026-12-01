@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
-	"github.com/jlbyh2o/Flowalyzer/internal/audit/audittest"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/audit/audittest"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
 )
 
 // auditFixture records audit entries in memory.

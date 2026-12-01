@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
 )
 
 // WithInterfaces adds the interface API. Any signed-in user can list

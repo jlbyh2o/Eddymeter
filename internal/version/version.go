@@ -1,4 +1,4 @@
-// Package version reports the Flowalyzer build version and compares
+// Package version reports the Eddymeter build version and compares
 // release versions.
 package version
 
@@ -10,7 +10,7 @@ import (
 )
 
 // Version is the release version. Release builds set it with
-// -ldflags "-X github.com/jlbyh2o/Flowalyzer/internal/version.Version=v1.2.3".
+// -ldflags "-X github.com/jlbyh2o/Eddymeter/internal/version.Version=v1.2.3".
 var Version = "dev"
 
 // Semver is a parsed semantic version, such as 1.2.3 or 1.3.0-rc.1.

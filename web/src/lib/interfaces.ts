@@ -4,7 +4,7 @@ import { apiFetch } from "./api";
 /** An interface role. Unassigned interfaces have a null role. */
 export type InterfaceRole = "wan" | "lan" | "ignore";
 
-/** Where a role came from: Flowalyzer's suggestion, or an admin. */
+/** Where a role came from: Eddymeter's suggestion, or an admin. */
 export type RoleSource = "suggested" | "manual";
 
 /** A device interface, as returned by the interface API. */

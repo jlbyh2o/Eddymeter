@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
 )
 
 // Store is an in-memory audit.Store that orders and filters entries like

@@ -1,4 +1,4 @@
-module github.com/jlbyh2o/Flowalyzer
+module github.com/jlbyh2o/Eddymeter
 
 go 1.27.4
 

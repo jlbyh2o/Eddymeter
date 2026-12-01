@@ -89,7 +89,7 @@ export function DeviceNameDialog({
             </DialogTitle>
             <DialogDescription>
               {approving
-                ? "Flowalyzer will store flows from this device from now on. Give it a name you will recognize in reports."
+                ? "Eddymeter will store flows from this device from now on. Give it a name you will recognize in reports."
                 : "The new name is used in reports and filters."}
             </DialogDescription>
           </DialogHeader>
@@ -144,8 +144,8 @@ export function DeleteDeviceDialog({ device, open, onOpenChange, onDone }: Devic
         <DialogHeader>
           <DialogTitle>Delete {deviceLabel(device)}?</DialogTitle>
           <DialogDescription>
-            Flowalyzer forgets this device and its name. Flows already stored are kept. If the
-            device is still sending flows, it will show up again as a new pending device.
+            Eddymeter forgets this device and its name. Flows already stored are kept. If the device
+            is still sending flows, it will show up again as a new pending device.
           </DialogDescription>
         </DialogHeader>
         <FormError message={errorText(mutation.error)} />

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 )
 
 type memoryStore struct {
@@ -49,7 +49,7 @@ func newTestManager(store Store, now *time.Time) *Manager {
 	m := NewManager(store, slog.New(slog.DiscardHandler))
 	m.now = func() time.Time { return *now }
 	m.hosts = func() ([]string, []net.IP) {
-		return []string{"flowalyzer.example", "localhost"}, []net.IP{net.ParseIP("192.0.2.5"), net.ParseIP("::1")}
+		return []string{"eddymeter.example", "localhost"}, []net.IP{net.ParseIP("192.0.2.5"), net.ParseIP("::1")}
 	}
 	return m
 }
@@ -122,7 +122,7 @@ func TestInitGeneratesAndStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cert.Leaf.VerifyHostname("flowalyzer.example"); err != nil {
+	if err := cert.Leaf.VerifyHostname("eddymeter.example"); err != nil {
 		t.Errorf("certificate is not for the host: %v", err)
 	}
 
@@ -264,9 +264,9 @@ func TestServesTLS(t *testing.T) {
 }
 
 func TestPostgresStore(t *testing.T) {
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	pool, err := postgres.Open(ctx, url)

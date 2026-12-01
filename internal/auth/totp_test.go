@@ -115,11 +115,11 @@ func TestTOTPURI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Scheme != "otpauth" || u.Host != "totp" || u.Path != "/Flowalyzer:alice@example" {
+	if u.Scheme != "otpauth" || u.Host != "totp" || u.Path != "/Eddymeter:alice@example" {
 		t.Errorf("URI = %s", uri)
 	}
 	q := u.Query()
-	if q.Get("secret") != "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" || q.Get("issuer") != "Flowalyzer" ||
+	if q.Get("secret") != "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" || q.Get("issuer") != "Eddymeter" ||
 		q.Get("digits") != "6" || q.Get("period") != "30" || q.Get("algorithm") != "SHA1" {
 		t.Errorf("query = %v", q)
 	}

@@ -49,7 +49,7 @@ const savedV3: SNMPSettings = {
   version: "v3",
   port: 161,
   security_level: "authPriv",
-  username: "flowalyzer",
+  username: "eddymeter",
   auth_protocol: "SHA-256",
   priv_protocol: "AES",
   auth_key_set: true,
@@ -64,7 +64,7 @@ const savedV3: SNMPSettings = {
 /** A fetch mock that answers the SNMP API with settings and records requests. */
 function snmpFetch(settings: SNMPSettings, other?: (path: string, init?: RequestInit) => Response) {
   return vi.fn(async (path: string, init?: RequestInit) => {
-    const url = new URL(path, "https://flowalyzer.test");
+    const url = new URL(path, "https://eddymeter.test");
     if (url.pathname === "/api/devices/7/snmp" && (init?.method ?? "GET") === "GET") {
       return Response.json(settings);
     }
@@ -139,7 +139,7 @@ describe("SNMPSettingsCard", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<SNMPSettingsCard device={router} canManage />);
 
-    expect(await screen.findByLabelText("User name")).toHaveValue("flowalyzer");
+    expect(await screen.findByLabelText("User name")).toHaveValue("eddymeter");
     expect(screen.getAllByText("Set. Leave empty to keep it.")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Test" }));
 
@@ -149,7 +149,7 @@ describe("SNMPSettingsCard", () => {
     expect(screen.getByText("The device answered: 2 interfaces.")).toBeInTheDocument();
     expect(body(fetchMock, "/api/devices/7/snmp/test", "POST")).toMatchObject({
       version: "v3",
-      username: "flowalyzer",
+      username: "eddymeter",
       auth_key: "",
       priv_key: "",
     });

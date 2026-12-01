@@ -27,9 +27,9 @@ type Report struct {
 	Flows      TableUsage `json:"flows"`
 	Hourly     TableUsage `json:"hourly"`
 	// OtherClickHouseBytes is the size of the other tables in
-	// Flowalyzer's ClickHouse database.
+	// Eddymeter's ClickHouse database.
 	OtherClickHouseBytes uint64 `json:"other_clickhouse_bytes"`
-	// PostgresBytes is the size of Flowalyzer's PostgreSQL database, or
+	// PostgresBytes is the size of Eddymeter's PostgreSQL database, or
 	// nil if it couldn't be read.
 	PostgresBytes *uint64 `json:"postgres_bytes"`
 	// Disk is the ClickHouse data disk, or nil if unknown.

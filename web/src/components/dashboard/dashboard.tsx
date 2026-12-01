@@ -353,12 +353,12 @@ function EmptyState({
         <CardDescription>
           {approved ? (
             <>
-              Flowalyzer has no flows to count in this time range
+              Eddymeter has no flows to count in this time range
               {includeIgnored ? "" : " (records on ignored interfaces are left out)"}. Check on the
               Devices page that your devices are still sending flows, or pick a longer time range.
             </>
           ) : (
-            "The dashboard fills in once a router sends flows to Flowalyzer and an admin approves it. Add a device on the Devices page; its setup helper gives you the commands for your router."
+            "The dashboard fills in once a router sends flows to Eddymeter and an admin approves it. Add a device on the Devices page; its setup helper gives you the commands for your router."
           )}
         </CardDescription>
       </CardHeader>
