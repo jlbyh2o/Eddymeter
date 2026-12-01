@@ -683,8 +683,14 @@ func TestPostgresStoreEncryptsKeys(t *testing.T) {
 	if info := m2.Info(); !info.SelfSigned || !strings.Contains(info.Problem, "cannot be decrypted") {
 		t.Errorf("info with the wrong key = %+v", info)
 	}
-	if kept, _, _ := store.Load(ctx); kept.SelfSigned || kept.KeyError != nil {
+	kept, _, _ := store.Load(ctx)
+	if kept.SelfSigned || kept.KeyError != nil {
 		t.Error("the uploaded certificate was overwritten")
+	}
+	// The fallback, which only can't be decrypted, is kept for when the
+	// encryption key is restored.
+	if kept.Fallback == nil || kept.Fallback.PrivateKeyPEM != string(keyPEM) {
+		t.Error("the self-signed fallback was replaced")
 	}
 }
 
@@ -724,5 +730,127 @@ func TestServesFallbackToClientsThatCannotUseTheUpload(t *testing.T) {
 		if !cert.Leaf.Equal(tt.want) {
 			t.Errorf("%s: served %s", name, cert.Leaf.Subject)
 		}
+	}
+}
+
+// An upload whose key cannot be decrypted, with no fallback, is served the
+// same temporary certificate on every restart.
+func TestUndecryptableUploadKeepsTemporaryCertificate(t *testing.T) {
+	ctx := context.Background()
+	pki := newPKI(t, ecKey(t))
+	store := &memoryStore{stored: &Stored{
+		CertificatePEM: string(pki.leaf.pem()),
+		KeyError:       errors.New("the private key cannot be decrypted"),
+	}}
+	now := testNow
+	var fingerprints []string
+	for range 2 {
+		m := newTestManager(store, &now)
+		if err := m.Init(ctx); err != nil {
+			t.Fatal(err)
+		}
+		info := m.Info()
+		if !info.SelfSigned || !strings.Contains(info.Problem, "cannot be decrypted") {
+			t.Fatalf("info = %+v; want a temporary certificate and the problem", info)
+		}
+		fingerprints = append(fingerprints, info.FingerprintSHA256)
+	}
+	if fingerprints[0] != fingerprints[1] {
+		t.Errorf("restarts served different certificates: %v", fingerprints)
+	}
+	if store.stored.SelfSigned || store.stored.CertificatePEM != string(pki.leaf.pem()) || store.stored.KeyError == nil {
+		t.Error("the uploaded certificate was overwritten")
+	}
+}
+
+func TestPostgresUndecryptableUploadKeepsTemporaryCertificate(t *testing.T) {
+	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	if url == "" {
+		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+	}
+	ctx := context.Background()
+	pool, err := postgres.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM settings WHERE key = $1", SettingsKey) })
+
+	// An upload with no fallback, saved with one encryption key.
+	pki := newPKI(t, ecKey(t))
+	keyPEM := string(pki.leaf.pkcs8(t))
+	original := NewPostgresStore(pool, testBox(t, 1))
+	if err := original.Save(ctx, Stored{CertificatePEM: string(pki.leaf.pem()), PrivateKeyPEM: keyPEM}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Restarted twice with another key, the same certificate is served.
+	other := NewPostgresStore(pool, testBox(t, 2))
+	now := testNow
+	var fingerprints []string
+	for range 2 {
+		m := newTestManager(other, &now)
+		if err := m.Init(ctx); err != nil {
+			t.Fatal(err)
+		}
+		info := m.Info()
+		if !info.SelfSigned || !strings.Contains(info.Problem, "cannot be decrypted") {
+			t.Fatalf("info = %+v; want a temporary certificate and the problem", info)
+		}
+		fingerprints = append(fingerprints, info.FingerprintSHA256)
+	}
+	if fingerprints[0] != fingerprints[1] {
+		t.Errorf("restarts served different certificates: %v", fingerprints)
+	}
+
+	// The upload is kept, and its key still decrypts with the original key.
+	kept, _, err := original.Load(ctx)
+	if err != nil || kept.SelfSigned || kept.KeyError != nil || kept.PrivateKeyPEM != keyPEM {
+		t.Errorf("the uploaded certificate was not kept: %+v, %v", kept, err)
+	}
+	if kept.Fallback == nil {
+		t.Error("the temporary certificate was not saved as the fallback")
+	}
+}
+
+// A temporary certificate that could not be saved is saved on a later check.
+func TestTemporaryCertificateIsSavedAfterAFailedSave(t *testing.T) {
+	ctx := context.Background()
+	pki := newPKI(t, ecKey(t))
+	store := &memoryStore{
+		stored: &Stored{
+			CertificatePEM: string(pki.leaf.pem()),
+			KeyError:       errors.New("the private key cannot be decrypted"),
+		},
+		failSave: errors.New("database unavailable"),
+	}
+	now := testNow
+	m := newTestManager(store, &now)
+	if err := m.Init(ctx); err != nil {
+		t.Fatalf("Init with a failing save: %v", err)
+	}
+	temporary := m.Leaf()
+	if temporary == nil || m.Info().Problem == "" {
+		t.Fatalf("info = %+v; want a temporary certificate and the problem", m.Info())
+	}
+
+	store.failSave = nil
+	if err := m.refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !m.Leaf().Equal(temporary) {
+		t.Error("a periodic check replaced the temporary certificate")
+	}
+	if store.stored.Fallback == nil {
+		t.Fatal("the temporary certificate was not saved")
+	}
+	if saved, err := parse(*store.stored.Fallback); err != nil || !saved.Leaf.Equal(temporary) {
+		t.Errorf("the saved fallback is not the certificate being served: %v", err)
+	}
+	if err := m.refresh(ctx); err != nil || store.saves != 1 {
+		t.Errorf("refresh = %v, saves = %d; want the fallback saved once", err, store.saves)
 	}
 }

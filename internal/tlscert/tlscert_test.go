@@ -19,6 +19,8 @@ type memoryStore struct {
 	mu     sync.Mutex
 	stored *Stored
 	saves  int
+	// failSave, if set, is returned by Save.
+	failSave error
 }
 
 func (m *memoryStore) Load(context.Context) (Stored, bool, error) {
@@ -33,6 +35,9 @@ func (m *memoryStore) Load(context.Context) (Stored, bool, error) {
 func (m *memoryStore) Save(_ context.Context, s Stored) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.failSave != nil {
+		return m.failSave
+	}
 	m.stored = &s
 	m.saves++
 	return nil
@@ -196,18 +201,37 @@ func TestKeepsUnusableUploadedCertificate(t *testing.T) {
 	if err := m.Init(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if store.saves != 0 || *store.stored != uploaded {
+	kept := *store.stored
+	if kept.SelfSigned || kept.CertificatePEM != uploaded.CertificatePEM || kept.PrivateKeyPEM != uploaded.PrivateKeyPEM {
 		t.Error("overwrote an uploaded certificate")
 	}
 	temporary := m.Leaf()
 	if temporary == nil {
 		t.Fatal("no temporary certificate is being served")
 	}
+	if kept.Fallback == nil {
+		t.Fatal("the temporary certificate was not saved as the fallback")
+	}
+	if saved, err := parse(*kept.Fallback); err != nil || !saved.Leaf.Equal(temporary) {
+		t.Errorf("the saved fallback is not the certificate being served: %v", err)
+	}
 	if err := m.refresh(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if !m.Leaf().Equal(temporary) {
 		t.Error("a periodic check replaced the temporary certificate")
+	}
+
+	// A restart serves the same temporary certificate.
+	m2 := newTestManager(store, &now)
+	if err := m2.Init(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !m2.Leaf().Equal(temporary) || m2.Info().Problem == "" {
+		t.Errorf("after a restart: %+v; want the same temporary certificate and the problem", m2.Info())
+	}
+	if store.saves != 1 {
+		t.Errorf("saves = %d, want 1", store.saves)
 	}
 }
 

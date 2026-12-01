@@ -343,6 +343,22 @@ func listen(addr string, readBuffer int) (*net.UDPConn, error) {
 //
 // Before Listen is called, SetListen only changes the configuration.
 func (c *Collector) SetListen(addrs []string) error {
+	return c.setListen(addrs, false)
+}
+
+// RestoreListen is SetListen for undoing a change that was rejected after
+// it was applied, such as one whose settings could not be saved. An address
+// that can't be opened is never an error: it stays in the configuration and
+// ListenFailures reports it, so the collector matches the settings that are
+// kept even when a port that was failing before the change still fails. It
+// returns an error only for an invalid address or a stopped collector.
+func (c *Collector) RestoreListen(addrs []string) error {
+	return c.setListen(addrs, true)
+}
+
+// setListen implements SetListen and RestoreListen. With tolerate, an
+// address that can't be opened is recorded as a failure, not returned.
+func (c *Collector) setListen(addrs []string, tolerate bool) error {
 	addrs, err := checkListen(addrs)
 	if err != nil {
 		return err
@@ -357,7 +373,7 @@ func (c *Collector) SetListen(addrs []string) error {
 		c.cfg.Listen = addrs
 		return nil
 	}
-	return c.setListenLocked(addrs)
+	return c.setListenLocked(addrs, tolerate)
 }
 
 // RetryFailed tries again to open the listen addresses that could not be
@@ -366,7 +382,7 @@ func (c *Collector) SetListen(addrs []string) error {
 func (c *Collector) RetryFailed() []*ListenError {
 	c.mu.Lock()
 	if len(c.failures) > 0 && c.listeners != nil && !c.stopped {
-		if err := c.setListenLocked(c.cfg.Listen); err != nil {
+		if err := c.setListenLocked(c.cfg.Listen, false); err != nil {
 			// Not reached: every address without a socket failed before.
 			c.log.Error("could not retry the flow ports", slog.Any("error", err))
 		}
@@ -375,9 +391,9 @@ func (c *Collector) RetryFailed() []*ListenError {
 	return c.ListenFailures()
 }
 
-// setListenLocked implements SetListen once Listen has been called. It must
+// setListenLocked implements setListen once Listen has been called. It must
 // be called with c.mu held.
-func (c *Collector) setListenLocked(addrs []string) error {
+func (c *Collector) setListenLocked(addrs []string, tolerate bool) error {
 	// Match each address with an open socket for it, if there is one.
 	// Addresses can repeat only with port 0, which picks a new port each
 	// time.
@@ -401,7 +417,7 @@ func (c *Collector) setListenLocked(addrs []string) error {
 		}
 	}
 
-	opened, failed, err := c.openAdded(added)
+	opened, failed, err := c.openAdded(added, tolerate)
 	removedClosed := false
 	if len(removed) > 0 && (errors.Is(err, syscall.EADDRINUSE) || anyInUse(failed)) {
 		// A new address may conflict with one being removed. Close the
@@ -409,7 +425,7 @@ func (c *Collector) setListenLocked(addrs []string) error {
 		closeAll(slices.Collect(maps.Values(opened)))
 		closeAll(removed)
 		removedClosed = true
-		opened, failed, err = c.openAdded(added)
+		opened, failed, err = c.openAdded(added, tolerate)
 		if err != nil {
 			c.reopen(removed)
 		}
@@ -446,15 +462,15 @@ func (c *Collector) setListenLocked(addrs []string) error {
 
 // openAdded opens a socket for each address that SetListen adds, keyed by
 // its index in added. An address that could not be opened before and still
-// can't is returned in failed rather than as an error. Any other failure
-// closes the sockets opened so far and is returned. It must be called with
-// c.mu held.
-func (c *Collector) openAdded(added []indexedAddr) (opened map[int]*listener, failed map[string]*ListenError, err error) {
+// can't, or any address with tolerate, is returned in failed rather than as
+// an error. Any other failure closes the sockets opened so far and is
+// returned. It must be called with c.mu held.
+func (c *Collector) openAdded(added []indexedAddr, tolerate bool) (opened map[int]*listener, failed map[string]*ListenError, err error) {
 	opened = make(map[int]*listener, len(added))
 	for _, a := range added {
 		conn, err := listen(a.addr, c.cfg.ReadBuffer)
 		if err != nil {
-			if c.failures[a.addr] != nil {
+			if tolerate || c.failures[a.addr] != nil {
 				if failed == nil {
 					failed = map[string]*ListenError{}
 				}

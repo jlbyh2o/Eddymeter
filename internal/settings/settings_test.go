@@ -307,12 +307,14 @@ func TestSubscribersAreNotifiedOfSavedChanges(t *testing.T) {
 
 // recorder is an Applier that records its calls and can fail.
 type recorder struct {
-	calls [][2]int // old and new retention
-	fail  error
+	calls   [][2]int // old and new retention
+	undoing []bool   // settings.Undoing for each call
+	fail    error
 }
 
-func (r *recorder) apply(_ context.Context, old, next settings.Settings) error {
+func (r *recorder) apply(ctx context.Context, old, next settings.Settings) error {
 	r.calls = append(r.calls, [2]int{old.Retention.FlowDays, next.Retention.FlowDays})
+	r.undoing = append(r.undoing, settings.Undoing(ctx))
 	if r.fail != nil && next.Retention.FlowDays != 30 {
 		return r.fail
 	}
@@ -358,12 +360,16 @@ func TestAppliersRunBeforeSavingAndUndoOnFailure(t *testing.T) {
 	// A failed save undoes every applier.
 	second.fail = nil
 	first.calls, second.calls = nil, nil
+	first.undoing, second.undoing = nil, nil
 	store.FailSaves(true)
 	if _, err := svc.SetRetention(ctx, settings.Retention{FlowDays: 90}); !errors.Is(err, settingstest.ErrSaveFailed) {
 		t.Errorf("error = %v, want the save error", err)
 	}
 	if !slices.Equal(second.calls, [][2]int{{60, 90}, {90, 60}}) || !slices.Equal(first.calls, [][2]int{{60, 90}, {90, 60}}) {
 		t.Errorf("calls = %v, %v; want apply then undo", first.calls, second.calls)
+	}
+	if !slices.Equal(first.undoing, []bool{false, true}) || !slices.Equal(second.undoing, []bool{false, true}) {
+		t.Errorf("Undoing = %v, %v; want false when applying and true when undoing", first.undoing, second.undoing)
 	}
 	if svc.Get().Retention.FlowDays != 60 {
 		t.Error("a change that failed to save was kept")

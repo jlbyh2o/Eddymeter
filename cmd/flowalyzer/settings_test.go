@@ -331,3 +331,82 @@ func TestPipelineKeepsAPortThatFailedAtStartup(t *testing.T) {
 		t.Errorf("SFlowPorts after a retry = %v, want [%s]", got, mustPort(t, sflowAddr))
 	}
 }
+
+// When saving fails, the collector goes back to the saved addresses, even
+// one that was already failing and still is.
+func TestPipelineUndoesListenAddrsWhenSaveFails(t *testing.T) {
+	// Another program holds the sFlow port.
+	held, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	freePort := func() string {
+		t.Helper()
+		conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+		return conn.LocalAddr().String()
+	}
+	netflowAddr, sflowAddr := freePort(), held.LocalAddr().String()
+
+	c, err := collector.New(collector.Config{Listen: []string{netflowAddr, sflowAddr}},
+		flow.SinkFunc(func([]flow.Record) {}), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := c.ListenAvailable(); len(errs) != 1 {
+		t.Fatalf("ListenAvailable = %v, want one error", errs)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- c.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	p := &pipeline{collector: c}
+	store := settingstest.NewStore()
+	svc := settings.New(settings.Options{Store: store, Logger: slog.New(slog.DiscardHandler)})
+	if err := svc.Load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	svc.AddApplier(p.applySettings)
+	saved := settings.Collection{ListenAddrs: []string{netflowAddr}, SFlowListenAddrs: []string{sflowAddr}}
+	if _, err := svc.SetCollection(context.Background(), saved); err != nil {
+		t.Fatalf("SetCollection with the startup addresses: %v", err)
+	}
+	listening := p.Listening()
+
+	// Replace the failing sFlow port with a free one, but fail the save.
+	store.FailSaves(true)
+	_, err = svc.SetCollection(context.Background(), settings.Collection{
+		ListenAddrs: []string{netflowAddr, freePort()}, SFlowListenAddrs: []string{},
+	})
+	if !errors.Is(err, settingstest.ErrSaveFailed) {
+		t.Fatalf("SetCollection with a failing save = %v, want %v", err, settingstest.ErrSaveFailed)
+	}
+	if got, want := c.ListenConfig(), []string{netflowAddr, sflowAddr}; !slices.Equal(got, want) {
+		t.Errorf("ListenConfig = %v, want the saved %v", got, want)
+	}
+	if got := p.Listening(); !slices.Equal(got, listening) {
+		t.Errorf("Listening = %v, want %v", got, listening)
+	}
+	if problems := p.ListenProblems(); len(problems) != 1 || !strings.Contains(problems[0], "already in use") {
+		t.Errorf("ListenProblems = %v, want the held sFlow port", problems)
+	}
+	if got := svc.Get().Collection; !slices.Equal(got.AllListenAddrs(), saved.AllListenAddrs()) {
+		t.Errorf("settings = %+v, want %+v kept", got, saved)
+	}
+
+	// Once the port is free, a retry opens it.
+	_ = held.Close()
+	p.RetryListen()
+	if problems := p.ListenProblems(); len(problems) != 0 {
+		t.Errorf("ListenProblems after a retry = %v, want none", problems)
+	}
+}

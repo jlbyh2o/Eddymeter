@@ -25,7 +25,21 @@ type Store interface {
 // already ran are called again with old and new swapped, to undo their
 // part, and the error is returned to the caller. An Applier can return a
 // *ValidationError to blame a field, such as a port that is in use.
+//
+// When an Applier is called to undo a change, Undoing(ctx) is true. It
+// should then restore the old settings as far as it can rather than fail,
+// since they are the ones that stay saved.
 type Applier func(ctx context.Context, old, next Settings) error
+
+// undoingKey marks the context of an Applier called to undo a change.
+type undoingKey struct{}
+
+// Undoing reports whether an Applier is being called to undo a change that
+// was rejected, such as one that could not be saved.
+func Undoing(ctx context.Context) bool {
+	undoing, _ := ctx.Value(undoingKey{}).(bool)
+	return undoing
+}
 
 // ApplyError reports a change that could not be applied for a reason other
 // than invalid input, such as a database error.
@@ -257,7 +271,7 @@ func (s *Service) update(ctx context.Context, fields []field, change func(*Setti
 
 // undo reverts the appliers that already applied a change, newest first.
 func (s *Service) undo(ctx context.Context, applied []Applier, old, next Settings) {
-	ctx = context.WithoutCancel(ctx)
+	ctx = context.WithValue(context.WithoutCancel(ctx), undoingKey{}, true)
 	for i := len(applied) - 1; i >= 0; i-- {
 		if err := applied[i](ctx, next, old); err != nil {
 			s.log.Error("could not undo part of a failed settings change", slog.Any("error", err))
