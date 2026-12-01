@@ -30,7 +30,7 @@ export const vyos: ScriptGuide = {
   ],
   snmpScript: {
     setup:
-      "Paste these into the router's shell in operational mode. The first `delete` reports that there's nothing to delete the first time; pasting the commands again replaces the community or user. SNMPv3 commands set VyOS's example engine ID; leave that line out if the router already has one, as changing it invalidates other SNMPv3 users' keys.",
+      "Paste these into the router's shell in operational mode. The first `delete` reports that there's nothing to delete the first time; pasting the commands again with the same community or user name replaces it (a different name adds a second one; remove the old one with the undo commands). SNMPv3 commands set VyOS's example engine ID; leave that line out if the router already has one, as changing it invalidates other SNMPv3 users' keys.",
     undo: "Stops Eddymeter from reading the router. If nothing else uses SNMP, also run `delete service snmp` in configuration mode.",
   },
   docs: "exporters/vyos",

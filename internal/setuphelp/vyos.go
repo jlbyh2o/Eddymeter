@@ -74,7 +74,7 @@ func VyOSScript(opts FlowOptions) (Script, error) {
 		return Script{}, &InputError{Message: fmt.Sprintf(
 			"VyOS sends flows only to ports %d to 65535; choose another of Eddymeter's ports", VyOSMinPort)}
 	}
-	addr := opts.Addr.String()
+	addr := opts.Addr.Unmap().String()
 
 	var setup strings.Builder
 	for _, iface := range vyosInterfaces {
