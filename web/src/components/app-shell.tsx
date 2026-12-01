@@ -22,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { UpdateNotice } from "@/components/update-notice";
 import { displayName, logout, type User } from "@/lib/auth";
 import { navItems, visibleNavItems } from "@/lib/nav";
 import { setTheme, type Theme, themeOptions, useTheme } from "@/lib/theme";
@@ -53,7 +54,10 @@ export function AppShell({ user, children }: { user: User; children: React.React
           <UserMenu user={user} />
         </div>
       </header>
-      <main className="px-4 py-8 sm:px-6">{children}</main>
+      <main className="px-4 py-8 sm:px-6">
+        <UpdateNotice user={user} />
+        {children}
+      </main>
       <footer className="px-4 pb-6 sm:px-6">
         <DbipAttribution />
       </footer>

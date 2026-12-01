@@ -14,6 +14,7 @@ import { CollectionSettings } from "./collection-settings";
 import { OrganizationSettings } from "./organization-settings";
 import { ReferenceDataStatus } from "./reference-data-settings";
 import { RetentionSettings } from "./retention-settings";
+import { UpdateSettings } from "./update-settings";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -27,6 +28,7 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
       collection: { listen_addrs: [":2055", ":4739"], sflow_listen_addrs: [":6343"] },
       reference_data: { geo_source: "dbip-lite" },
       export: { raw_row_cap: 1_000_000 },
+      updates: { check: true },
     },
     limits: {
       max_organization_name: 100,
@@ -298,6 +300,47 @@ describe("CollectionSettings", () => {
     );
     expect(await screen.findByText("FLOWALYZER_FLOW_ADDRS")).toBeInTheDocument();
     expect(screen.getAllByText(/127\.0\.0\.1:9995/).length).toBeGreaterThan(0);
+  });
+});
+
+describe("UpdateSettings", () => {
+  it("turns the update check off and shows the version", async () => {
+    const off = response();
+    off.settings.updates = { check: false };
+    const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        return Response.json(off);
+      }
+      if (path === "/api/updates") {
+        return Response.json({
+          enabled: true,
+          current_version: "1.2.3",
+          development_build: false,
+          update_available: false,
+          latest_release: null,
+          checked_at: "2026-11-30T12:00:00Z",
+        });
+      }
+      return Response.json({ error: "not found" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<UpdateSettings data={response()} canEdit />);
+
+    expect(await screen.findByText(/It is up to date/)).toHaveTextContent(
+      "This server runs version 1.2.3.",
+    );
+    const box = screen.getByRole("checkbox", { name: "Check for updates" });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true),
+    );
+    const put = fetchMock.mock.calls.findIndex(([, init]) => init?.method === "PUT");
+    expect(requestOf(fetchMock, put)).toMatchObject({
+      path: "/api/settings/updates",
+      body: { check: false },
+    });
   });
 });
 

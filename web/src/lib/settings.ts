@@ -20,6 +20,8 @@ export interface Settings {
   };
   reference_data: { geo_source: string };
   export: { raw_row_cap: number };
+  /** Whether to check GitHub for a new release about once a day. */
+  updates: { check: boolean };
 }
 
 export type SettingsSection = keyof Settings;
@@ -73,6 +75,7 @@ const sectionPaths: Record<SettingsSection, string> = {
   collection: "collection",
   reference_data: "reference-data",
   export: "export",
+  updates: "updates",
 };
 
 /** Saves one settings section and returns the resulting settings. */
