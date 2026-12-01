@@ -32,6 +32,7 @@ network, what they're talking to, and how much bandwidth it takes.
 - [OpenWrt](exporters/openwrt.md) — softflowd (IPFIX) and snmpd setup for OpenWrt 24.10 and 25.12
 - [OPNsense](exporters/opnsense.md) — NetFlow v9 export and the Net-SNMP plugin, set up in the web GUI
 - [pfSense](exporters/pfsense.md) — IPFIX export with the softflowd package, set up in the web GUI
+- [TP-Link Omada](exporters/tp-link-omada.md) — sFlow v5 from Omada switches through the Omada Controller; gateways and access points export no flows
 - [Ubiquiti EdgeRouter (EdgeOS)](exporters/ubiquiti-edgeos.md) — IPFIX and SNMP setup for EdgeOS 2.0 and 3.0
 - [sFlow switches](exporters/sflow.md) — configuring sFlow v5 and picking a sampling rate
 - [Interfaces and roles](interfaces.md) — naming interfaces and marking them WAN, LAN, or Ignore
