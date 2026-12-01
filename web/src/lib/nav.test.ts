@@ -23,6 +23,11 @@ describe("visibleNavItems", () => {
     expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/users")).toBe(false);
   });
 
+  it("keeps the audit log admin-only", () => {
+    expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/audit-log")).toBe(false);
+    expect(visibleNavItems(navItems, "admin").some((i) => i.to === "/audit-log")).toBe(true);
+  });
+
   it("shows subnet labels to viewers, who can read them", () => {
     expect(visibleNavItems(navItems, "viewer").some((i) => i.to === "/subnet-labels")).toBe(true);
   });

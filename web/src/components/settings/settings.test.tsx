@@ -12,6 +12,7 @@ import type { SettingsResponse } from "@/lib/settings";
 import type { StorageReport } from "@/lib/storage";
 import { exporterSetupFetch } from "@/test/exporter-setup";
 import { emptyStorageReport, storageReport } from "@/test/storage";
+import { AuditSettings } from "./audit-settings";
 import { CollectionSettings } from "./collection-settings";
 import { OrganizationSettings } from "./organization-settings";
 import { ReferenceDataStatus } from "./reference-data-settings";
@@ -31,6 +32,7 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
       reference_data: { geo_source: "dbip-lite" },
       export: { raw_row_cap: 1_000_000 },
       updates: { check: true },
+      audit: { retention_days: 365 },
     },
     limits: {
       max_organization_name: 100,
@@ -40,6 +42,8 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
       max_hourly_retention_days: 3650,
       max_listen_addrs: 16,
       max_raw_row_cap: 100_000_000,
+      min_audit_retention_days: 1,
+      max_audit_retention_days: 3650,
       geo_sources: [{ id: "dbip-lite", name: "DB-IP Lite" }],
     },
     server: {
@@ -361,6 +365,33 @@ describe("UpdateSettings", () => {
     expect(requestOf(fetchMock, put)).toMatchObject({
       path: "/api/settings/updates",
       body: { check: false },
+    });
+  });
+});
+
+describe("AuditSettings", () => {
+  it("checks and saves the audit log retention", async () => {
+    const saved = response();
+    saved.settings.audit = { retention_days: 90 };
+    const fetchMock = vi.fn(async (..._args: unknown[]) => Response.json(saved));
+    vi.stubGlobal("fetch", fetchMock);
+    renderInRouter(<AuditSettings data={response()} canEdit />);
+
+    const field = await screen.findByLabelText("Keep audit log entries for (days)");
+    expect(field).toHaveValue(365);
+    expect(screen.getByRole("link", { name: "audit log" })).toHaveAttribute("href", "/audit-log");
+    fireEvent.change(field, { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter a whole number from 1 to 3,650.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "90" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(requestOf(fetchMock)).toMatchObject({
+      path: "/api/settings/audit",
+      method: "PUT",
+      body: { retention_days: 90 },
     });
   });
 });

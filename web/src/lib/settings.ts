@@ -22,6 +22,8 @@ export interface Settings {
   export: { raw_row_cap: number };
   /** Whether to check GitHub for a new release about once a day. */
   updates: { check: boolean };
+  /** How many days audit log entries are kept. */
+  audit: { retention_days: number };
 }
 
 export type SettingsSection = keyof Settings;
@@ -40,6 +42,8 @@ export interface SettingsLimits {
   max_hourly_retention_days: number;
   max_listen_addrs: number;
   max_raw_row_cap: number;
+  min_audit_retention_days: number;
+  max_audit_retention_days: number;
   geo_sources: GeoSource[];
 }
 
@@ -76,6 +80,7 @@ const sectionPaths: Record<SettingsSection, string> = {
   reference_data: "reference-data",
   export: "export",
   updates: "updates",
+  audit: "audit",
 };
 
 /** Saves one settings section and returns the resulting settings. */

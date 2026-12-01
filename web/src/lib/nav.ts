@@ -19,6 +19,7 @@ export const navItems: NavItem[] = [
   { to: "/devices", label: "Devices" },
   { to: "/subnet-labels", label: "Subnet labels" },
   { to: "/users", label: "Users", roles: ["admin"] },
+  { to: "/audit-log", label: "Audit log", roles: ["admin"] },
   // Viewers see the settings read-only, including where exporters send flows.
   { to: "/settings", label: "Settings" },
 ];
