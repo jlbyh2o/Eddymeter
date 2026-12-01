@@ -192,6 +192,7 @@ describe("SNMPSettingsCard", () => {
       expect(body(fetchMock, "/api/exporter-setup/scripts/mikrotik/snmp", "POST")).toMatchObject({
         address: "192.0.2.10",
         community: "s3cret",
+        device_id: router.id,
       }),
     );
   });

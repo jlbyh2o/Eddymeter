@@ -1,6 +1,9 @@
 package setuphelp
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"strings"
@@ -10,32 +13,30 @@ import (
 	"github.com/jlbyh2o/Eddymeter/internal/snmp"
 )
 
-// VyOS flow-accounting settings the helper uses. They follow the VyOS 1.4
-// and 1.5 documentation and CLI definitions; see docs/exporters/vyos.md.
+// VyOS flow-accounting settings the helper uses. They follow the CLI of
+// VyOS's rolling release, whose flow accounting is the ipt_NETFLOW kernel
+// module; see docs/exporters/vyos.md, which also gives the commands for
+// VyOS 1.4 and 1.5.
 const (
 	// VyOSVersion is the export format: NetFlow version 10, which is IPFIX.
 	// VyOS's default is version 9.
 	VyOSVersion = "10"
-	// VyOSMaxActiveLife is the longest a flow is held before it is
-	// exported, in seconds. VyOS's default is 604800 (a week), which holds
+	// VyOSActiveTimeout is the longest a flow is held before it is
+	// exported, in seconds. VyOS's default is 1800 (30 minutes), which holds
 	// back reports of long connections.
-	VyOSMaxActiveLife = 60
+	VyOSActiveTimeout = 60
 	// VyOSMinPort is the lowest collector port VyOS accepts.
 	VyOSMinPort = 1025
-	// VyOSEngineID is the SNMPv3 engine ID the SNMPv3 commands set. VyOS
-	// localizes SNMPv3 keys with the configured engine ID, so one must be
-	// set; this is the value from VyOS's own SNMPv3 example.
-	VyOSEngineID = "000000000000000000000002"
 	// VyOSSNMPName names the SNMPv3 group and view the SNMPv3 commands add.
 	VyOSSNMPName = "eddymeter"
 )
 
-// vyosInterfaces are the interfaces the flow commands watch. The admin
-// replaces them with the router's own WAN and LAN interfaces; eth0 and
-// eth1 are the first two Ethernet ports on most VyOS installations.
-var vyosInterfaces = []string{"eth0", "eth1"}
+// vyosInterfaces are the interfaces the flow commands capture on. The admin
+// replaces them with the router's internal (LAN-side) interfaces; eth1 is
+// the LAN on most VyOS installations, with eth0 the WAN.
+var vyosInterfaces = []string{"eth1"}
 
-// VyOS is the guide for VyOS 1.4 and 1.5 routers.
+// VyOS is the guide for VyOS routers on the rolling release.
 var VyOS = Guide{
 	ID:       "vyos",
 	Docs:     "exporters/vyos.md",
@@ -51,18 +52,21 @@ func vyosConfigure(commands string) string {
 	return "configure\n" + commands + "commit\nsave\nexit\n"
 }
 
-// VyOSScript returns VyOS 1.4 and 1.5 commands that send IPFIX to this
-// server.
+// VyOSScript returns commands for VyOS's rolling release that send IPFIX
+// to this server.
+//
+// They capture on the router's internal interfaces only, in both
+// directions: VyOS records a packet entering an interface before routing
+// and NAT, so its records have no output interface (65535), and with
+// enable-egress also records a packet leaving an interface, after NAT is
+// undone, with both interfaces. On the LAN side, uploads are recorded as
+// they enter and downloads as they leave, each once and with the internal
+// host's address. Eddymeter derives their direction from addresses.
 //
 // VyOS keeps one collector entry per address, and setting its port
 // replaces the old one, so pasting the commands twice, or again with
-// another of the collector's ports, never adds a second target. Flow
-// accounting watches ingress traffic on the listed interfaces at the
-// start of the router's packet path, before routing, so those records have
-// no output interface. Egress accounting adds a record of each forwarded
-// packet with both interfaces, which Eddymeter needs to tell inbound from
-// outbound; see the docs page for how the two kinds of records count.
-// Undo deletes only this server's entry.
+// another of the collector's ports, never adds a second target. Undo
+// deletes only this server's entry.
 func VyOSScript(opts FlowOptions) (Script, error) {
 	if err := CheckAddress(opts.Addr); err != nil {
 		return Script{}, err
@@ -78,22 +82,22 @@ func VyOSScript(opts FlowOptions) (Script, error) {
 
 	var setup strings.Builder
 	for _, iface := range vyosInterfaces {
-		fmt.Fprintf(&setup, "set system flow-accounting interface %s\n", iface)
+		fmt.Fprintf(&setup, "set system flow-accounting netflow interface %s\n", iface)
 	}
 	setup.WriteString("set system flow-accounting enable-egress\n")
-	setup.WriteString("set system flow-accounting disable-imt\n")
 	fmt.Fprintf(&setup, "set system flow-accounting netflow version %s\n", VyOSVersion)
-	fmt.Fprintf(&setup, "set system flow-accounting netflow timeout max-active-life %d\n", VyOSMaxActiveLife)
+	fmt.Fprintf(&setup, "set system flow-accounting netflow active-timeout %d\n", VyOSActiveTimeout)
 	fmt.Fprintf(&setup, "set system flow-accounting netflow server %s port %d\n", addr, opts.Port)
 
 	return Script{
-		Setup:  vyosConfigure(setup.String()),
-		Undo:   vyosConfigure(fmt.Sprintf("delete system flow-accounting netflow server %s\n", addr)),
-		Verify: "show configuration commands | match flow-accounting\n",
+		Setup: vyosConfigure(setup.String()),
+		Undo:  vyosConfigure(fmt.Sprintf("delete system flow-accounting netflow server %s\n", addr)),
+		// The kernel module's statistics are readable without root.
+		Verify: "show configuration commands | match flow-accounting\ncat /proc/net/stat/ipt_netflow\n",
 	}, nil
 }
 
-// VyOS names of the SNMPv3 protocols it supports: VyOS 1.4 and 1.5 offer
+// VyOS names of the SNMPv3 protocols it supports: VyOS offers
 // MD5 and SHA-1 authentication, and DES and AES (128-bit) privacy.
 var (
 	vyosAuth = map[snmp.AuthProtocol]string{snmp.AuthMD5: "md5", snmp.AuthSHA: "sha"}
@@ -103,10 +107,15 @@ var (
 // vyosCommunity is the form of community VyOS accepts.
 var vyosCommunity = regexp.MustCompile(`^[A-Za-z0-9_!@*#-]{1,100}$`)
 
-// VyOSSNMPScript returns VyOS 1.4 and 1.5 commands that let this server read
-// the router over SNMP without write access. An SNMP v2c community is
-// restricted to the server's address; VyOS can't restrict an SNMPv3 user to
-// an address, and requires both authentication and privacy for it.
+// VyOSSNMPScript returns VyOS commands that let this server read the router
+// over SNMP without write access. An SNMP v2c community is restricted to the
+// server's address; VyOS can't restrict an SNMPv3 user to an address, and
+// requires both authentication and privacy for it.
+//
+// VyOS requires an SNMPv3 engine ID and hashes the users' keys with it, but
+// doesn't make one up, so the SNMPv3 commands set one derived from the
+// device ID: the same for every paste on one router, and different for each
+// router (see vyosEngineID).
 func VyOSSNMPScript(opts SNMPOptions) (SNMPScript, error) {
 	if err := CheckAddress(opts.Addr); err != nil {
 		return SNMPScript{}, err
@@ -170,7 +179,7 @@ func VyOSSNMPScript(opts SNMPOptions) (SNMPScript, error) {
 		user := "service snmp v3 user " + vyosQuote(name)
 		group := "service snmp v3 group " + VyOSSNMPName
 		view := "service snmp v3 view " + VyOSSNMPName
-		script.Setup = vyosConfigure("set service snmp v3 engineid " + vyosQuote(VyOSEngineID) + "\n" +
+		script.Setup = vyosConfigure("set service snmp v3 engineid " + vyosQuote(vyosEngineID(opts.DeviceID)) + "\n" +
 			"set " + view + " oid 1\n" +
 			"set " + group + " mode ro\n" +
 			"set " + group + " seclevel priv\n" +
@@ -196,4 +205,23 @@ func VyOSSNMPScript(opts SNMPOptions) (SNMPScript, error) {
 // bash: nothing inside single quotes is special except the quote itself.
 func vyosQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// vyosRandom fills b with random bytes. Tests replace it.
+var vyosRandom = func(b []byte) { _, _ = rand.Read(b) } // never fails since Go 1.24
+
+// vyosEngineID returns an SNMPv3 engine ID for the device with the given
+// ID, in the form of VyOS's own example (RFC 1910's 12 octets): four zero
+// octets of enterprise number, then eight octets of a hash of the device
+// ID, as 24 lowercase hex digits. Without a device (ID 0), the eight
+// octets are random.
+func vyosEngineID(deviceID int64) string {
+	id := make([]byte, 12)
+	if deviceID == 0 {
+		vyosRandom(id[4:])
+	} else {
+		sum := sha256.Sum256(fmt.Appendf(nil, "eddymeter vyos snmpv3 engine id %d", deviceID))
+		copy(id[4:], sum[:])
+	}
+	return hex.EncodeToString(id)
 }

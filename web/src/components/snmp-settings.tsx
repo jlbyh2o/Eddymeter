@@ -336,7 +336,7 @@ function SNMPSettingsForm({ device, saved }: { device: Device; saved: SNMPSettin
       )}
       {test.data && !test.isPending && <TestResult interfaces={test.data} />}
 
-      <SNMPScriptCommands guide={guideForDevice(device)} form={form} />
+      <SNMPScriptCommands guide={guideForDevice(device)} deviceId={device.id} form={form} />
     </div>
   );
 }
@@ -383,14 +383,30 @@ const TYPING_DELAY_MS = 400;
  * Commands that let this server read the device over SNMP, filled in from
  * the form, for guides whose script writes them.
  */
-function SNMPScriptCommands({ guide, form }: { guide: DeviceGuide; form: SNMPForm }) {
+function SNMPScriptCommands({
+  guide,
+  deviceId,
+  form,
+}: {
+  guide: DeviceGuide;
+  deviceId: number;
+  form: SNMPForm;
+}) {
   if (guide.kind !== "script" || !guide.snmpScript) {
     return null;
   }
-  return <SNMPScriptCommandsFor guide={guide} form={form} />;
+  return <SNMPScriptCommandsFor guide={guide} deviceId={deviceId} form={form} />;
 }
 
-function SNMPScriptCommandsFor({ guide, form }: { guide: ScriptGuide; form: SNMPForm }) {
+function SNMPScriptCommandsFor({
+  guide,
+  deviceId,
+  form,
+}: {
+  guide: ScriptGuide;
+  deviceId: number;
+  form: SNMPForm;
+}) {
   const text = guide.snmpScript;
   const server = useQuery(exporterSetupQueryOptions);
   const addresses = server.data?.addresses ?? [];
@@ -398,8 +414,8 @@ function SNMPScriptCommandsFor({ guide, form }: { guide: ScriptGuide; form: SNMP
   const address = picked || addresses[0]?.address || "";
   const request = useDebounced({ address, form }, TYPING_DELAY_MS);
   const commands = useQuery({
-    queryKey: ["exporter-setup", "scripts", guide.script, "snmp", request],
-    queryFn: () => snmpScriptSetup(guide.script, request.address, request.form),
+    queryKey: ["exporter-setup", "scripts", guide.script, "snmp", deviceId, request],
+    queryFn: () => snmpScriptSetup(guide.script, request.address, request.form, deviceId),
     enabled: request.address !== "",
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,

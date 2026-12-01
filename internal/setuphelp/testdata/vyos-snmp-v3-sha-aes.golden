@@ -1,6 +1,6 @@
 # setup
 configure
-set service snmp v3 engineid '000000000000000000000002'
+set service snmp v3 engineid '000000000123456789abcdef'
 set service snmp v3 view eddymeter oid 1
 set service snmp v3 group eddymeter mode ro
 set service snmp v3 group eddymeter seclevel priv

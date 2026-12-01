@@ -411,9 +411,9 @@ reports.
 
 Some exporters don't report interfaces that make roles work: softflowd
 captures on one interface and reports it as both the input and the output
-interface, so every record looks internal, and pmacct (VyOS) records a packet
-as it enters, before routing, so its output interface is 0 and every
-forwarded packet looks like router traffic. For these, a device's
+interface, so every record looks internal, and VyOS records a packet as it
+enters, before routing, so its output interface is 0 (VyOS 1.4 and 1.5) or
+65535 (the rolling release) and roles can't place it. For these, a device's
 **Direction from** setting (on its **Interfaces** tab) can be switched from
 **Interface roles** (the default) to **Addresses**. Direction then comes from
 whether a record's source and destination (post-NAT if the exporter reports

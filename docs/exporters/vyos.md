@@ -1,10 +1,15 @@
 # VyOS
 
-This guide sets up **flow accounting** on VyOS 1.4 (Sagitta, LTS) and 1.5
-(Circinus) to send **IPFIX** (NetFlow version 10) to Eddymeter, and turns on
-read-only SNMP so Eddymeter can name the router's interfaces. VyOS's rolling
-release changed the flow-accounting commands in 2025; see
+This guide sets up **flow accounting** on VyOS's **rolling release** to send
+**IPFIX** (NetFlow version 10) to Eddymeter, and turns on read-only SNMP so
+Eddymeter can name the router's interfaces. It was tested in a virtual
+machine on VyOS rolling 2026.12.01. VyOS 1.4 (Sagitta, LTS) and 1.5
+(Circinus) use different flow-accounting commands; see
 [Other VyOS versions](#other-vyos-versions).
+
+The commands capture traffic on the router's **LAN-side interfaces only**,
+and Eddymeter derives each flow's direction from its addresses; see
+[Direction from addresses](#direction-from-addresses).
 
 ## Quick setup (IPFIX)
 
@@ -14,20 +19,17 @@ already sending flows, set its device type on its **SNMP & setup** tab) to
 get commands with your server's IP address and port filled in.
 
 Or paste these commands into the router's shell (SSH or console), replacing
-`192.0.2.2` with your Eddymeter server's IP address, and `eth0` and `eth1`
-with the interfaces that carry your traffic (see
-[Which interfaces](#which-interfaces-and-double-counting)). The commands
+`192.0.2.2` with your Eddymeter server's IP address and `eth1` with your
+LAN interfaces (see [Which interfaces](#which-interfaces)). The commands
 start in operational mode: they enter configuration mode, commit, save, and
 leave it again.
 
 ```vyos
 configure
-set system flow-accounting interface eth0
-set system flow-accounting interface eth1
+set system flow-accounting netflow interface eth1
 set system flow-accounting enable-egress
-set system flow-accounting disable-imt
 set system flow-accounting netflow version 10
-set system flow-accounting netflow timeout max-active-life 60
+set system flow-accounting netflow active-timeout 60
 set system flow-accounting netflow server 192.0.2.2 port 2055
 commit
 save
@@ -36,75 +38,103 @@ exit
 
 Why these settings?
 
-- **`interface`** lists the interfaces whose traffic is recorded. VyOS has no
-  "all interfaces" option, so list every interface traffic passes through:
-  the WAN (such as `eth0` or `pppoe0`) and each LAN (such as `eth1`, a
-  bridge `br0`, or a VLAN `eth1.10`).
-- **`enable-egress`** also records traffic as it leaves those interfaces.
-  Eddymeter needs those records to tell inbound from outbound traffic; see
-  below.
-- **`disable-imt`** turns off VyOS's in-memory flow table. VyOS's
-  documentation says to disable it in production, as it can overload the
-  CPU. Without it, `show flow-accounting` has nothing to show; Eddymeter
-  shows the flows instead.
+- **`netflow interface eth1`** lists the interfaces whose traffic is
+  recorded. List **every internal interface with hosts on it**, one line
+  each: each LAN port, bridge (such as `br0`), and VLAN (such as
+  `eth1.10`). **Never list the WAN** (such as `eth0` or `pppoe0`). VyOS has
+  no "all interfaces" option.
+- **`enable-egress`** also records traffic as it leaves those interfaces,
+  which is how downloads are recorded (see below).
 - **`netflow version 10`** is IPFIX, which carries IPv4 and IPv6. VyOS's
   default is NetFlow v9 (also fine); v5 carries IPv4 only.
-- **`max-active-life 60`** reports a long connection every minute. VyOS's
-  default is 604800 seconds (a week), so a long download would show up very
-  late and all at once.
+- **`active-timeout 60`** reports a long connection every minute. VyOS's
+  default is 1800 seconds (30 minutes), so a long download would show up
+  late and all at once. The inactive timeout keeps its default, 15 seconds.
 - **`server 192.0.2.2 port 2055`**: VyOS keeps one entry per collector
   address, so pasting the commands again, even with another of Eddymeter's
   ports, replaces the port rather than adding a second target. Collectors
   at other addresses are left alone. VyOS accepts collector ports from 1025
   to 65535.
 
-There's no sampling: every packet is counted. VyOS's documentation warns
-that flow accounting on a router with high traffic levels can use a lot of
-CPU and affect forwarding. If it does, add
+There's no sampling: every packet is counted. If flow accounting uses too
+much CPU on a busy router, add
 `set system flow-accounting netflow sampling-rate <N>` to count one packet
 in *N*, or use [sFlow](sflow.md) with `system sflow` instead.
 
-### Which interfaces, and double counting
+### Which interfaces
 
-VyOS records a packet where it **enters** a listed interface, before the
-router has decided where to send it. Those records name the input
-interface only; their output interface is `0`, which Eddymeter reads as
-"the router itself". With `enable-egress`, VyOS also records each forwarded
-packet as it **leaves** a listed interface, with both its input and output
-interfaces. So with every traffic-carrying interface listed:
+VyOS's rolling release records a packet in two places on each listed
+interface:
 
-- each forwarded packet appears in **one** record with both interfaces.
-  Eddymeter uses these for the **outbound**, **inbound**, and **internal**
-  directions, the dashboard, and internet totals, so those count each
-  packet once;
-- each packet also appears in **one** ingress record with no output
-  interface. Eddymeter puts these in the **Router** direction, which on
-  VyOS therefore holds a second copy of forwarded traffic as well as the
-  router's own traffic. Reports over **All** directions count forwarded
-  traffic twice; use **Internet**, **Outbound**, **Inbound**, or
-  **Internal** instead.
+- **Entering it** (ingress), at the very start of the router's packet
+  path: before routing, connection tracking, and NAT. These records have
+  output interface **65535**, as the router hasn't chosen one yet.
+- **Leaving it** (egress, with `enable-egress`), at the very end: after
+  routing and NAT. These records carry both the input and the output
+  interface.
 
-Without `enable-egress`, every record lands in the Router direction, and the
-dashboard stays empty. Leave out an interface and the traffic leaving
-through it is missing from Eddymeter.
+On the WAN, inbound traffic is recorded before NAT is undone, so its
+destination is the router's public address and the internal host is lost.
+On the LAN side, both directions carry internal hosts' own addresses:
 
-Because of the ingress copies, the device's health card may say that some
-conversations are reported twice. On VyOS that is expected, and doesn't
-affect the directions above.
+- an **upload** (LAN to internet) is recorded once, entering the LAN
+  interface, with the internal host as its source;
+- a **download** (internet to LAN) is recorded once, leaving the LAN
+  interface, after NAT is undone, with the internal host as its
+  destination.
+
+So with only the LAN-side interfaces listed, each internet connection is
+counted once. What isn't recorded: traffic the router itself exchanges with
+the internet (its DNS forwarder's upstream queries, updates, VPN tunnels it
+terminates on the WAN). Traffic from LAN hosts to the router itself, such as
+DNS queries to its LAN address, is recorded entering the LAN.
+
+Traffic between two listed interfaces, such as between two VLANs, is
+recorded entering one and leaving the other, so it counts twice.
+Eddymeter's [counting checks](../devices.md#counting-checks) warn about
+this if there's enough of it. To avoid it, leave out an interface whose
+traffic goes mostly to the other internal networks rather than to the
+internet.
+
+### Direction from addresses
+
+Eddymeter normally tells outbound from inbound traffic by the roles of each
+flow's input and output interfaces (see [Interfaces and roles](../interfaces.md)).
+VyOS's ingress records have output interface 65535, so interface roles
+can't classify them. With **Direction from** set to **Addresses** on the
+router's **Interfaces** tab, Eddymeter instead checks whether each flow's
+addresses are internal: private, link-local, loopback, multicast, and
+broadcast addresses, and [subnet labels](../subnet-labels.md) marked
+**Internal network** (see
+[Direction from addresses](../interfaces.md#direction-from-addresses)). A
+flow from an internal host to an external address is **outbound**, the
+reverse is **inbound**, and a flow to or from the address the router exports
+from is **router**. Traffic to the router's other addresses, such as a
+VLAN's gateway address, counts as **internal**.
+
+If your internal networks use public addresses, add them as subnet labels
+with **Internal network** checked.
 
 ### Verify and approve
 
-Check the router's settings with:
+Check the router's settings and the exporter's statistics with:
 
 ```vyos
 show configuration commands | match flow-accounting
+cat /proc/net/stat/ipt_netflow
 ```
 
-Within a minute, the router appears on the **Devices** page under **Waiting
-for approval**. Approve it, name it, and confirm its interface roles: **WAN**
-for the internet-facing interface (such as `eth0` or `pppoe0`) and **LAN**
-for the others (such as `eth1`, `br0`, or VLANs). See
-[Interfaces and roles](../interfaces.md).
+The first command lists your LAN interfaces, `enable-egress`, and the
+`netflow server` line. The second shows the exporter's statistics,
+including `Protocol version 10`, `Timeouts: active 60s`, and a `sock` line
+with your Eddymeter server's address and port.
+
+VyOS resends its IPFIX templates every 20 packets, so within seconds of
+traffic the router appears on Eddymeter's **Devices** page under **Waiting
+for approval**. Approve it and name it, then open its **Interfaces** tab
+(admins only) and set **Direction from** to **Addresses**; the tab suggests
+it once the device's type is **VyOS**. Never mark interface 65535
+**Ignore** (it isn't a real interface; see [Known quirks](#known-quirks)).
 
 ### Stop exporting
 
@@ -120,8 +150,8 @@ exit
 ```
 
 If Eddymeter is the router's only collector, VyOS refuses that commit
-("You need to configure at least one NetFlow server"), and `exit` refuses to
-leave configuration mode. Turn flow accounting off altogether instead:
+("You need to configure at least one NetFlow server!"), and `exit` refuses
+to leave configuration mode. Turn flow accounting off altogether instead:
 
 ```none
 delete system flow-accounting
@@ -134,6 +164,8 @@ exit
 
 Turning on read-only SNMP lets Eddymeter read interface names, descriptions,
 and speeds instead of you typing them in (see [SNMP polling](../snmp.md)).
+The SNMP commands weren't part of the virtual machine test; they follow the
+rolling release's CLI definitions.
 
 The **SNMP** tab on a VyOS device's page writes these commands with your
 values filled in. If you paste them by hand, replace `192.0.2.2` and the
@@ -147,7 +179,7 @@ the **authPriv** security level):
 
 ```vyos
 configure
-set service snmp v3 engineid '000000000000000000000002'
+set service snmp v3 engineid '000000000123456789abcdef'
 set service snmp v3 view eddymeter oid 1
 set service snmp v3 group eddymeter mode ro
 set service snmp v3 group eddymeter seclevel priv
@@ -164,15 +196,20 @@ save
 exit
 ```
 
-- VyOS 1.4 and 1.5 offer SHA (SHA-1) or MD5 authentication and AES (128-bit)
-  or DES encryption, and require both authentication and encryption for
-  every SNMPv3 user.
-- VyOS stores the keys hashed with the router's SNMPv3 **engine ID**, so the
-  commands set one: the value from VyOS's own example. If the router already
-  has an engine ID for other SNMPv3 users (`show service snmp v3 engineid`
-  in configuration mode), leave that line out, because changing the engine
-  ID invalidates their keys. Engine IDs should be unique; if one manager
-  polls several VyOS routers over SNMPv3, give each its own.
+- VyOS offers SHA (SHA-1) or MD5 authentication and AES (128-bit) or DES
+  encryption, and requires both authentication and encryption for every
+  SNMPv3 user.
+- **Engine ID:** VyOS requires an SNMPv3 engine ID, hashes the users' keys
+  with it, and doesn't make one up. An engine ID should be unique to each
+  router, so the commands on a device's SNMP tab set one derived from the
+  Eddymeter device: eight zeros and 16 hex digits, in the form of VyOS's own
+  example. The same router always gets the same engine ID, so pasting its
+  commands again doesn't change it. If you paste the commands above by
+  hand, replace `0123456789abcdef` with 16 hex digits of your own (for
+  example from `openssl rand -hex 8`), different for each router.
+- If the router already has an engine ID for other SNMPv3 users
+  (`show configuration commands | match engineid`), leave the `engineid`
+  line out: changing the engine ID invalidates their keys.
 - VyOS can't restrict an SNMPv3 user to an address, so the keys are what
   protects it. To restrict SNMP by address as well, use SNMP v2c with
   `network` (below), or a firewall rule for UDP port 161.
@@ -237,27 +274,45 @@ If nothing else uses SNMP, `delete service snmp` turns it off.
 
 ## Other VyOS versions
 
-### Rolling release
+### VyOS 1.4 and 1.5
 
-In August 2025, VyOS's rolling release (which leads to the next major
-version) replaced the flow-accounting backend and renamed the commands. The
-commands above fail there. These are the equivalent commands from the
-rolling documentation. They aren't written by Eddymeter's guide or tested,
-and that documentation doesn't say which interfaces ingress records carry,
-so keep `enable-egress` and check the directions Eddymeter shows:
+VyOS 1.4 (Sagitta, LTS) and 1.5 (Circinus) record flows with pmacct and
+use other commands; the rolling commands above fail there. These
+equivalent commands follow the same design (LAN-side interfaces only, with
+`enable-egress`). They come from the 1.4 and 1.5 documentation and CLI
+definitions and are **untested**; Eddymeter's guide doesn't write them:
 
 ```none
 configure
-set system flow-accounting netflow interface eth0
-set system flow-accounting netflow interface eth1
+set system flow-accounting interface eth1
 set system flow-accounting enable-egress
+set system flow-accounting disable-imt
 set system flow-accounting netflow version 10
-set system flow-accounting netflow active-timeout 60
+set system flow-accounting netflow timeout max-active-life 60
 set system flow-accounting netflow server 192.0.2.2 port 2055
 commit
 save
 exit
 ```
+
+- As on the rolling release, list every LAN-side interface and never the
+  WAN.
+- 1.4 and 1.5 record ingress packets at the start of the packet path,
+  before NAT, with output interface **0**, and egress packets as they are
+  forwarded, after destination NAT is undone, with both interfaces. On the
+  LAN side, uploads and downloads are each recorded once, with the internal
+  host's address. Set **Direction from** to **Addresses** on the router's
+  **Interfaces** tab, as above.
+- Unlike the rolling release, egress records cover forwarded traffic only,
+  so traffic the router itself sends to LAN hosts isn't recorded.
+- **`disable-imt`** turns off pmacct's in-memory flow table, which VyOS's
+  documentation says to disable in production because it can overload the
+  CPU.
+- **`max-active-life 60`** reports long connections every minute; the
+  default is 604800 seconds (a week).
+- To stop exporting, `delete system flow-accounting netflow server 192.0.2.2`
+  (or `delete system flow-accounting` if it's the only collector), then
+  `commit`, `save`, and `exit`. The SNMP commands are the same.
 
 | VyOS 1.4 and 1.5 | Rolling |
 |---|---|
@@ -267,85 +322,90 @@ exit
 | `disable-imt` (in-memory table) | gone: there is no in-memory table |
 | `netflow source-address` | per collector: `netflow server <address> source-address` or `source-interface` |
 | sFlow under `system flow-accounting sflow` or `system sflow` | `system sflow` only |
-
-The rolling documentation also says that `netflow sampling-rate` selects
-flows at random and reports the rate to the collector. The SNMP commands
-are the same.
+| ingress records: output interface `0` | ingress records: output interface `65535` |
 
 ### VyOS 1.3
 
 VyOS 1.3 (Equuleus) documents the same flow-accounting commands as 1.4 and
-1.5 (it calls `netflow source-address` `netflow source-ip`), so the commands
-above should work there, but this guide is written and checked against the
-1.4 and 1.5 documentation only. Older versions aren't covered.
+1.5 (it calls `netflow source-address` `netflow source-ip`), so the 1.4 and
+1.5 commands should work there, but this guide doesn't cover it. Older
+versions aren't covered either.
 
 ## Known quirks
 
 <details>
 <summary>Technical notes: interface indexes, NAT, templates, and sampling</summary>
 
-- **Interface indexes:** Flow records carry Linux interface indexes, the same
-  numbers SNMP reports as `ifIndex`, so SNMP names match. A PPPoE (or other
-  PPP) interface gets a new index each time it reconnects, so Eddymeter sees
-  a new interface; its name suggests the **WAN** role, but check it after a
-  reconnect.
-- **Records without an output interface:** Ingress records have output
-  interface `0` (see [double counting](#which-interfaces-and-double-counting)).
-  Only egress records carry both interfaces.
-- **NAT:** VyOS 1.4 and 1.5 record ingress packets before NAT and egress
-  packets after destination NAT but before source NAT. In egress records,
-  the LAN host's own address appears on both outbound and inbound traffic,
-  which is what Eddymeter needs to find the internal host. Ingress records
-  of inbound traffic show the router's public address as the destination.
-  No post-NAT address fields are exported.
-- **Templates:** VyOS doesn't document how often it resends IPFIX templates.
-  After the router or flow accounting restarts, Eddymeter may drop a few
-  packets until the next template arrives; the device's health card counts
-  them as template misses.
-- **Sampling rate:** The 1.4 and 1.5 documentation doesn't say whether the
-  sampling rate is sent to the collector. If you set `sampling-rate`, check
-  that the device's health card on the **Devices** page shows it; otherwise
-  Eddymeter can't scale the counts.
+- **Output interface 65535:** Records of traffic entering a listed
+  interface have output interface `65535`, because VyOS records them before
+  routing (in nftables' raw prerouting chain). Eddymeter lists 65535 on the
+  device's **Interfaces** tab like a real interface, with no SNMP name, and
+  may suggest a role for it. With direction from addresses, its role
+  doesn't matter unless it is **Ignore**, which would drop every upload, so
+  never mark it **Ignore**.
+- **Interface indexes:** Other interface numbers are Linux interface
+  indexes, the same numbers SNMP reports as `ifIndex`, so SNMP names match.
+  A PPPoE (or other PPP) interface gets a new index each time it
+  reconnects.
+- **NAT:** Ingress records are taken before connection tracking and NAT;
+  egress records (nftables' mangle postrouting chain) after both. On the
+  WAN, ingress records of inbound traffic show the router's public address
+  as the destination, which is why the WAN isn't listed. On the LAN side,
+  both carry the internal host's own address.
+- **Templates:** VyOS resends its IPFIX templates every 20 packets, so a
+  new or restarted router's flows decode within seconds.
+- **Sampling rate:** The rolling documentation says that `sampling-rate`
+  selects flows at random and reports the rate to the collector. If you set
+  it, check that the device's health card on the **Devices** page shows it.
 - **One entry per collector address:** If another collector runs on the same
   host as Eddymeter, on another port, the setup commands move that entry to
   Eddymeter's port.
 - **Source address:** VyOS sends flows from the address of the interface
-  that faces Eddymeter. If that isn't the address you expect, set
-  `set system flow-accounting netflow source-address <address>`.
+  that faces Eddymeter, which Eddymeter treats as the router's own address.
+  To use another, set
+  `set system flow-accounting netflow server 192.0.2.2 source-address <address>`.
 
 </details>
 
 ## Sources
 
-This guide is **based on vendor documentation and untested**: it follows
-VyOS's documentation and CLI definitions for VyOS 1.4 and 1.5. If it doesn't
+The flow commands were **tested in a virtual machine on VyOS rolling
+2026.12.01** (IPFIX with LAN-side capture and `enable-egress`, behind source
+NAT). The SNMP commands and the VyOS 1.4 and 1.5 commands follow VyOS's
+documentation and CLI definitions and are untested. If something doesn't
 work on your router, please
 [report a device guide problem](https://github.com/jlbyh2o/Eddymeter/issues/new?template=device-guide-problem.yml).
 
+- [Flow accounting](https://docs.vyos.io/en/latest/configuration/system/flow-accounting.html)
+  (rolling release)
+- [SNMP](https://docs.vyos.io/en/latest/configuration/service/snmp.html)
+  (rolling release)
 - [Flow Accounting](https://docs.vyos.io/en/1.4/configuration/system/flow-accounting.html)
   (VyOS 1.4)
 - [Flow Accounting](https://docs.vyos.io/en/1.5/configuration/system/flow-accounting.html)
   (VyOS 1.5)
-- [Flow accounting](https://docs.vyos.io/en/latest/configuration/system/flow-accounting.html)
-  (rolling release)
 - [Flow Accounting](https://docs.vyos.io/en/1.3/configuration/system/flow-accounting.html)
   (VyOS 1.3)
 - [SNMP](https://docs.vyos.io/en/1.4/configuration/service/snmp.html)
   (VyOS 1.4) and [SNMP](https://docs.vyos.io/en/1.5/configuration/service/snmp.html)
   (VyOS 1.5)
-- [sFlow](https://docs.vyos.io/en/1.4/configuration/system/sflow.html)
-  (VyOS 1.4)
-- [Command Line Interface](https://docs.vyos.io/en/1.4/cli.html)
-  (VyOS 1.4): configuration mode, `commit`, `save`, and `exit`
-- VyOS 1.4.0 CLI definitions and configuration scripts in the vyos-1x
-  repository, for defaults and settings the documentation doesn't list (the
-  timeouts, the collector port range, the SNMP community default, the
-  SNMPv3 protocols) and for where packets are recorded:
-  [flow-accounting commands](https://github.com/vyos/vyos-1x/blob/1.4.0/interface-definitions/system_flow-accounting.xml.in),
-  [flow-accounting script](https://github.com/vyos/vyos-1x/blob/1.4.0/src/conf_mode/system_flow-accounting.py),
-  [exporter template](https://github.com/vyos/vyos-1x/blob/1.4.0/data/templates/pmacct/uacctd.conf.j2),
-  [SNMP commands](https://github.com/vyos/vyos-1x/blob/1.4.0/interface-definitions/service_snmp.xml.in),
-  and [SNMP script](https://github.com/vyos/vyos-1x/blob/1.4.0/src/conf_mode/service_snmp.py).
-  The 1.5 branch
-  ([circinus-public-unmaintained](https://github.com/vyos/vyos-1x/tree/circinus-public-unmaintained))
-  has the same flow-accounting and SNMP commands.
+- [Command Line Interface](https://docs.vyos.io/en/latest/cli.html):
+  configuration mode, `commit`, `save`, and `exit`
+- CLI definitions and configuration scripts in the vyos-1x repository, for
+  defaults and limits the documentation doesn't list (the timeouts, the
+  collector port range, the required NetFlow server and SNMPv3 engine ID,
+  the SNMP community default, the SNMPv3 protocols):
+  - rolling release:
+    [flow-accounting commands](https://github.com/vyos/vyos-1x/blob/current/interface-definitions/system_flow-accounting.xml.in),
+    [flow-accounting script](https://github.com/vyos/vyos-1x/blob/current/src/conf_mode/system_flow-accounting.py),
+    [SNMP commands](https://github.com/vyos/vyos-1x/blob/current/interface-definitions/service_snmp.xml.in),
+    and [SNMP script](https://github.com/vyos/vyos-1x/blob/current/src/conf_mode/service_snmp.py);
+  - VyOS 1.4.0, also for where 1.4 and 1.5 record packets:
+    [flow-accounting commands](https://github.com/vyos/vyos-1x/blob/1.4.0/interface-definitions/system_flow-accounting.xml.in),
+    [flow-accounting script](https://github.com/vyos/vyos-1x/blob/1.4.0/src/conf_mode/system_flow-accounting.py),
+    [exporter template](https://github.com/vyos/vyos-1x/blob/1.4.0/data/templates/pmacct/uacctd.conf.j2),
+    [SNMP commands](https://github.com/vyos/vyos-1x/blob/1.4.0/interface-definitions/service_snmp.xml.in),
+    and [SNMP script](https://github.com/vyos/vyos-1x/blob/1.4.0/src/conf_mode/service_snmp.py).
+    The 1.5 branch
+    ([circinus-public-unmaintained](https://github.com/vyos/vyos-1x/tree/circinus-public-unmaintained))
+    has the same flow-accounting and SNMP commands.

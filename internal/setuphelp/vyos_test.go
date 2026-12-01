@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -14,6 +15,72 @@ import (
 // The guide tests in guides_test.go cover the VyOS flow commands and the
 // SNMP cases every guide shares, most of which VyOS rejects. These cover
 // what VyOS accepts.
+
+// vyosRealRandom is the random source the SNMPv3 engine ID comes from
+// outside tests. Package variables are set before init runs.
+var vyosRealRandom = vyosRandom
+
+// docsEngineID is the SNMPv3 engine ID the tests' commands, and so the
+// golden files and the docs page, show.
+const docsEngineID = "000000000123456789abcdef"
+
+// vyosTestRandom makes the SNMPv3 engine ID docsEngineID.
+func vyosTestRandom(b []byte) { copy(b, []byte{0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef}) }
+
+func init() {
+	// Make the SNMPv3 engine ID, and so the commands, the same on every run.
+	vyosRandom = vyosTestRandom
+}
+
+func TestVyOSEngineID(t *testing.T) {
+	// VyOS accepts 2 to 36 lowercase hex digits.
+	form := regexp.MustCompile(`^00000000[0-9a-f]{16}$`)
+	a, b := vyosEngineID(7), vyosEngineID(8)
+	if !form.MatchString(a) || !form.MatchString(b) || a == b || vyosEngineID(7) != a {
+		t.Errorf("vyosEngineID(7), (8) = %q, %q; want two different IDs of 8 zeros and 16 hex digits, "+
+			"the same on every call", a, b)
+	}
+	v3 := func(deviceID int64) string {
+		t.Helper()
+		script, err := VyOSSNMPScript(SNMPOptions{Addr: docAddr, DeviceID: deviceID, Credentials: snmp.Credentials{
+			Version: snmp.V3, SecurityLevel: snmp.AuthPriv, AuthProtocol: snmp.AuthSHA, PrivProtocol: snmp.PrivAES,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return script.Setup
+	}
+	if setup := v3(7); !strings.Contains(setup, "v3 engineid '"+a+"'\n") {
+		t.Errorf("Setup for device 7 = %q, want engine ID %s", setup, a)
+	}
+
+	// Without a device, the ID is random.
+	if got := v3(0); !strings.Contains(got, "v3 engineid '"+docsEngineID+"'\n") {
+		t.Errorf("Setup without a device, with the test source = %q, want engine ID %s", got, docsEngineID)
+	}
+	vyosRandom = vyosRealRandom
+	t.Cleanup(func() { vyosRandom = vyosTestRandom })
+	a, b = vyosEngineID(0), vyosEngineID(0)
+	if !form.MatchString(a) || !form.MatchString(b) || a == b {
+		t.Errorf("vyosEngineID(0) = %q, %q; want two different random IDs", a, b)
+	}
+}
+
+func TestVyOSFlowScriptCapturesLANOnly(t *testing.T) {
+	script, err := VyOSScript(FlowOptions{Addr: docAddr, Port: 2055})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"netflow interface eth1\n", "enable-egress\n", "netflow version 10\n",
+		"netflow active-timeout 60\n"} {
+		if !strings.Contains(script.Setup, want) {
+			t.Errorf("Setup has no %q:\n%s", want, script.Setup)
+		}
+	}
+	if strings.Contains(script.Setup, "eth0") || strings.Contains(script.Setup, "disable-imt") {
+		t.Errorf("Setup captures on the WAN or uses a 1.4/1.5 command:\n%s", script.Setup)
+	}
+}
 
 func TestVyOSSNMPScriptGolden(t *testing.T) {
 	tests := []struct {

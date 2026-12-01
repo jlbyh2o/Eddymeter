@@ -93,8 +93,9 @@ var MikroTik = Guide{
 
 `Flow` takes `FlowOptions` (this server's address, the port to send to, and
 every port the collector listens on) and returns a `Script`: `Setup`,
-`Undo`, and `Verify` commands. `SNMP` takes the address and SNMP credentials
-and returns an `SNMPScript`. Then add one line to `guides` in
+`Undo`, and `Verify` commands. `SNMP` takes the address, SNMP credentials,
+and the ID of the device the commands are for (0 if none), and returns an
+`SNMPScript`. Then add one line to `guides` in
 `internal/setuphelp/guides.go`, keeping it sorted by ID:
 
 ```go
@@ -191,8 +192,9 @@ Set `verification` honestly:
 If the device's records don't carry interfaces that tell outbound from
 inbound, set `directionFrom: "addresses"`. That's the case for an exporter
 that captures on one interface and reports it as both the input and the
-output interface (softflowd on OpenWrt), or that reports an output interface
-of 0 for forwarded traffic (pmacct on VyOS). A device of that type that still
+output interface (softflowd on OpenWrt), or that reports no output
+interface (0 on VyOS 1.4 and 1.5, 65535 on the VyOS rolling release) for
+traffic it records as it enters. A device of that type that still
 derives direction from interface roles then gets a suggestion on its
 **Interfaces** tab, with a one-click switch for admins, to derive direction
 from addresses (see

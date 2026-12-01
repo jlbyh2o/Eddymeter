@@ -97,6 +97,11 @@ type SNMPOptions struct {
 	// Addr is this server's address, as the device sees it: the only
 	// address the device should answer SNMP requests from.
 	Addr netip.Addr
+	// DeviceID is the Eddymeter device the commands are for, or 0 if they
+	// aren't for a known device. Guides that need a value unique to each
+	// device, such as VyOS's SNMPv3 engine ID, derive it from this, so the
+	// same device always gets the same commands.
+	DeviceID int64
 	snmp.Credentials
 }
 
