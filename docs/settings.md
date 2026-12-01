@@ -87,6 +87,67 @@ wrong value would lock everyone out. Set them with the
 (default `:8080`, or `off`) environment variables; with Docker Compose, use
 `FLOWALYZER_HTTPS_PORT` and `FLOWALYZER_HTTP_PORT` in the `.env` file.
 
+## TLS certificate
+
+The web interface is served over HTTPS. On first run Flowalyzer generates a
+self-signed certificate, which browsers warn about until each user accepts
+it. To avoid the warning, an admin can upload a certificate from a
+certificate authority the browsers trust, such as the organization's own or
+a public one.
+
+The section shows the certificate in use: whether it is self-signed or
+uploaded, its subject, the names and addresses it covers, its issuer, when
+it is valid from and until, and its SHA-256 fingerprint, which users can
+compare with what their browser shows.
+
+### Upload a certificate
+
+Paste the certificate and the private key in PEM form, or load each from a
+file, and press **Upload and apply**:
+
+- **Certificate:** the server certificate, followed by any intermediate
+  certificates (the "full chain" file many certificate authorities provide).
+  Certificates in another order are put in order when each one is signed by
+  exactly one other; otherwise the upload is rejected. Up to 10 certificates
+  and 32 KiB.
+- **Private key:** RSA (2048 bits or more), ECDSA, or Ed25519, in PKCS #1
+  (`BEGIN RSA PRIVATE KEY`), PKCS #8 (`BEGIN PRIVATE KEY`), or SEC 1
+  (`BEGIN EC PRIVATE KEY`) form, up to 16 KiB. It must not be protected by a
+  passphrase; remove one with `openssl pkey -in key.pem -out
+  key-decrypted.pem`.
+
+Flowalyzer rejects an upload whose key doesn't match the certificate, whose
+certificate has expired or isn't valid yet, or whose certificate is only for
+client authentication. If the certificate doesn't cover the address you are
+using to reach Flowalyzer, it is accepted with a warning, because browsers
+will warn there.
+
+The new certificate takes effect at once, without a restart: new
+connections use it, and connections already open keep the old one until
+they close, so reload the page to see it in your browser. The private key is
+encrypted before it is stored in PostgreSQL, with the same key in
+`secret.key` that protects two-factor keys (see
+[Two-factor authentication](two-factor.md)). If `secret.key` is lost or
+replaced, Flowalyzer keeps the uploaded certificate but serves a self-signed
+one, and the section says why; upload the certificate and key again.
+
+### Expiry
+
+Flowalyzer doesn't renew an uploaded certificate. From 30 days before it
+expires, admins see a warning at the top of every page with a link to this
+section, and the warning stays after it expires. A self-signed certificate
+is renewed automatically 30 days before it expires, at startup or by a check
+every 12 hours.
+
+### Revert to a self-signed certificate
+
+**Revert to a self-signed certificate** deletes the uploaded certificate and
+key. Flowalyzer goes back to the self-signed certificate it used before the
+upload, so browsers that accepted it still do, or generates a new one if
+that one is close to expiry.
+
+Uploads and reverts are logged at info level with the admin's username.
+
 ## Reference data
 
 | Setting | Default |
@@ -130,6 +191,9 @@ The settings page uses these endpoints:
 | `PUT /api/settings/reference-data` | admins | `{"geo_source": "dbip-lite"}` |
 | `PUT /api/settings/export` | admins | `{"raw_row_cap": 1000000}` |
 | `POST /api/reference-data/check` | admins | Check for reference data updates now |
+| `GET /api/tls-certificate` | anyone signed in | The certificate in use, warnings, and upload limits |
+| `PUT /api/tls-certificate` | admins | `{"certificate": "-----BEGIN CERTIFICATE-----…", "private_key": "-----BEGIN PRIVATE KEY-----…"}` |
+| `POST /api/tls-certificate/self-signed` | admins | Revert to a self-signed certificate |
 
 Each `PUT` replaces one section and returns the same body as `GET`. Invalid
 input gets HTTP 400 with a message for each field:
@@ -137,3 +201,24 @@ input gets HTTP 400 with a message for each field:
 ```json
 {"error": "Port 2055 is listed more than once.", "fields": {"listen_addrs": "Port 2055 is listed more than once."}}
 ```
+
+The TLS certificate endpoints each return the certificate in use afterward,
+in the same form as `GET /api/tls-certificate`:
+
+```json
+{
+  "certificate": {
+    "subject": "CN=flows.example.com", "issuer": "CN=Example CA",
+    "dns_names": ["flows.example.com"], "ip_addresses": [],
+    "not_before": "2026-01-01T00:00:00Z", "not_after": "2027-01-01T00:00:00Z",
+    "fingerprint_sha256": "3A:1F:…", "chain_length": 2,
+    "self_signed": false, "expires_soon": false, "expired": false
+  },
+  "warnings": [],
+  "limits": {"max_certificate_bytes": 32768, "max_private_key_bytes": 16384}
+}
+```
+
+`certificate.problem` explains why an uploaded certificate isn't being
+served, when it isn't. An upload that can't be used gets HTTP 400 in the
+form above, with the message under `certificate` or `private_key`.
