@@ -26,6 +26,7 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/namesync"
 	"github.com/jlbyh2o/Flowalyzer/internal/query"
 	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
+	"github.com/jlbyh2o/Flowalyzer/internal/savedviews"
 	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings"
 	"github.com/jlbyh2o/Flowalyzer/internal/store"
@@ -221,6 +222,7 @@ func serve() error {
 	requestCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
 	httpsServer := newServer(requestCtx, logger, api.NewHandler(logger, webui.Handler(), checks, authn,
 		api.WithReferenceData(refs), api.WithSubnetLabels(logger, subnetLabels),
+		api.WithSavedViews(logger, savedviews.NewService(savedviews.NewPostgresStore(pg), savedviews.Options{})),
 		api.WithDevices(logger, ingestPipeline.devices),
 		api.WithExporterSetup(logger, ingestPipeline.collector.Addrs, ingestPipeline.SFlowPorts),
 		api.WithInterfaces(logger, ingestPipeline.interfaces, ingestPipeline.devices),

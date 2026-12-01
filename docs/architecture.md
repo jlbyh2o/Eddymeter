@@ -127,6 +127,9 @@ components:
   [Explore](explore.md)). CSV export (`internal/export`) writes a report's
   table, or streams the matching flow records straight from ClickHouse to the
   download, up to a row cap (see [Export](explore.md#export)).
+- **Saved views** (`internal/savedviews`): named Explore views, personal or
+  shared, stored in PostgreSQL as versioned JSON of the page's URL state (see
+  [Saved views](explore.md#saved-views)).
 - **API and UI:** a JSON API with session authentication, and a React
   single-page app. The home dashboard is a set of ordinary Explore reports
   that the app runs in parallel, so it needs no API of its own (see

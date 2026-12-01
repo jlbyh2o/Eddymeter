@@ -14,6 +14,7 @@ import { FilterBar } from "@/components/explore/filter-bar";
 import { SankeyChart } from "@/components/explore/sankey-chart";
 import { TopTable } from "@/components/explore/top-table";
 import { TrafficChart } from "@/components/explore/traffic-chart";
+import { ViewsMenu } from "@/components/explore/views-menu";
 import { errorText, FormError } from "@/components/form-error";
 import { ReferenceDataNotice } from "@/components/reference-data-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -54,11 +55,12 @@ function ExplorePage() {
   const setView = useCallback(
     (patch: Partial<ExploreView>, replace = false) => {
       void navigate({
-        search: (prev) =>
-          searchFromView({
-            ...viewFromSearch(validateExploreSearch(prev as Record<string, unknown>)),
-            ...patch,
-          }),
+        search: (prev) => {
+          const current = validateExploreSearch(prev as Record<string, unknown>);
+          const next = searchFromView({ ...viewFromSearch(current), ...patch });
+          // Stay on the saved view the page was opened from.
+          return current.view === undefined ? next : { ...next, view: current.view };
+        },
         replace,
       });
     },
@@ -141,12 +143,18 @@ function ExplorePage() {
             Who is using the network, and for what. Times are in {timeZone}.
           </p>
         </div>
-        <TimeRangePicker
-          key={`${view.from ?? ""}${view.to ?? ""}${view.range}`}
-          view={view}
-          timeZone={timeZone}
-          onChange={(p) => setView(p)}
-        />
+        <div className="flex flex-wrap items-start gap-2">
+          <ViewsMenu
+            search={search}
+            onNavigate={(next, replace) => void navigate({ search: next, replace })}
+          />
+          <TimeRangePicker
+            key={`${view.from ?? ""}${view.to ?? ""}${view.range}`}
+            view={view}
+            timeZone={timeZone}
+            onChange={(p) => setView(p)}
+          />
+        </div>
       </div>
       <ReferenceDataNotice />
 

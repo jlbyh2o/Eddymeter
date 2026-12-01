@@ -233,6 +233,12 @@ export interface ExploreSearch {
   n?: number;
   /** 1 to include records on ignored interfaces. */
   ig?: 1;
+  /**
+   * The ID of the saved view the page was opened from. It is not part of
+   * the view state: changing the view keeps it, so the page can tell the
+   * view has unsaved changes.
+   */
+  view?: number;
 }
 
 /** The view state with defaults filled in. */
@@ -312,6 +318,10 @@ export function validateExploreSearch(raw: Record<string, unknown>): ExploreSear
   if (raw.ig === 1 || raw.ig === "1" || raw.ig === true) {
     out.ig = 1;
   }
+  const view = Number(raw.view);
+  if (Number.isSafeInteger(view) && view >= 1) {
+    out.view = view;
+  }
   return out;
 }
 
@@ -331,28 +341,33 @@ export function viewFromSearch(s: ExploreSearch): ExploreView {
   };
 }
 
-/** Writes a view as search params, leaving out defaults so links stay short. */
-export function searchFromView(v: ExploreView): ExploreSearch {
+/**
+ * Writes a view as search params. Defaults are left out so links stay
+ * short, unless keepDefaults is set: saved views keep them, so they don't
+ * change if a default does.
+ */
+export function searchFromView(v: ExploreView, keepDefaults = false): ExploreSearch {
   const out: ExploreSearch = {};
+  const keep = <T>(value: T, fallback: T) => keepDefaults || value !== fallback;
   if (v.filter !== "") {
     out.f = v.filter;
   }
   if (v.from && v.to) {
     out.from = v.from;
     out.to = v.to;
-  } else if (v.range !== DEFAULT_VIEW.range) {
+  } else if (keep(v.range, DEFAULT_VIEW.range)) {
     out.r = v.range;
   }
-  if (v.groupBy.join(",") !== DEFAULT_VIEW.groupBy.join(",")) {
+  if (keep(v.groupBy.join(","), DEFAULT_VIEW.groupBy.join(","))) {
     out.g = v.groupBy.join(",");
   }
-  if (v.metric !== DEFAULT_VIEW.metric) {
+  if (keep(v.metric, DEFAULT_VIEW.metric)) {
     out.m = v.metric;
   }
-  if (v.chart !== DEFAULT_VIEW.chart) {
+  if (keep(v.chart, DEFAULT_VIEW.chart)) {
     out.c = v.chart;
   }
-  if (v.limit !== DEFAULT_VIEW.limit) {
+  if (keep(v.limit, DEFAULT_VIEW.limit)) {
     out.n = v.limit;
   }
   if (v.includeIgnored) {
