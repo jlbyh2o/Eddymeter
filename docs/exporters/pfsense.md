@@ -110,7 +110,10 @@ internal interfaces only, as above, is what makes this work: each connection
 is recorded once, with real internal addresses.
 
 If your internal networks use public addresses, add them as subnet labels
-with **Internal network** checked.
+with **Internal network** checked. This includes IPv6: with IPv6 on the LAN,
+hosts usually get public addresses from the prefix your provider delegates
+(see **Status → Interfaces**), so add that prefix as a label, or their
+IPv6 traffic shows up as **transit**.
 
 ## Check
 
