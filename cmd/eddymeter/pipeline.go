@@ -13,15 +13,15 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/collector"
-	"github.com/jlbyh2o/Flowalyzer/internal/config"
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
-	"github.com/jlbyh2o/Flowalyzer/internal/ingest"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
-	"github.com/jlbyh2o/Flowalyzer/internal/setuphelp"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
+	"github.com/jlbyh2o/Eddymeter/internal/collector"
+	"github.com/jlbyh2o/Eddymeter/internal/config"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/ingest"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/setuphelp"
+	"github.com/jlbyh2o/Eddymeter/internal/store/clickhouse"
 )
 
 // pipeline is the flow ingest path:
@@ -40,7 +40,7 @@ type pipeline struct {
 	writer     *ingest.Writer
 	conn       driver.Conn
 
-	// listenOverridden is set when FLOWALYZER_FLOW_ADDRS sets the listen
+	// listenOverridden is set when EDDYMETER_FLOW_ADDRS sets the listen
 	// addresses, so the settings don't.
 	listenOverridden bool
 
@@ -55,7 +55,7 @@ type pipeline struct {
 }
 
 // startPipeline starts receiving flows on the listen addresses from the
-// collection settings, unless FLOWALYZER_FLOW_ADDRS overrides them. ctx
+// collection settings, unless EDDYMETER_FLOW_ADDRS overrides them. ctx
 // bounds startup only; call stop to shut the pipeline down.
 func startPipeline(ctx context.Context, logger *slog.Logger, cfg config.Config,
 	pg *pgxpool.Pool, geo ingest.GeoLookup, knownPort func(protocol uint8, port uint16) bool,
@@ -171,7 +171,7 @@ func (p *pipeline) applySettings(ctx context.Context, old, next settings.Setting
 // SFlowPorts returns the ports of the configured sFlow listen addresses
 // that the collector is listening on. Every port accepts sFlow; these are
 // the ones meant for it. A port that is also a NetFlow and IPFIX port (on
-// another address) is left out. It returns nil when FLOWALYZER_FLOW_ADDRS
+// another address) is left out. It returns nil when EDDYMETER_FLOW_ADDRS
 // sets the listen addresses, since that list doesn't say which port is for
 // what.
 func (p *pipeline) SFlowPorts() []uint16 {
@@ -205,7 +205,7 @@ func listenPorts(addrs []string) []uint16 {
 	return out
 }
 
-// ListenOverride returns the listen addresses set by FLOWALYZER_FLOW_ADDRS,
+// ListenOverride returns the listen addresses set by EDDYMETER_FLOW_ADDRS,
 // or nil if it is not set.
 func (p *pipeline) ListenOverride() []string {
 	if !p.listenOverridden {

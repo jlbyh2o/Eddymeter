@@ -67,7 +67,7 @@ func (f *fakeGeoServer) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests = append(f.requests, r.Method+" "+r.URL.Path)
-	if !strings.HasPrefix(r.Header.Get("User-Agent"), "Flowalyzer/") {
+	if !strings.HasPrefix(r.Header.Get("User-Agent"), "Eddymeter/") {
 		f.t.Errorf("User-Agent = %q", r.Header.Get("User-Agent"))
 	}
 	switch {

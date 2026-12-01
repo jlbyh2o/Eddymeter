@@ -58,7 +58,7 @@ function response(overrides: Partial<SettingsResponse["server"]> = {}): Settings
     server: {
       https_addr: ":8443",
       http_addr: ":8080",
-      flow_addrs_env: "FLOWALYZER_FLOW_ADDRS",
+      flow_addrs_env: "EDDYMETER_FLOW_ADDRS",
       flow_addrs_override: null,
       flow_listening: ["[::]:2055", "[::]:4739", "[::]:6343"],
       flow_listen_problems: [],
@@ -332,7 +332,7 @@ describe("CollectionSettings", () => {
         canEdit
       />,
     );
-    expect(await screen.findByText("FLOWALYZER_FLOW_ADDRS")).toBeInTheDocument();
+    expect(await screen.findByText("EDDYMETER_FLOW_ADDRS")).toBeInTheDocument();
     expect(screen.getAllByText(/127\.0\.0\.1:9995/).length).toBeGreaterThan(0);
   });
 });

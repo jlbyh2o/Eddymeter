@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 func compile(t *testing.T, eng *query.Engine, text string) *query.SQL {

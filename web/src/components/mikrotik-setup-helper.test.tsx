@@ -76,7 +76,7 @@ describe("MikroTikSetupHelper", () => {
     await screen.findByRole("region", { name: "Setup commands" });
 
     fireEvent.click(screen.getByRole("button", { name: "Enter another address" }));
-    const input = screen.getByLabelText("Flowalyzer address");
+    const input = screen.getByLabelText("Eddymeter address");
     fireEvent.change(input, { target: { value: "198.51.100.20" } });
     await waitFor(() =>
       expect(screen.getByRole("region", { name: "Setup commands" })).toHaveTextContent(
@@ -96,7 +96,7 @@ describe("MikroTikSetupHelper", () => {
     );
   });
 
-  it("warns when Flowalyzer isn't receiving flows on the address", async () => {
+  it("warns when Eddymeter isn't receiving flows on the address", async () => {
     const base = exporterSetupFetch();
     vi.stubGlobal(
       "fetch",
@@ -110,7 +110,7 @@ describe("MikroTikSetupHelper", () => {
     );
     renderWithQuery(<MikroTikSetupHelper />);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Flowalyzer isn't receiving flows on 192.0.2.10 port 2055",
+      "Eddymeter isn't receiving flows on 192.0.2.10 port 2055",
     );
   });
 

@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp/snmptest"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp/snmptest"
 )
 
 var start = time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
@@ -193,14 +193,14 @@ func (f *fixture) save(id uint32, s snmp.Settings) snmp.View {
 var v2cSettings = snmp.Settings{Enabled: true, Credentials: snmp.Credentials{Version: snmp.V2c, Community: "s3cret"}}
 
 var v3Settings = snmp.Settings{Enabled: true, Port: 1161, Credentials: snmp.Credentials{
-	Version: snmp.V3, SecurityLevel: snmp.AuthPriv, Username: "flowalyzer",
+	Version: snmp.V3, SecurityLevel: snmp.AuthPriv, Username: "eddymeter",
 	AuthProtocol: snmp.AuthSHA256, AuthKey: "auth-key-1", PrivProtocol: snmp.PrivAES, PrivKey: "priv-key-1",
 }}
 
 func TestSaveEncryptsAndHidesSecrets(t *testing.T) {
 	f := newFixture(t, snmp.Options{})
 	v := f.save(1, v3Settings)
-	if !v.Configured || !v.HasAuthKey || !v.HasPrivKey || v.HasCommunity || v.Username != "flowalyzer" ||
+	if !v.Configured || !v.HasAuthKey || !v.HasPrivKey || v.HasCommunity || v.Username != "eddymeter" ||
 		v.Port != 1161 || v.AuthProtocol != snmp.AuthSHA256 || v.PrivProtocol != snmp.PrivAES {
 		t.Errorf("View = %+v", v)
 	}
@@ -484,7 +484,7 @@ func TestUndecryptableSecrets(t *testing.T) {
 	}
 	// A security level that needs no stored key can be saved.
 	if _, err := svc.Save(context.Background(), 1, snmp.Settings{Credentials: snmp.Credentials{
-		Version: snmp.V3, SecurityLevel: snmp.NoAuthNoPriv, Username: "flowalyzer",
+		Version: snmp.V3, SecurityLevel: snmp.NoAuthNoPriv, Username: "eddymeter",
 	}}); err != nil {
 		t.Errorf("Save noAuthNoPriv: %v", err)
 	}

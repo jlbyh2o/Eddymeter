@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
 )
 
 const (

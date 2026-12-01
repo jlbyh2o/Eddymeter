@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata"
 )
 
 // The reference data manager is the ReferenceData used in production.

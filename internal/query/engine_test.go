@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
-	"github.com/jlbyh2o/Flowalyzer/internal/query/querytest"
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query/querytest"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata"
 )
 
 // The reference data manager provides AS names.

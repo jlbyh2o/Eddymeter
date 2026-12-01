@@ -14,20 +14,20 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	chstore "github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	chstore "github.com/jlbyh2o/Eddymeter/internal/store/clickhouse"
 )
 
 // testConn returns a connection to a database of these tests' own, with the
 // flows tables and no rows, or skips the test without
-// FLOWALYZER_TEST_CLICKHOUSE_URL. The database is separate so emptying its
+// EDDYMETER_TEST_CLICKHOUSE_URL. The database is separate so emptying its
 // tables doesn't disturb other packages' tests.
 func testConn(t *testing.T) driver.Conn {
 	t.Helper()
-	raw := os.Getenv("FLOWALYZER_TEST_CLICKHOUSE_URL")
+	raw := os.Getenv("EDDYMETER_TEST_CLICKHOUSE_URL")
 	if raw == "" {
-		t.Skip("FLOWALYZER_TEST_CLICKHOUSE_URL is not set")
+		t.Skip("EDDYMETER_TEST_CLICKHOUSE_URL is not set")
 	}
 	ctx := context.Background()
 	u, err := url.Parse(raw)

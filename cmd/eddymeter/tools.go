@@ -11,8 +11,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/config"
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/config"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
 )
 
 // initSecrets generates database passwords for a Docker Compose install.

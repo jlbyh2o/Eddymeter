@@ -14,8 +14,8 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
-	chstore "github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
+	chstore "github.com/jlbyh2o/Eddymeter/internal/store/clickhouse"
 )
 
 // testFlowsTable is a copy of the flows table, so these tests don't
@@ -92,9 +92,9 @@ var testRows = []testRow{
 // returns a connection whose default database holds them.
 func setupClickHouse(t *testing.T) driver.Conn {
 	t.Helper()
-	url := os.Getenv("FLOWALYZER_TEST_CLICKHOUSE_URL")
+	url := os.Getenv("EDDYMETER_TEST_CLICKHOUSE_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_CLICKHOUSE_URL is not set")
+		t.Skip("EDDYMETER_TEST_CLICKHOUSE_URL is not set")
 	}
 	ctx := context.Background()
 	db, err := chstore.Open(ctx, url)

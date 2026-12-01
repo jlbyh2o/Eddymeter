@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings/settingstest"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/settings/settingstest"
 )
 
 func newBox(t *testing.T, fill byte) *secrets.Box {

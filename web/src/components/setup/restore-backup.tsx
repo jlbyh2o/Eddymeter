@@ -86,7 +86,7 @@ export function RestoreBackup({ onRestored }: { onRestored: () => void }) {
       <CardHeader>
         <CardTitle>Restore from a configuration backup</CardTitle>
         <CardDescription>
-          Moving Flowalyzer to a new server? Restore a backup downloaded from Settings instead of
+          Moving Eddymeter to a new server? Restore a backup downloaded from Settings instead of
           setting up again. It brings back the settings, users, devices, interfaces, subnet labels,
           and saved views; flow data stays on the old server.
         </CardDescription>
@@ -208,8 +208,8 @@ export function BackupContents({ summary }: { summary: BackupSummary }) {
   return (
     <section aria-label="Backup contents" className="grid gap-2 rounded-md border p-4 text-sm">
       <p>
-        Made {formatDateTime(summary.created_at, timeZone)} by Flowalyzer{" "}
-        {summary.flowalyzer_version || "(unknown version)"}
+        Made {formatDateTime(summary.created_at, timeZone)} by Eddymeter{" "}
+        {summary.eddymeter_version || "(unknown version)"}
         {summary.organization_name && <> for {summary.organization_name}</>}. It holds:
       </p>
       <ul className="list-disc space-y-1 pl-5">

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/tlscert"
 )
 
 // TLSCertificates manages the web UI's certificate. *tlscert.Manager
@@ -73,7 +73,7 @@ func tlsCertificateResponseFor(r *http.Request, info tlscert.Info) tlsCertificat
 	}
 	if !info.SelfSigned && info.Leaf != nil && info.Leaf.PublicKeyAlgorithm == x509.Ed25519 {
 		warnings = append(warnings,
-			"Most browsers don't support Ed25519 certificates, so Flowalyzer serves them the self-signed certificate instead. Use an ECDSA or RSA certificate for browsers.")
+			"Most browsers don't support Ed25519 certificates, so Eddymeter serves them the self-signed certificate instead. Use an ECDSA or RSA certificate for browsers.")
 	}
 	return tlsCertificateResponse{
 		Certificate: info,

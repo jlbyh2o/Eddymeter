@@ -14,7 +14,7 @@ export function AuthLayout({
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
       <div className="w-full max-w-sm space-y-6">
-        <p className="text-center text-lg font-semibold tracking-tight">Flowalyzer</p>
+        <p className="text-center text-lg font-semibold tracking-tight">Eddymeter</p>
         <Card>
           <CardHeader>
             <CardTitle>{title}</CardTitle>

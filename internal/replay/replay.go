@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/capture"
+	"github.com/jlbyh2o/Eddymeter/internal/capture"
 )
 
 // Options control a replay.

@@ -42,7 +42,7 @@ var (
 	}
 )
 
-// Suggest returns the role Flowalyzer suggests for an interface, if any:
+// Suggest returns the role Eddymeter suggests for an interface, if any:
 //
 //  1. From its names (the name an admin gave it, then its SNMP
 //     description, ifAlias, which an admin wrote on the device, then its

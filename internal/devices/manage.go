@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/collector"
+	"github.com/jlbyh2o/Eddymeter/internal/collector"
 )
 
 // Live holds an exporter's counters from the collector. They count from
@@ -137,7 +137,7 @@ func (s *Service) Rename(ctx context.Context, id uint32, name string) (View, err
 }
 
 // SetVendorHint records a device's vendor, such as VendorMikroTik, which
-// decides which setup helper Flowalyzer offers for it. An empty hint clears
+// decides which setup helper Eddymeter offers for it. An empty hint clears
 // it.
 func (s *Service) SetVendorHint(ctx context.Context, id uint32, hint string) (View, error) {
 	hint, err := NormalizeVendorHint(hint)

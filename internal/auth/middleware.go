@@ -10,7 +10,7 @@ import (
 )
 
 // CookieName is the name of the session cookie.
-const CookieName = "flowalyzer_session"
+const CookieName = "eddymeter_session"
 
 // SetSessionCookie stores a session token in the browser.
 //
@@ -47,7 +47,7 @@ func ClearSessionCookie(w http.ResponseWriter) {
 
 // ChallengeCookieName is the name of the cookie that holds a sign-in
 // waiting for its two-factor code.
-const ChallengeCookieName = "flowalyzer_2fa"
+const ChallengeCookieName = "eddymeter_2fa"
 
 // challengeCookiePath limits the challenge cookie to the sign-in endpoints.
 const challengeCookiePath = "/api/auth/login"

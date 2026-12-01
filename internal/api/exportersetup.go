@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/setuphelp"
+	"github.com/jlbyh2o/Eddymeter/internal/setuphelp"
 )
 
 // WithExporterSetup adds the API that helps admins point exporters at this

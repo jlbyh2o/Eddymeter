@@ -11,13 +11,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp/snmptest"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp/snmptest"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 )
 
 // The same behavior is checked against the in-memory store and, when
-// FLOWALYZER_TEST_POSTGRES_URL is set, against PostgreSQL.
+// EDDYMETER_TEST_POSTGRES_URL is set, against PostgreSQL.
 
 type storeHarness struct {
 	store        snmp.Store
@@ -46,9 +46,9 @@ const testSchema = "snmp_test"
 
 func openTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	setup, err := postgres.Open(ctx, url)
@@ -114,7 +114,7 @@ func testStore(t *testing.T, newHarness func(t *testing.T) storeHarness) {
 		dev, other := h.addDevice(t), h.addDevice(t)
 		v3 := snmp.Stored{
 			DeviceID: dev, Enabled: true, Port: 1161, Target: netip.MustParseAddr("2001:db8::1"),
-			Version: snmp.V3, SecurityLevel: snmp.AuthPriv, Username: "flowalyzer",
+			Version: snmp.V3, SecurityLevel: snmp.AuthPriv, Username: "eddymeter",
 			AuthProtocol: snmp.AuthSHA512, PrivProtocol: snmp.PrivAES256C,
 			AuthKey: []byte{1, 2, 3}, PrivKey: []byte{4, 5}, UpdatedAt: at,
 		}
@@ -128,7 +128,7 @@ func testStore(t *testing.T, newHarness func(t *testing.T) storeHarness) {
 		if err != nil {
 			t.Fatalf("Get: %v", err)
 		}
-		if got.Port != 1161 || got.Target != v3.Target || got.Username != "flowalyzer" ||
+		if got.Port != 1161 || got.Target != v3.Target || got.Username != "eddymeter" ||
 			got.AuthProtocol != snmp.AuthSHA512 || got.PrivProtocol != snmp.PrivAES256C ||
 			string(got.AuthKey) != "\x01\x02\x03" || string(got.PrivKey) != "\x04\x05" || got.Community != nil ||
 			!got.Enabled || !got.UpdatedAt.Equal(at) || got.Status != (snmp.Status{}) {

@@ -29,8 +29,8 @@ export function DeviceSetup({ device, canManage }: { device: Device; canManage: 
         <CardTitle>{mikroTik ? "MikroTik RouterOS setup" : "Setup"}</CardTitle>
         <CardDescription>
           {mikroTik
-            ? "Commands that send this router's Traffic Flow (IPFIX) to Flowalyzer."
-            : "How to send this device's flows to Flowalyzer."}
+            ? "Commands that send this router's Traffic Flow (IPFIX) to Eddymeter."
+            : "How to send this device's flows to Eddymeter."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

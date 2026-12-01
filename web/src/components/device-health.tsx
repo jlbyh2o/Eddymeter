@@ -231,7 +231,7 @@ function LiveCounters({ live, timeZone }: { live: DeviceLive; timeZone: string }
       </dl>
       <p className="text-xs text-muted-foreground">
         Counted since {formatDateTime(live.since, timeZone)}. Template misses are normal for a
-        moment after the device or Flowalyzer restarts: data arrives before its template and is
+        moment after the device or Eddymeter restarts: data arrives before its template and is
         decoded once the template arrives.
       </p>
       {live.last_error && (

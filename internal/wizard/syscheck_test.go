@@ -95,7 +95,7 @@ func TestSystemCheck(t *testing.T) {
 				PostgresVersion:   pg,
 				ClickHouseVersion: okVersion("25.12.1.1"),
 				MemInfoPath:       writeFile(t, memInfo(tc.totalKB, "1000000")),
-				DataDir:           "/var/lib/flowalyzer",
+				DataDir:           "/var/lib/eddymeter",
 				StatFS:            fixedDisk(500*gib, tc.free),
 			}
 			res := checker.Run(context.Background())
@@ -107,7 +107,7 @@ func TestSystemCheck(t *testing.T) {
 				(res.Disk.Status == CheckOK) != (res.Disk.Message == "") {
 				t.Errorf("messages: memory %q, disk %q", res.Memory.Message, res.Disk.Message)
 			}
-			if res.Disk.Path != "/var/lib/flowalyzer" || res.Disk.TotalBytes != 500*gib || res.Disk.FreeBytes != tc.free {
+			if res.Disk.Path != "/var/lib/eddymeter" || res.Disk.TotalBytes != 500*gib || res.Disk.FreeBytes != tc.free {
 				t.Errorf("disk = %+v", res.Disk)
 			}
 			if len(res.Databases) != 2 {
@@ -154,7 +154,7 @@ func TestDiskCheckWalksUpToAnExistingDirectory(t *testing.T) {
 	var asked []string
 	checker := &SystemChecker{
 		MemInfoPath: writeFile(t, memInfo("16314484", "1")),
-		DataDir:     "/srv/flowalyzer/data",
+		DataDir:     "/srv/eddymeter/data",
 		StatFS: func(path string) (DiskStats, error) {
 			asked = append(asked, path)
 			if path != "/srv" {
@@ -164,8 +164,8 @@ func TestDiskCheckWalksUpToAnExistingDirectory(t *testing.T) {
 		},
 	}
 	res := checker.Run(context.Background())
-	if res.Disk.Status != CheckOK || res.Disk.Path != "/srv/flowalyzer/data" ||
-		strings.Join(asked, ",") != "/srv/flowalyzer/data,/srv/flowalyzer,/srv" {
+	if res.Disk.Status != CheckOK || res.Disk.Path != "/srv/eddymeter/data" ||
+		strings.Join(asked, ",") != "/srv/eddymeter/data,/srv/eddymeter,/srv" {
 		t.Errorf("disk = %+v, asked %v", res.Disk, asked)
 	}
 }

@@ -1,11 +1,11 @@
-# Flowalyzer documentation
+# Eddymeter documentation
 
-Flowalyzer collects NetFlow, IPFIX, and sFlow data from your routers and
+Eddymeter collects NetFlow, IPFIX, and sFlow data from your routers and
 switches and turns it into clear, fast reports: who is using your network,
 what they're talking to, and how much bandwidth it takes.
 
 These pages are also published at
-<https://jlbyh2o.github.io/Flowalyzer/>, with search.
+<https://jlbyh2o.github.io/Eddymeter/>, with search.
 
 ## Getting started
 
@@ -21,7 +21,7 @@ These pages are also published at
 - [Interfaces and roles](interfaces.md): naming interfaces and marking them WAN or LAN
 - [SNMP polling](snmp.md): reading interface names and speeds from devices
 
-## Using Flowalyzer
+## Using Eddymeter
 
 - [Dashboard](dashboard.md): internet traffic, top hosts, services, ASes, and countries at a glance
 - [Explore](explore.md): traffic over time, top talkers, filters, and saved views
@@ -33,9 +33,9 @@ These pages are also published at
 - [Settings](settings.md): retention, flow ports, time zone, and more
 - [Two-factor authentication](two-factor.md): signing in with a code from your phone
 - [Audit log](audit-log.md): who signed in and changed what, and when
-- [Configuration backup](backup.md): moving Flowalyzer to a new server
+- [Configuration backup](backup.md): moving Eddymeter to a new server
 - [Troubleshooting](troubleshooting.md): getting back in when you're locked out
 
 ## Reference
 
-- [Architecture](architecture.md): how Flowalyzer works
+- [Architecture](architecture.md): how Eddymeter works

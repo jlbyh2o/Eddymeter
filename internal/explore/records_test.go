@@ -13,10 +13,10 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/explore"
-	"github.com/jlbyh2o/Flowalyzer/internal/export"
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
-	"github.com/jlbyh2o/Flowalyzer/internal/query/querytest"
+	"github.com/jlbyh2o/Eddymeter/internal/explore"
+	"github.com/jlbyh2o/Eddymeter/internal/export"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query/querytest"
 )
 
 // recordSources are testSources with interface names.

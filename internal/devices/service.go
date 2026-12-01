@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/collector"
-	"github.com/jlbyh2o/Flowalyzer/internal/ingest"
+	"github.com/jlbyh2o/Eddymeter/internal/collector"
+	"github.com/jlbyh2o/Eddymeter/internal/ingest"
 )
 
 // StatsSource reports the collector's live per-exporter counters.

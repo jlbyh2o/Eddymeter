@@ -24,7 +24,7 @@ const (
 	// 4226 recommends for HMAC-SHA-1.
 	totpSecretBytes = 20
 	// totpIssuer names the account in authenticator apps.
-	totpIssuer = "Flowalyzer"
+	totpIssuer = "Eddymeter"
 )
 
 // base32NoPad encodes TOTP keys the way authenticator apps expect them.

@@ -6,10 +6,10 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 // The Vite dev server listens on PORT (default 5173) and forwards API calls to
-// the Go service's HTTPS listener at FLOWALYZER_API_URL (default
+// the Go service's HTTPS listener at EDDYMETER_API_URL (default
 // https://127.0.0.1:8443).
 const devPort = Number(process.env.PORT ?? 5173);
-const apiURL = process.env.FLOWALYZER_API_URL ?? "https://127.0.0.1:8443";
+const apiURL = process.env.EDDYMETER_API_URL ?? "https://127.0.0.1:8443";
 
 export default defineConfig({
   plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],

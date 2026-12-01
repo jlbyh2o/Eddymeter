@@ -95,7 +95,7 @@ export function ViewsMenu({ search, onNavigate }: ViewsMenuProps) {
               : v.owner_name
                 ? `By ${v.owner_name}`
                 : "By a deleted user"}
-            {!canOpen(v) && " · saved by a newer version of Flowalyzer"}
+            {!canOpen(v) && " · saved by a newer version of Eddymeter"}
           </span>
         )}
       </span>

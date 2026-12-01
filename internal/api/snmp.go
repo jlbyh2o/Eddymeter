@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/setuphelp"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/setuphelp"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
 )
 
 // WithSNMP adds the SNMP API. Any signed-in user can see a device's SNMP

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata/iana"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata/iana"
 )
 
 // ianaDir is the subdirectory of the data directory that holds downloaded

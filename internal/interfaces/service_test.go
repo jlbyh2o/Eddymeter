@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces/interfacestest"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces/interfacestest"
 )
 
 var (

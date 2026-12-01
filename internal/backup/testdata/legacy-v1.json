@@ -1,0 +1,134 @@
+{
+  "format": "flowalyzer-config-backup",
+  "version": 1,
+  "flowalyzer_version": "1.2.3",
+  "created_at": "2026-01-02T03:04:05Z",
+  "encryption": {
+    "kdf": "argon2id",
+    "salt": "tG8P4jfBAsRF+jh1zHoMBQ==",
+    "memory_kib": 65536,
+    "iterations": 3,
+    "parallelism": 4,
+    "cipher": "aes-256-gcm",
+    "key_check": "5ax/Q5ow9GDgqDg1p2IXr2LVCCrCndHY1bamGfZLXEQ="
+  },
+  "data": {
+    "settings": {
+      "organization": {
+        "name": "",
+        "time_zone": ""
+      },
+      "retention": {
+        "flow_days": 30,
+        "hourly_days": 365
+      },
+      "collection": {
+        "listen_addrs": [
+          ":2055",
+          ":4739"
+        ],
+        "sflow_listen_addrs": [
+          ":6343"
+        ]
+      },
+      "reference_data": {
+        "geo_source": "dbip-lite",
+        "maxmind_account_id": "",
+        "maxmind_license_key_set": false,
+        "ipinfo_token_set": false
+      },
+      "export": {
+        "raw_row_cap": 1000000
+      },
+      "updates": {
+        "check": true
+      },
+      "audit": {
+        "retention_days": 365
+      }
+    },
+    "require_two_factor": false,
+    "users": [
+      {
+        "id": 1,
+        "username": "admin",
+        "display_name": "",
+        "role": "admin",
+        "created_at": "0001-01-01T00:00:00Z",
+        "updated_at": "0001-01-01T00:00:00Z",
+        "two_factor": {
+          "last_step": 5,
+          "recovery_codes": [
+            {
+              "hash": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+            }
+          ]
+        }
+      }
+    ],
+    "devices": [
+      {
+        "id": 3,
+        "address": "192.0.2.1",
+        "name": "edge",
+        "status": "approved",
+        "vendor_hint": "",
+        "protocol": "",
+        "first_seen": "0001-01-01T00:00:00Z",
+        "last_seen": "0001-01-01T00:00:00Z",
+        "created_at": "0001-01-01T00:00:00Z",
+        "updated_at": "0001-01-01T00:00:00Z",
+        "interfaces": [
+          {
+            "ifindex": 1,
+            "name": "uplink",
+            "role": "wan",
+            "role_source": "manual",
+            "flows": 0,
+            "bytes": 0,
+            "public_bytes": 0,
+            "private_bytes": 0,
+            "classified_flows": 0,
+            "created_at": "0001-01-01T00:00:00Z",
+            "updated_at": "0001-01-01T00:00:00Z"
+          }
+        ],
+        "snmp": {
+          "enabled": true,
+          "version": "v2c",
+          "port": 161,
+          "updated_at": "0001-01-01T00:00:00Z"
+        }
+      }
+    ],
+    "subnet_labels": [
+      {
+        "id": 2,
+        "name": "Office",
+        "description": "",
+        "cidrs": [
+          "10.0.20.0/24"
+        ],
+        "created_at": "0001-01-01T00:00:00Z",
+        "updated_at": "0001-01-01T00:00:00Z"
+      }
+    ],
+    "saved_views": [
+      {
+        "id": 4,
+        "owner_id": 1,
+        "name": "Top hosts",
+        "shared": false,
+        "state": {
+          "version": 1,
+          "search": {
+            "g": "internal.host"
+          }
+        },
+        "created_at": "0001-01-01T00:00:00Z",
+        "updated_at": "0001-01-01T00:00:00Z"
+      }
+    ]
+  },
+  "secrets": "BtGTQHOrFJYMgnRlp3Qk5Rj5jZ96GVB95kSo8GIJ7GfpT9p1NH1O+cqOWV+Z7OHsrW6KI2ZrDaAwIS0148GTHDl1oT6rRjjqLajzXch0BQ9x8UkcyvJ82Sy/0HlXn/gVI2RglnG8napbxloSHz4LictU9KnDs0Q9TFv2r9mNxnPjSmGm3j3TSEOD+EFc1805uZ/H3wRoPS1IbpX8ahfvoNtuWps1tG6F3t7p7yN+Nk+7fOQj16KOfw=="
+}

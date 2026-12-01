@@ -29,7 +29,7 @@ function status(version = "1.3.0", overrides: Partial<UpdateStatus> = {}): Updat
     latest_release: {
       version,
       tag: `v${version}`,
-      url: `https://github.com/jlbyh2o/Flowalyzer/releases/tag/v${version}`,
+      url: `https://github.com/jlbyh2o/Eddymeter/releases/tag/v${version}`,
       published_at: "2026-11-20T15:04:05Z",
     },
     checked_at: "2026-11-30T12:00:00Z",
@@ -53,10 +53,10 @@ describe("UpdateNotice", () => {
   it("tells admins about a new release and how to upgrade", async () => {
     renderNotice(admin, () => Response.json(status()));
     const notice = await screen.findByRole("region", { name: "Update available" });
-    expect(notice).toHaveTextContent("Flowalyzer 1.3.0 is available (you have 1.2.3)");
+    expect(notice).toHaveTextContent("Eddymeter 1.3.0 is available (you have 1.2.3)");
     expect(screen.getByRole("link", { name: /Release notes/ })).toHaveAttribute(
       "href",
-      "https://github.com/jlbyh2o/Flowalyzer/releases/tag/v1.3.0",
+      "https://github.com/jlbyh2o/Eddymeter/releases/tag/v1.3.0",
     );
     expect(notice).toHaveTextContent("docker compose pull && docker compose up -d");
   });
@@ -78,7 +78,7 @@ describe("UpdateNotice", () => {
     // A newer release shows it again.
     renderNotice(admin, () => Response.json(status("1.4.0")));
     expect(await screen.findByRole("region", { name: "Update available" })).toHaveTextContent(
-      "Flowalyzer 1.4.0 is available",
+      "Eddymeter 1.4.0 is available",
     );
   });
 

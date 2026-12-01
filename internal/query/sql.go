@@ -8,7 +8,7 @@ import (
 
 // ClickHouse dictionaries the compiled SQL reads at query time. They live in
 // the same database as the flows table, are created and kept in sync from
-// PostgreSQL by Flowalyzer, and must have exactly these names, keys, and
+// PostgreSQL by Eddymeter, and must have exactly these names, keys, and
 // attributes. A missing key returns the attribute's default, so every
 // attribute needs one (shown in brackets).
 const (

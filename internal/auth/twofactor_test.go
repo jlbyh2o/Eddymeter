@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/auth/authtest"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/auth/authtest"
 )
 
 // enroll turns on two-factor for username and returns its TOTP key and
@@ -72,7 +72,7 @@ func TestEnrollment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BeginEnrollment: %v", err)
 	}
-	if len(enrollment.Secret) != 32 || !strings.HasPrefix(enrollment.URI, "otpauth://totp/Flowalyzer:admin?") ||
+	if len(enrollment.Secret) != 32 || !strings.HasPrefix(enrollment.URI, "otpauth://totp/Eddymeter:admin?") ||
 		!strings.Contains(enrollment.URI, "secret="+enrollment.Secret) {
 		t.Errorf("enrollment = %+v", enrollment)
 	}

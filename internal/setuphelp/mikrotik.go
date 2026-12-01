@@ -30,7 +30,7 @@ type MikroTikOptions struct {
 	Port uint16
 	// ListenPorts are all the ports the collector listens on. Targets that
 	// point at Addr on any of them are replaced, so the router never sends
-	// Flowalyzer the same flows twice. Port is always included.
+	// Eddymeter the same flows twice. Port is always included.
 	ListenPorts []uint16
 }
 

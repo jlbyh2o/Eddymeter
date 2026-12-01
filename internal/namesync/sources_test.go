@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/devices/devicestest"
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces/interfacestest"
-	"github.com/jlbyh2o/Flowalyzer/internal/labels"
-	"github.com/jlbyh2o/Flowalyzer/internal/labels/labelstest"
-	"github.com/jlbyh2o/Flowalyzer/internal/namesync"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/devices/devicestest"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces/interfacestest"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/labels/labelstest"
+	"github.com/jlbyh2o/Eddymeter/internal/namesync"
 )
 
 func closed(ch <-chan struct{}) bool {

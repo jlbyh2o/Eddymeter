@@ -1,9 +1,9 @@
 # Architecture
 
-> **Status:** Flowalyzer is in early development. This document describes the
+> **Status:** Eddymeter is in early development. This document describes the
 > intended design; parts of it are not implemented yet and may change.
 
-Flowalyzer collects flow data (NetFlow v5/v9, IPFIX, and sFlow) from routers
+Eddymeter collects flow data (NetFlow v5/v9, IPFIX, and sFlow) from routers
 and switches and turns it into fast, readable reports. It is built for typical
 business networks and runs as a small set of containers on a single machine.
 
@@ -17,7 +17,7 @@ business networks and runs as a small set of containers on a single machine.
   "AS13335 Cloudflare", "ether1 – ISP Uplink", or "Accounting" instead of raw
   numbers and addresses.
 - **Count each conversation once.** Routers that export on several interfaces
-  report the same traffic more than once; Flowalyzer accounts for this by
+  report the same traffic more than once; Eddymeter accounts for this by
   design rather than leaving it to the user.
 
 ## Components
@@ -27,7 +27,7 @@ business networks and runs as a small set of containers on a single machine.
   (NetFlow v5/v9, IPFIX, sFlow)               │ HTTPS
           │ UDP                               │
           ▼                                   ▼
- ┌──────────────────────── flowalyzer (Go, one binary) ─────────────────────┐
+ ┌──────────────────────── eddymeter (Go, one binary) ─────────────────────┐
  │                                                                          │
  │  Collector ──► Decoder ──► Device gate ──► Enricher ──► Batch writer ────┼──► ClickHouse
  │                                                                          │    (flow records)
@@ -39,7 +39,7 @@ business networks and runs as a small set of containers on a single machine.
  └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-Flowalyzer is a single Go binary with the web UI embedded. It contains these
+Eddymeter is a single Go binary with the web UI embedded. It contains these
 components:
 
 - **Collector:** UDP listeners. The protocol version is detected per packet,
@@ -52,7 +52,7 @@ components:
     unsupported packets, template misses, and drops, and keeps a smoothed
     packet rate.
   - A configured port that can't be opened at startup, for example because
-    another program holds it, doesn't stop Flowalyzer: the collector starts
+    another program holds it, doesn't stop Eddymeter: the collector starts
     with the ports that work and remembers why the others failed. Such a
     port doesn't block later changes to the port lists, and each save of the
     collection settings tries it again. A newly added port that can't be
@@ -112,13 +112,13 @@ components:
     RouterOS v7, it shows ready-to-paste commands to set up Traffic Flow
     (IPFIX), check it, and undo it; the same helper appears on the page of
     any device an admin marks as MikroTik. Other exporters get general
-    guidance. Flowalyzer doesn't detect the vendor from flow data, because
+    guidance. Eddymeter doesn't detect the vendor from flow data, because
     IPFIX carries nothing that reliably identifies it.
 - **Enricher:** adds facts that are true at the time of the flow: AS number
   and country for each address, and scaling by sampling rate (a record
   sampled 1 in 100 is stored with 100 times its bytes and packets).
 - **Interface discovery:** most exporters identify interfaces in flows only
-  by number (the SNMP `ifIndex`), so Flowalyzer discovers each device's
+  by number (the SNMP `ifIndex`), so Eddymeter discovers each device's
   interfaces from its flows. It counts the traffic on each interface in
   memory and saves the counts every 30 seconds, so it adds no database work
   per flow. See [Interfaces and roles](interfaces.md).
@@ -173,7 +173,7 @@ components:
 
 ## Storage
 
-Flowalyzer uses two databases, each for the kind of data it handles best.
+Eddymeter uses two databases, each for the kind of data it handles best.
 
 | | PostgreSQL | ClickHouse |
 |---|---|---|
@@ -186,7 +186,7 @@ order of magnitude smaller than in a row-oriented database. It can filter and
 aggregate billions of rows in about a second, which is what makes ad-hoc
 filtering feel instant.
 
-Flowalyzer fully manages its ClickHouse schema, migrations, retention, and
+Eddymeter fully manages its ClickHouse schema, migrations, retention, and
 rollups. Users never need to write ClickHouse SQL.
 
 Retention is set in the UI ([Settings](settings.md#data-retention)). The
@@ -228,7 +228,7 @@ grouping uses a field the rollup lacks, in which case they read raw records
 
 Flow records store identifiers: device ID, interface index, addresses, AS
 number, and country code. Friendly names are looked up when a report runs,
-from small name tables that Flowalyzer keeps in sync between PostgreSQL and
+from small name tables that Eddymeter keeps in sync between PostgreSQL and
 ClickHouse.
 
 As a result, naming things later applies to historical data. If you label
@@ -262,7 +262,7 @@ internal hosts, and subnet labels are computed per query rather than stored:
 | `dict_as_names` | AS organization names from the reference data |
 
 The name sync keeps them current. ClickHouse never connects to PostgreSQL,
-which stays private, with its credentials in one place: Flowalyzer copies
+which stays private, with its credentials in one place: Eddymeter copies
 each set of names from its in-memory copy into a ClickHouse table
 (`names_devices`, `names_interfaces`, and so on) and reloads the dictionary
 that reads it. It copies everything at startup and again within about a
@@ -272,14 +272,14 @@ TABLES`, so a dictionary never reads a half-written table. If ClickHouse is
 unavailable, the sync retries with backoff, and queries keep the names of
 the last successful copy.
 
-Flowalyzer creates the dictionaries itself at startup rather than in a
+Eddymeter creates the dictionaries itself at startup rather than in a
 migration, because a dictionary that reads a ClickHouse table must name the
 user and password it connects with; ClickHouse hides the password from
 `SHOW CREATE`.
 
 ## Reference data
 
-Flowalyzer uses public reference data to describe addresses and ports:
+Eddymeter uses public reference data to describe addresses and ports:
 
 | Data | Source | Updated |
 |---|---|---|
@@ -296,7 +296,7 @@ numbers written as text such as `AS13335`.
 
 The reference data updater downloads the configured source's databases when
 internet access is available, checks them, and stores them in the data
-directory (`FLOWALYZER_DATA_DIR`, by default `/var/lib/flowalyzer`, a volume
+directory (`EDDYMETER_DATA_DIR`, by default `/var/lib/eddymeter`, a volume
 in the Compose deployment), named after the source and release, such as
 `geolite2-asn-2026-11-27.mmdb`. It looks for new releases on each source's
 schedule: DB-IP's at the start of each month, MaxMind's daily by checking
@@ -320,7 +320,7 @@ Internet access is optional:
 - Without it, AS numbers and countries are recorded as unknown, and the UI
   says that the feature requires internet access. Flow collection is never
   affected.
-- The IANA registries are built into Flowalyzer, so service and protocol
+- The IANA registries are built into Eddymeter, so service and protocol
   names work offline.
 - If a download fails later, the previously downloaded data stays in use.
 
@@ -335,7 +335,7 @@ from https://www.maxmind.com." ([GeoLite End User License Agreement](https://www
 or "IP address data powered by IPinfo" with a link to IPinfo
 ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Each
 install downloads the data itself, with the admin's own MaxMind or IPinfo
-account; Flowalyzer doesn't redistribute it. The IANA registries are free to
+account; Eddymeter doesn't redistribute it. The IANA registries are free to
 use for any purpose.
 
 Service and protocol names work in both directions: reports show "443
@@ -364,15 +364,15 @@ output interfaces and post-NAT addresses (see
 switches sample each packet once where it enters the switch (see
 [exporters/sflow.md](exporters/sflow.md)).
 
-Flowalyzer handles these with **interface roles**:
+Eddymeter handles these with **interface roles**:
 
 1. **Assigning roles.** Each interface is marked `wan`, `lan`, or `ignore`.
-   Flowalyzer suggests roles from interface names and from the addresses
+   Eddymeter suggests roles from interface names and from the addresses
    seen on each interface, applies the suggestions, and marks them until an
    admin confirms them. Traffic on an interface without a role gets the
    direction *unknown*. See [Interfaces and roles](interfaces.md).
 2. **Deriving direction.** From each record's input and output interface
-   roles, Flowalyzer derives a direction: **Outbound** (LAN → WAN),
+   roles, Eddymeter derives a direction: **Outbound** (LAN → WAN),
    **Inbound** (WAN → LAN), **Internal** (LAN → LAN), **Router** (traffic
    to or from the device itself), or **Transit** (WAN → WAN). Records on an
    interface marked `ignore` are **Ignored**, and records on an interface
@@ -420,7 +420,7 @@ The standard deployment is Docker Compose with three containers:
 
 | Container | Notes |
 |---|---|
-| `flowalyzer` | Uses host networking. This preserves exporters' real source addresses, which identify devices, and lets listener ports be changed from the UI. |
+| `eddymeter` | Uses host networking. This preserves exporters' real source addresses, which identify devices, and lets listener ports be changed from the UI. |
 | `postgres` | Reachable only from the host. |
 | `clickhouse` | Reachable only from the host. |
 
@@ -434,13 +434,13 @@ Default listener ports:
 | UDP 6343 | sFlow |
 
 The web ports are unprivileged, so the container runs as a non-root user
-without extra capabilities. They are set with the `FLOWALYZER_HTTPS_ADDR` and
-`FLOWALYZER_HTTP_ADDR` environment variables (`host:port`); setting
-`FLOWALYZER_HTTP_ADDR` to `off` disables the redirect. They can't be changed
+without extra capabilities. They are set with the `EDDYMETER_HTTPS_ADDR` and
+`EDDYMETER_HTTP_ADDR` environment variables (`host:port`); setting
+`EDDYMETER_HTTP_ADDR` to `off` disables the redirect. They can't be changed
 in the UI, so a mistake there can't lock anyone out. The flow listener ports
 are changed in the UI ([Settings](settings.md#flow-collection)) and take
 effect without a restart; every listener accepts NetFlow v5, v9, IPFIX, and
-sFlow v5. For development, `FLOWALYZER_FLOW_ADDRS`, a comma-separated list
+sFlow v5. For development, `EDDYMETER_FLOW_ADDRS`, a comma-separated list
 of UDP `host:port` addresses, overrides both the NetFlow/IPFIX and the sFlow
 ports.
 
@@ -452,7 +452,7 @@ On first run:
 - the web UI asks for the first admin account.
 
 Upgrades are `docker compose pull && docker compose up -d`. Schema migrations
-run automatically on startup. Flowalyzer never updates itself; it only
+run automatically on startup. Eddymeter never updates itself; it only
 tells admins when a new release is out (see
 [Upgrading](upgrading.md)).
 
@@ -510,8 +510,8 @@ own):
   for everyone; users without it are then limited to the two-factor setup
   endpoints until they enroll. See
   [Two-factor authentication](two-factor.md).
-- **Account recovery:** `flowalyzer admin reset-two-factor` and
-  `flowalyzer admin reset-password` run on the server, for when nobody can
+- **Account recovery:** `eddymeter admin reset-two-factor` and
+  `eddymeter admin reset-password` run on the server, for when nobody can
   sign in. They connect to PostgreSQL with the service's settings, refuse to
   run against a schema that isn't fully migrated (they never migrate it
   themselves), end the user's sessions, and write an audit entry. See
@@ -520,7 +520,7 @@ own):
   keys), the MaxMind license key and IPinfo token, and the TLS private key
   are encrypted with AES-256-GCM before they
   are stored in PostgreSQL, each bound to what it is (and to its user or
-  device), with a key that Flowalyzer generates on first start in
+  device), with a key that Eddymeter generates on first start in
   `secret.key` in the data directory. The API never returns SNMP
   credentials or reference data keys, and stored ones are used only with the address and user they
   were saved with. Recovery codes (80 random bits each) are stored as
@@ -548,19 +548,19 @@ own):
   are never reused. The settings are applied to the running components
   before the transaction commits and undone if it fails. See
   [Configuration backup](backup.md).
-- **TLS:** on first run Flowalyzer generates a self-signed ECDSA P-256
+- **TLS:** on first run Eddymeter generates a self-signed ECDSA P-256
   certificate for the host's name and addresses and stores it in PostgreSQL.
   It is valid for 397 days and is renewed automatically 30 days before it
   expires, checked at startup and every 12 hours. An admin can upload a
   certificate chain and key in [Settings](settings.md#tls-certificate)
-  instead; Flowalyzer checks that the key matches, the certificate is
+  instead; Eddymeter checks that the key matches, the certificate is
   valid now, and the chain is in signing order, and keeps the self-signed
   certificate to revert to and to serve to clients that can't use the
   uploaded one (most browsers can't use Ed25519). The HTTPS server picks the certificate for each
   handshake from an atomically swapped value (`tls.Config.GetCertificate`),
   so an upload, a revert, or a renewal applies to new connections at once
   without a restart or dropping open ones. Admins are warned in the UI from
-  30 days before an uploaded certificate expires. Flowalyzer does not send
+  30 days before an uploaded certificate expires. Eddymeter does not send
   HSTS headers, which would stop browsers from letting users accept a
   self-signed certificate.
 

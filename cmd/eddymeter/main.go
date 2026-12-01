@@ -1,13 +1,13 @@
-// Command flowalyzer runs the Flowalyzer service: the flow collector, the API,
+// Command eddymeter runs the Eddymeter service: the flow collector, the API,
 // and the web UI.
 //
 // Usage:
 //
-//	flowalyzer [serve]               run the service (default)
-//	flowalyzer init-secrets -dir D   generate database passwords in D if missing
-//	flowalyzer healthcheck           exit 0 if the running service is healthy
-//	flowalyzer admin COMMAND USER    reset a user's two-factor or password
-//	flowalyzer version               print the version
+//	eddymeter [serve]               run the service (default)
+//	eddymeter init-secrets -dir D   generate database passwords in D if missing
+//	eddymeter healthcheck           exit 0 if the running service is healthy
+//	eddymeter admin COMMAND USER    reset a user's two-factor or password
+//	eddymeter version               print the version
 package main
 
 import (
@@ -18,7 +18,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/version"
+	"github.com/jlbyh2o/Eddymeter/internal/version"
 )
 
 func main() {
@@ -44,7 +44,7 @@ func main() {
 	case "version", "-version", "--version":
 		fmt.Println(version.Version)
 	default:
-		fmt.Fprintf(os.Stderr, "flowalyzer: unknown command %q (use serve, init-secrets, healthcheck, admin, or version)\n", command)
+		fmt.Fprintf(os.Stderr, "eddymeter: unknown command %q (use serve, init-secrets, healthcheck, admin, or version)\n", command)
 		os.Exit(2)
 	}
 

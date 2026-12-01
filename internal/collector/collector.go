@@ -27,8 +27,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/decode"
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/decode"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
 )
 
 // DefaultListen are the standard NetFlow (2055), IPFIX (4739), and sFlow
@@ -302,11 +302,11 @@ func (e *ListenError) Reason() string {
 	case errors.Is(e.Err, syscall.EADDRINUSE):
 		return fmt.Sprintf("UDP port %s is already in use by another program.", port)
 	case errors.Is(e.Err, syscall.EACCES):
-		return fmt.Sprintf("Flowalyzer is not allowed to listen on UDP port %s. Ports below 1024 need extra privileges; use a higher port.", port)
+		return fmt.Sprintf("Eddymeter is not allowed to listen on UDP port %s. Ports below 1024 need extra privileges; use a higher port.", port)
 	case errors.Is(e.Err, syscall.EADDRNOTAVAIL):
 		return fmt.Sprintf("This server has no address %s.", e.Addr)
 	}
-	return fmt.Sprintf("Flowalyzer can't listen on UDP %s: %v.", e.Addr, e.Err)
+	return fmt.Sprintf("Eddymeter can't listen on UDP %s: %v.", e.Addr, e.Err)
 }
 
 func listen(addr string, readBuffer int) (*net.UDPConn, error) {

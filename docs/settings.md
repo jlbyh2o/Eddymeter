@@ -17,7 +17,7 @@ default listed below.
 | Organization name | empty | Up to 100 characters. |
 | Time zone | not set | An IANA time zone name, such as `America/Denver` or `Europe/Berlin`. Times in the web UI are shown in this zone for everyone. Until it is set, each person sees times in their browser's zone, and the form suggests the admin's. |
 
-Flowalyzer stores every time in UTC; the time zone only changes how times are
+Eddymeter stores every time in UTC; the time zone only changes how times are
 shown.
 
 ## Data retention
@@ -47,7 +47,7 @@ Below the retention settings, admins see how much disk space flow data uses
 and an estimate of what the retention needs:
 
 - **Current use:** the size on disk of flow records and hourly totals, with
-  their row counts, of Flowalyzer's other ClickHouse tables, and of its
+  their row counts, of Eddymeter's other ClickHouse tables, and of its
   PostgreSQL database.
 - **Free space** on the disk ClickHouse stores flows on, as ClickHouse
   reports it. With Docker Compose this is the disk holding the
@@ -110,8 +110,8 @@ receiving without interruption. If a new port can't be opened, for example
 because another program uses it or it is below 1024, nothing changes: the
 old ports keep working and the page says why.
 
-If a saved port can't be opened when Flowalyzer starts, for example
-because another program took it in the meantime, Flowalyzer starts anyway
+If a saved port can't be opened when Eddymeter starts, for example
+because another program took it in the meantime, Eddymeter starts anyway
 with the ports that work. The Settings page and the device setup
 instructions say which port is missing and why, and the setup instructions
 offer only the ports that are open. Such a port doesn't block other
@@ -120,31 +120,31 @@ next to the message, tries to open it again. Choose another port, or stop
 the program that holds it. A port you add that can't be opened is still
 rejected, as above.
 
-The section also shows the ports Flowalyzer is listening on now and how to
+The section also shows the ports Eddymeter is listening on now and how to
 point your routers and switches at it: this server's addresses and ports,
 and the settings that work well. For MikroTik routers, **Add device** on the
 Devices page writes the RouterOS commands; see also
 [MikroTik RouterOS](exporters/mikrotik-routeros.md). For switches that
 export sFlow, see [sFlow switches](exporters/sflow.md).
 
-The `FLOWALYZER_FLOW_ADDRS` environment variable, a comma-separated list of
+The `EDDYMETER_FLOW_ADDRS` environment variable, a comma-separated list of
 `host:port` addresses, overrides both lists; include an sFlow port in it if
 you need one. It is meant for development
 and testing. While it is set, the page says so; changes are still saved and
-take effect once the variable is removed and Flowalyzer restarts. A port
-from the variable that can't be opened stops Flowalyzer from starting.
+take effect once the variable is removed and Eddymeter restarts. A port
+from the variable that can't be opened stops Eddymeter from starting.
 
 ### Web interface ports
 
 The web interface's ports are shown but can't be changed here, because a
 wrong value would lock everyone out. Set them with the
-`FLOWALYZER_HTTPS_ADDR` (default `:8443`) and `FLOWALYZER_HTTP_ADDR`
+`EDDYMETER_HTTPS_ADDR` (default `:8443`) and `EDDYMETER_HTTP_ADDR`
 (default `:8080`, or `off`) environment variables; with Docker Compose, use
-`FLOWALYZER_HTTPS_PORT` and `FLOWALYZER_HTTP_PORT` in the `.env` file.
+`EDDYMETER_HTTPS_PORT` and `EDDYMETER_HTTP_PORT` in the `.env` file.
 
 ## TLS certificate
 
-The web interface is served over HTTPS. On first run Flowalyzer generates a
+The web interface is served over HTTPS. On first run Eddymeter generates a
 self-signed certificate, which browsers warn about until each user accepts
 it. To avoid the warning, an admin can upload a certificate from a
 certificate authority the browsers trust, such as the organization's own or
@@ -170,13 +170,13 @@ file, and press **Upload and apply**:
   (`BEGIN EC PRIVATE KEY`) form, up to 16 KiB. It must not be protected by a
   passphrase; remove one with `openssl pkey -in key.pem -out
   key-decrypted.pem`. Most browsers don't support Ed25519 certificates;
-  Flowalyzer serves such clients the self-signed certificate instead, so
+  Eddymeter serves such clients the self-signed certificate instead, so
   they aren't locked out, and warns about it.
 
-Flowalyzer rejects an upload whose key doesn't match the certificate, whose
+Eddymeter rejects an upload whose key doesn't match the certificate, whose
 certificate has expired or isn't valid yet, or whose certificate is only for
 client authentication. If the certificate doesn't cover the address you are
-using to reach Flowalyzer, it is accepted with a warning, because browsers
+using to reach Eddymeter, it is accepted with a warning, because browsers
 will warn there.
 
 The new certificate takes effect at once, without a restart: new
@@ -185,13 +185,13 @@ they close, so reload the page to see it in your browser. The private key is
 encrypted before it is stored in PostgreSQL, with the same key in
 `secret.key` that protects two-factor keys (see
 [Two-factor authentication](two-factor.md)). If `secret.key` is lost or
-replaced, Flowalyzer keeps the uploaded certificate but serves a self-signed
+replaced, Eddymeter keeps the uploaded certificate but serves a self-signed
 one, and the section says why; upload the certificate and key again, or
 revert to a self-signed certificate.
 
 ### Expiry
 
-Flowalyzer doesn't renew an uploaded certificate. From 30 days before it
+Eddymeter doesn't renew an uploaded certificate. From 30 days before it
 expires, admins see a warning at the top of every page with a link to this
 section, and the warning stays after it expires. A self-signed certificate
 is renewed automatically 30 days before it expires, at startup or by a check
@@ -200,7 +200,7 @@ every 12 hours.
 ### Revert to a self-signed certificate
 
 **Revert to a self-signed certificate** deletes the uploaded certificate and
-key. Flowalyzer goes back to the self-signed certificate it used before the
+key. Eddymeter goes back to the self-signed certificate it used before the
 upload, so browsers that accepted it still do, or generates a new one if
 that one is close to expiry.
 
@@ -217,7 +217,7 @@ recorded in the [audit log](audit-log.md).
 
 AS numbers, AS names, and countries come from one of three free sources:
 
-| Source | Needs | Updated | Flowalyzer checks |
+| Source | Needs | Updated | Eddymeter checks |
 |---|---|---|---|
 | DB-IP Lite | nothing | monthly | every six hours from the start of each month until the new release is out |
 | MaxMind GeoLite | a free [MaxMind account](https://www.maxmind.com/en/geolite2/signup): its account ID and a license key | twice a week | daily, with a request that doesn't count against MaxMind's daily download limit |
@@ -240,7 +240,7 @@ credentials in the form (or the saved ones, for blank fields) without saving
 them or downloading data. For MaxMind it checks the release date of the
 GeoLite ASN database; for IPinfo it asks for the first byte of the database.
 
-When you save a different source, Flowalyzer downloads its data at once in
+When you save a different source, Eddymeter downloads its data at once in
 the background. The data in use stays in use until all of the new source's
 data has downloaded and checked out; then it is replaced, AS names update in
 reports, and the old source's files are deleted. If the download fails, for
@@ -258,12 +258,12 @@ footer of every page shows the one for the data in use:
 | MaxMind GeoLite | [GeoLite End User License Agreement](https://www.maxmind.com/en/geolite2/eula) | "This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com." |
 | IPinfo Lite | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | "IP address data powered by IPinfo", linking to ipinfo.io |
 
-Each install downloads the data with its own account; Flowalyzer doesn't
+Each install downloads the data with its own account; Eddymeter doesn't
 ship or redistribute any of it.
 
 The section lists each dataset (AS numbers, countries, and service and
 protocol names) with its source, version, status, and when it was last
-updated and checked. Flowalyzer checks for new data on its own; admins can
+updated and checked. Eddymeter checks for new data on its own; admins can
 press **Check for updates now** to check at once, for example after fixing
 the server's internet access. See [Architecture](architecture.md#reference-data)
 for how updates work offline.
@@ -277,7 +277,7 @@ for how updates work offline.
 Raw CSV exports contain individual flow records, oldest first. An export
 stops at this many rows. The Explore page shows the limit in its **Export**
 menu and says when an export was cut short; the API reports it in the
-`X-Flowalyzer-Capped` trailer (see [Explore](explore.md#export)). A larger
+`X-Eddymeter-Capped` trailer (see [Explore](explore.md#export)). A larger
 limit makes bigger files and longer-running queries; ClickHouse sorts the
 records by time, spilling to disk when the sort needs more memory than its
 limit.
@@ -290,7 +290,7 @@ limit.
 
 Only admins see this section. The [audit log](audit-log.md) records
 sign-ins and configuration changes, including changes to these settings.
-Entries older than this are deleted when Flowalyzer starts and then every
+Entries older than this are deleted when Eddymeter starts and then every
 hour, so a shorter period takes effect within an hour.
 
 ## Updates
@@ -300,8 +300,8 @@ hour, so a shorter period takes effect within an hour.
 | Check for updates | on |
 
 Only admins see this section. While it is on, the server asks GitHub's
-public API for the latest Flowalyzer release shortly after it starts and
-then about once a day. The request names only the Flowalyzer version, in
+public API for the latest Eddymeter release shortly after it starts and
+then about once a day. The request names only the Eddymeter version, in
 its `User-Agent`. When a newer release is out, admins see a notice at the
 top of every page with the new version, a link to its release notes, and
 the upgrade command; viewers see nothing. **Dismiss** hides the notice in
@@ -310,7 +310,7 @@ that browser until the next release.
 Turn it off to make no requests at all. Without internet access the check
 fails quietly: the server logs it once, and the UI shows no error.
 Development builds, whose version isn't a release number, are never
-checked. Flowalyzer never updates itself; see
+checked. Eddymeter never updates itself; see
 [Upgrading](upgrading.md).
 
 ## Backup

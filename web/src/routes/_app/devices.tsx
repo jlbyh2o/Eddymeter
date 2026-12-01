@@ -79,7 +79,7 @@ function DevicesPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Devices</h1>
           <p className="text-muted-foreground">
-            Routers and switches that send flows to Flowalyzer. Flows from a device are stored only
+            Routers and switches that send flows to Eddymeter. Flows from a device are stored only
             after an admin approves it.
           </p>
         </div>

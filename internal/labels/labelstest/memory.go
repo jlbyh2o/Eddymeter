@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
 )
 
 // Store is an in-memory labels.Store that enforces the same constraints as

@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
 )
 
 // Placeholders the MikroTik SNMP commands use for values the admin hasn't
@@ -18,7 +18,7 @@ const (
 	PlaceholderPrivKey   = "CHANGE-ME-PRIVACY-KEY"
 	// DefaultSNMPUser is the SNMPv3 user name suggested when none is
 	// entered.
-	DefaultSNMPUser = "flowalyzer"
+	DefaultSNMPUser = "eddymeter"
 )
 
 // MikroTikSNMPOptions configures MikroTikSNMPScript. Its credentials use

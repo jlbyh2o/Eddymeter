@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/collector"
-	"github.com/jlbyh2o/Flowalyzer/internal/decode"
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/devices/devicestest"
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
-	"github.com/jlbyh2o/Flowalyzer/internal/ingest"
+	"github.com/jlbyh2o/Eddymeter/internal/collector"
+	"github.com/jlbyh2o/Eddymeter/internal/decode"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/devices/devicestest"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/ingest"
 )
 
 var (

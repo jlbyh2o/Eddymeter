@@ -25,7 +25,7 @@ type LimitPolicy struct {
 // A client address gets more free attempts because several people may share
 // one address.
 //
-// The client address is the connection's remote address. Flowalyzer is meant
+// The client address is the connection's remote address. Eddymeter is meant
 // to be reached directly, not through a reverse proxy; behind one, every
 // client would share the proxy's address and its limit.
 var (

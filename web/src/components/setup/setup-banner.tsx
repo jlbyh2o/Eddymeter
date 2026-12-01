@@ -34,7 +34,7 @@ export function SetupBanner() {
       <AlertTitle>{message}</AlertTitle>
       <AlertDescription>
         <p>
-          Flowalyzer needs a device sending flows, with a role on each of its interfaces, to show
+          Eddymeter needs a device sending flows, with a role on each of its interfaces, to show
           correct totals.
         </p>
         {dismiss.error && <p className="text-destructive">{errorText(dismiss.error)}</p>}

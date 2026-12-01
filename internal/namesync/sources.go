@@ -4,9 +4,9 @@ import (
 	"iter"
 	"net/netip"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	"github.com/jlbyh2o/Flowalyzer/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
 )
 
 // DeviceNames is the device service's view of named devices.
@@ -30,7 +30,7 @@ type ASNameSource interface {
 	ASNamesChanged() <-chan struct{}
 }
 
-// ServiceSources returns the sources for Flowalyzer's services. Any of them
+// ServiceSources returns the sources for Eddymeter's services. Any of them
 // may be nil.
 func ServiceSources(d DeviceNames, i InterfaceRoles, l LabelSnapshots, as ASNameSource) Sources {
 	var src Sources

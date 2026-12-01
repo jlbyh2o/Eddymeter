@@ -10,7 +10,7 @@ export type ResolvedTheme = "light" | "dark";
  * The localStorage key holding the user's choice. public/theme-init.js
  * reads the same key before the app loads.
  */
-export const THEME_STORAGE_KEY = "flowalyzer-theme";
+export const THEME_STORAGE_KEY = "eddymeter-theme";
 
 export const themeOptions: { value: Theme; label: string }[] = [
   { value: "light", label: "Light" },

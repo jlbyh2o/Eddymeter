@@ -75,7 +75,7 @@ function UsersPage() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
-          <p className="text-muted-foreground">People who can sign in to Flowalyzer.</p>
+          <p className="text-muted-foreground">People who can sign in to Eddymeter.</p>
         </div>
         <Button onClick={() => setAdding(true)}>
           <PlusIcon data-icon="inline-start" />

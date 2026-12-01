@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/savedviews"
+	"github.com/jlbyh2o/Eddymeter/internal/savedviews"
 )
 
 // Store is an in-memory savedviews.Store that enforces the same constraints

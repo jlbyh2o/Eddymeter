@@ -10,9 +10,9 @@ import (
 // databases with `mise run db:up`; the mise environment sets the URL.
 func testURL(t *testing.T) string {
 	t.Helper()
-	url := os.Getenv("FLOWALYZER_TEST_CLICKHOUSE_URL")
+	url := os.Getenv("EDDYMETER_TEST_CLICKHOUSE_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_CLICKHOUSE_URL is not set")
+		t.Skip("EDDYMETER_TEST_CLICKHOUSE_URL is not set")
 	}
 	return url
 }
@@ -39,8 +39,8 @@ func TestMigrateIsIdempotent(t *testing.T) {
 
 func TestCredentials(t *testing.T) {
 	tests := []struct{ url, user, password string }{
-		{"clickhouse://flows:s3cret@127.0.0.1:9000/flowalyzer", "flows", "s3cret"},
-		{"clickhouse://127.0.0.1:9000/flowalyzer", "default", ""},
+		{"clickhouse://flows:s3cret@127.0.0.1:9000/eddymeter", "flows", "s3cret"},
+		{"clickhouse://127.0.0.1:9000/eddymeter", "default", ""},
 	}
 	for _, tc := range tests {
 		user, password, err := Credentials(tc.url)

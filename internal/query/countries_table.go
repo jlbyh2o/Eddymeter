@@ -2,7 +2,7 @@ package query
 
 // countryTable lists the officially assigned ISO 3166-1 alpha-2 codes, plus
 // XK (Kosovo), which IP geolocation databases use, with common English short
-// names. The codes are public facts; the names were written for Flowalyzer.
+// names. The codes are public facts; the names were written for Eddymeter.
 var countryTable = []struct{ code, name string }{
 	{"AD", "Andorra"},
 	{"AE", "United Arab Emirates"},

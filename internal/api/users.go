@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
 )
 
 // registerUserRoutes adds the admin-only user management API.

@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/storage"
+	"github.com/jlbyh2o/Eddymeter/internal/storage"
 )
 
 // WithStorage adds the API that reports the disk space flow data uses and

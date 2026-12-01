@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // fakeSource is a Watch whose rows tests can change.

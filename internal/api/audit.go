@@ -15,14 +15,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
-	"github.com/jlbyh2o/Flowalyzer/internal/labels"
-	"github.com/jlbyh2o/Flowalyzer/internal/savedviews"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/savedviews"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
 )
 
 // auditTimeout bounds writing one audit entry. The write doesn't stop when
@@ -102,7 +102,7 @@ func recordAuditAs(r *http.Request, actor audit.Actor, action string, target aud
 }
 
 // clientAddr returns the address a request came from: the connection's
-// remote address, as sign-in throttling uses. Flowalyzer is meant to be
+// remote address, as sign-in throttling uses. Eddymeter is meant to be
 // reached directly, so forwarding headers are not trusted.
 func clientAddr(r *http.Request) netip.Addr {
 	host := r.RemoteAddr

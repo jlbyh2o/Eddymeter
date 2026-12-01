@@ -15,7 +15,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata/iana"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata/iana"
 )
 
 func main() {
@@ -32,7 +32,7 @@ func run(out string) error {
 	defer cancel()
 
 	client := &http.Client{Timeout: time.Minute}
-	snap, err := iana.Fetch(ctx, client, iana.ServicesURL, iana.ProtocolsURL, "Flowalyzer go generate")
+	snap, err := iana.Fetch(ctx, client, iana.ServicesURL, iana.ProtocolsURL, "Eddymeter go generate")
 	if err != nil {
 		return err
 	}

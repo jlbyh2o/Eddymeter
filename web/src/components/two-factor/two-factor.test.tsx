@@ -151,7 +151,7 @@ describe("TwoFactorEnrollment", () => {
       "POST /api/auth/two-factor/setup": () =>
         Response.json({
           secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
-          uri: "otpauth://totp/Flowalyzer:admin?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Flowalyzer",
+          uri: "otpauth://totp/Eddymeter:admin?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Eddymeter",
         }),
       "POST /api/auth/two-factor/enable": () => Response.json({ recovery_codes: recoveryCodes }),
     });

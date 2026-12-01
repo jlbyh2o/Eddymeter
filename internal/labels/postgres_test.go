@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/labels"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 )
 
 // postgresStore returns a store on a migrated test database with no
@@ -14,9 +14,9 @@ import (
 // databases with `mise run db:up`; the mise environment sets the URL.
 func postgresStore(t *testing.T) *labels.PostgresStore {
 	t.Helper()
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	pool, err := postgres.Open(ctx, url)

@@ -1,4 +1,4 @@
-/** An error response from the Flowalyzer API. */
+/** An error response from the Eddymeter API. */
 export class ApiError extends Error {
   readonly status: number;
   /** Messages for invalid fields, by field name, when the server sends them. */
@@ -44,7 +44,7 @@ interface RequestOptions {
 }
 
 /**
- * Calls the Flowalyzer API and returns the decoded JSON response, or
+ * Calls the Eddymeter API and returns the decoded JSON response, or
  * undefined for 204 No Content. Error responses throw an ApiError carrying
  * the server's message.
  */

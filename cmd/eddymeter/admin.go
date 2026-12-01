@@ -13,15 +13,15 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/config"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/config"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 )
 
-// adminUsage is printed by "flowalyzer admin --help" and after a usage
+// adminUsage is printed by "eddymeter admin --help" and after a usage
 // error.
-const adminUsage = `Usage: flowalyzer admin <command> <username>
+const adminUsage = `Usage: eddymeter admin <command> <username>
 
 Recover an account when nobody can sign in, for example after the only
 admin loses their two-factor device and recovery codes, or forgets their
@@ -35,10 +35,10 @@ Commands:
 
 Both commands sign the user out everywhere and record the change in the
 audit log. They use the same database settings as the service
-(FLOWALYZER_POSTGRES_URL and FLOWALYZER_POSTGRES_PASSWORD_FILE), so with
+(EDDYMETER_POSTGRES_URL and EDDYMETER_POSTGRES_PASSWORD_FILE), so with
 Docker Compose, run them in the running container:
 
-  docker compose exec flowalyzer /flowalyzer admin reset-two-factor <username>
+  docker compose exec eddymeter /eddymeter admin reset-two-factor <username>
 `
 
 // Admin commands.
@@ -126,7 +126,7 @@ func isHelpFlag(arg string) bool {
 	return arg == "-h" || arg == "-help" || arg == "--help"
 }
 
-// runAdmin runs "flowalyzer admin" and returns the process exit code: 0 on
+// runAdmin runs "eddymeter admin" and returns the process exit code: 0 on
 // success, 1 on error, and 2 for a bad command line.
 func runAdmin(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	cmd, err := parseAdminArgs(args)
@@ -135,12 +135,12 @@ func runAdmin(ctx context.Context, args []string, getenv func(string) string, st
 		return exitOK
 	}
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "flowalyzer admin: %v\n\n%s", err, adminUsage)
+		_, _ = fmt.Fprintf(stderr, "eddymeter admin: %v\n\n%s", err, adminUsage)
 		return exitUsage
 	}
 
 	if err := adminMain(ctx, cmd, getenv, stdout, stderr); err != nil {
-		_, _ = fmt.Fprintf(stderr, "flowalyzer admin %s: %v\n", cmd.name, err)
+		_, _ = fmt.Fprintf(stderr, "eddymeter admin %s: %v\n", cmd.name, err)
 		return exitError
 	}
 	return exitOK
@@ -199,9 +199,9 @@ func checkSchema(ctx context.Context, pool *pgxpool.Pool) error {
 		return nil
 	}
 	if pending[0] == 1 {
-		return errors.New("the database has no Flowalyzer tables yet; start Flowalyzer once so it can create them, then try again")
+		return errors.New("the database has no Eddymeter tables yet; start Eddymeter once so it can create them, then try again")
 	}
-	return fmt.Errorf("the database schema is out of date (%d update(s) not applied); start this version of Flowalyzer once so it can update the schema, then try again", len(pending))
+	return fmt.Errorf("the database schema is out of date (%d update(s) not applied); start this version of Eddymeter once so it can update the schema, then try again", len(pending))
 }
 
 // adminTool performs the admin commands.
@@ -288,7 +288,7 @@ func (t *adminTool) resetPassword(ctx context.Context, username string, stdout i
 	_, _ = fmt.Fprintln(stdout, "change it under Account and security.")
 	if user.TwoFactorEnabled {
 		_, _ = fmt.Fprintf(stdout, "Two-factor authentication is still on; if their codes are lost too, also run\n"+
-			"\"flowalyzer admin %s %s\".\n", cmdResetTwoFactor, user.Username)
+			"\"eddymeter admin %s %s\".\n", cmdResetTwoFactor, user.Username)
 	}
 	return nil
 }

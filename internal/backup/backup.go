@@ -6,7 +6,7 @@
 // an uploaded TLS certificate. It does not hold flow data, sessions, the
 // audit log, or downloaded reference data.
 //
-// Secrets that Flowalyzer keeps encrypted with the install's own key (see
+// Secrets that Eddymeter keeps encrypted with the install's own key (see
 // secrets.Box) are decrypted and encrypted again under a passphrase the admin
 // chooses when downloading the backup: TOTP keys, SNMP communities and keys,
 // the TLS private key, and reference data credentials. Password hashes are
@@ -25,9 +25,9 @@
 // # File format
 //
 //	{
-//	  "format": "flowalyzer-config-backup",
+//	  "format": "eddymeter-config-backup",
 //	  "version": 1,
-//	  "flowalyzer_version": "1.2.0",
+//	  "eddymeter_version": "1.2.0",
 //	  "created_at": "2026-01-02T03:04:05Z",
 //	  "encryption": {"kdf": "argon2id", "salt": "...", "memory_kib": 65536,
 //	    "iterations": 3, "parallelism": 4, "cipher": "aes-256-gcm",
@@ -53,11 +53,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
 )
 
 // Format is the value of a backup's "format" member.
-const Format = "flowalyzer-config-backup"
+const Format = "eddymeter-config-backup"
 
 // Version is the version of the backup layout this release writes. Backups
 // of this or an earlier version can be restored.
@@ -100,13 +100,16 @@ func invalid(format string, args ...any) error {
 
 // file is a backup file's outer layout, which every version shares.
 type file struct {
-	Format            string          `json:"format"`
-	Version           int             `json:"version"`
-	FlowalyzerVersion string          `json:"flowalyzer_version"`
-	CreatedAt         string          `json:"created_at"`
-	Encryption        encryption      `json:"encryption"`
-	Data              json.RawMessage `json:"data"`
-	Secrets           []byte          `json:"secrets"`
+	Format           string          `json:"format"`
+	Version          int             `json:"version"`
+	EddymeterVersion string          `json:"eddymeter_version"`
+	CreatedAt        string          `json:"created_at"`
+	Encryption       encryption      `json:"encryption"`
+	Data             json.RawMessage `json:"data"`
+	Secrets          []byte          `json:"secrets"`
+	// LegacyVersion is EddymeterVersion in a version 1 backup made before
+	// the project was renamed; see legacyFormat.
+	LegacyVersion string `json:"flowalyzer_version,omitempty"`
 }
 
 // Data is the configuration in a backup, in the current version's layout.
@@ -271,18 +274,18 @@ type SNMPSecrets struct {
 type Summary struct {
 	// Version is the backup layout version.
 	Version int `json:"version"`
-	// FlowalyzerVersion is the release that wrote the backup.
-	FlowalyzerVersion string    `json:"flowalyzer_version"`
-	CreatedAt         time.Time `json:"created_at"`
-	Users             int       `json:"users"`
-	Admins            int       `json:"admins"`
-	Devices           int       `json:"devices"`
-	Interfaces        int       `json:"interfaces"`
-	SNMPDevices       int       `json:"snmp_devices"`
-	SubnetLabels      int       `json:"subnet_labels"`
-	SavedViews        int       `json:"saved_views"`
-	TLSCertificate    bool      `json:"tls_certificate"`
-	OrganizationName  string    `json:"organization_name"`
+	// EddymeterVersion is the release that wrote the backup.
+	EddymeterVersion string    `json:"eddymeter_version"`
+	CreatedAt        time.Time `json:"created_at"`
+	Users            int       `json:"users"`
+	Admins           int       `json:"admins"`
+	Devices          int       `json:"devices"`
+	Interfaces       int       `json:"interfaces"`
+	SNMPDevices      int       `json:"snmp_devices"`
+	SubnetLabels     int       `json:"subnet_labels"`
+	SavedViews       int       `json:"saved_views"`
+	TLSCertificate   bool      `json:"tls_certificate"`
+	OrganizationName string    `json:"organization_name"`
 	// Warnings are set by Restore for parts of the backup it couldn't
 	// apply as they were, such as flow ports this server can't open.
 	Warnings []string `json:"warnings,omitempty"`
@@ -290,15 +293,15 @@ type Summary struct {
 
 func summarize(h header, d *Data) Summary {
 	s := Summary{
-		Version:           h.Version,
-		FlowalyzerVersion: h.FlowalyzerVersion,
-		CreatedAt:         h.CreatedAt,
-		Users:             len(d.Users),
-		Devices:           len(d.Devices),
-		SubnetLabels:      len(d.SubnetLabels),
-		SavedViews:        len(d.SavedViews),
-		TLSCertificate:    d.TLSCertificate != nil,
-		OrganizationName:  d.Settings.Organization.Name,
+		Version:          h.Version,
+		EddymeterVersion: h.EddymeterVersion,
+		CreatedAt:        h.CreatedAt,
+		Users:            len(d.Users),
+		Devices:          len(d.Devices),
+		SubnetLabels:     len(d.SubnetLabels),
+		SavedViews:       len(d.SavedViews),
+		TLSCertificate:   d.TLSCertificate != nil,
+		OrganizationName: d.Settings.Organization.Name,
 	}
 	for _, u := range d.Users {
 		if u.Role == "admin" {

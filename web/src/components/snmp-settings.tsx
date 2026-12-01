@@ -60,7 +60,7 @@ export function SNMPSettingsCard({ device, canManage }: { device: Device; canMan
       <CardHeader>
         <CardTitle>SNMP</CardTitle>
         <CardDescription className="max-w-4xl">
-          Optional. Flowalyzer can read interface names, descriptions, and speeds from the device
+          Optional. Eddymeter can read interface names, descriptions, and speeds from the device
           over SNMP. Names typed in above always take precedence, and roles an admin set never
           change.
         </CardDescription>
@@ -410,7 +410,7 @@ function MikroTikSNMPCommands({ form }: { form: SNMPForm }) {
       </div>
       {items.length > 1 && (
         <div className="grid max-w-sm gap-2">
-          <Label htmlFor="snmp-server-address">Flowalyzer address</Label>
+          <Label htmlFor="snmp-server-address">Eddymeter address</Label>
           <Select items={items} value={address} onValueChange={(v) => v && setPicked(v)}>
             <SelectTrigger id="snmp-server-address" className="w-full font-mono">
               <SelectValue />
@@ -448,7 +448,7 @@ function MikroTikSNMPCommands({ form }: { form: SNMPForm }) {
           <CommandBlock title="Check the SNMP configuration" code={commands.data.verify} />
           <CommandBlock
             title="Remove the SNMP community"
-            description="Stops Flowalyzer from reading the router. If nothing else uses SNMP, also run /snmp set enabled=no."
+            description="Stops Eddymeter from reading the router. If nothing else uses SNMP, also run /snmp set enabled=no."
             code={commands.data.undo}
           />
         </div>

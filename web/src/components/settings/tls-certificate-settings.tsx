@@ -50,7 +50,7 @@ export function TLSCertificateSettings({ canEdit }: { canEdit: boolean }) {
         <CardTitle>TLS certificate</CardTitle>
         <CardDescription>
           The certificate the web interface is served with. Upload one from your certificate
-          authority so browsers trust Flowalyzer without a warning. Changes apply to new connections
+          authority so browsers trust Eddymeter without a warning. Changes apply to new connections
           at once, without a restart.
         </CardDescription>
       </CardHeader>
@@ -231,7 +231,7 @@ function UploadForm({
         onChange={setPrivateKey}
         placeholder={pemPlaceholder("PRIVATE KEY")}
         error={problems.private_key ?? fieldError(mutation.error, "private_key")}
-        hint="An RSA, ECDSA, or Ed25519 key without a passphrase. Flowalyzer stores it encrypted."
+        hint="An RSA, ECDSA, or Ed25519 key without a passphrase. Eddymeter stores it encrypted."
       />
       <div>
         <Button type="submit" disabled={mutation.isPending}>
@@ -325,7 +325,7 @@ function RevertButton({ onReverted }: { onReverted: (next: TLSCertificateRespons
           <DialogHeader>
             <DialogTitle>Revert to a self-signed certificate?</DialogTitle>
             <DialogDescription>
-              Flowalyzer stops using the uploaded certificate and deletes it. Browsers will warn
+              Eddymeter stops using the uploaded certificate and deletes it. Browsers will warn
               about the self-signed certificate until you accept it.
             </DialogDescription>
           </DialogHeader>

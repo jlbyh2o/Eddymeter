@@ -20,7 +20,7 @@
 --   doesn't send post-NAT addresses).
 -- * bytes and packets are stored as received from ingest, which has already
 --   scaled them by sampling_rate.
--- * The TTL starts at 30 days; Flowalyzer changes it at startup and when the
+-- * The TTL starts at 30 days; Eddymeter changes it at startup and when the
 --   retention setting changes (ALTER TABLE flows MODIFY TTL).
 -- * non_replicated_deduplication_window lets the batch writer retry an
 --   insert with the same insert_deduplication_token without storing the

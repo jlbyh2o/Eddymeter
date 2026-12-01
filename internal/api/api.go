@@ -1,4 +1,4 @@
-// Package api implements Flowalyzer's HTTP API and routes all other requests
+// Package api implements Eddymeter's HTTP API and routes all other requests
 // to the web UI.
 package api
 
@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/version"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/version"
 )
 
 // contentSecurityPolicy restricts the web UI to its own origin. Inline styles

@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata/iana"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata/iana"
 )
 
 // fakeServer serves DB-IP and IANA files from a map and counts requests.
@@ -52,7 +52,7 @@ func (f *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests = append(f.requests, r.URL.Path)
-	if !strings.HasPrefix(r.Header.Get("User-Agent"), "Flowalyzer/") {
+	if !strings.HasPrefix(r.Header.Get("User-Agent"), "Eddymeter/") {
 		f.t.Errorf("User-Agent = %q", r.Header.Get("User-Agent"))
 	}
 	body, ok := f.files[r.URL.Path]
@@ -612,7 +612,7 @@ func TestRestartRetriesMissingDataAtOnce(t *testing.T) {
 	m := f.manager(t)
 	m.CheckNow(context.Background()) // Nothing is published: a failed check.
 
-	// Internet access is fixed and Flowalyzer restarted a few minutes
+	// Internet access is fixed and Eddymeter restarted a few minutes
 	// later, well within the retry interval of the stored failure.
 	f.srv.publish("2026-11", buildASDB(t, defaultAS), buildCountryDB(t, defaultCountries))
 	f.clock.Advance(5 * time.Minute)

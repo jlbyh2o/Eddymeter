@@ -31,8 +31,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/devices"
-	"github.com/jlbyh2o/Flowalyzer/internal/interfaces"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
+	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
 )
 
 // Status is a device's overall health.
@@ -334,7 +334,7 @@ func roleHints(ifaces []interfaces.Interface, traffic []pairTraffic) []Hint {
 			Severity: SeverityWarning,
 			Title:    "No interface is marked WAN.",
 			Detail: "This device carries traffic between its interfaces, but none of them is marked WAN. " +
-				"Flowalyzer counts each conversation once where it crosses from a LAN to a WAN interface, " +
+				"Eddymeter counts each conversation once where it crosses from a LAN to a WAN interface, " +
 				"so without a WAN interface nothing counts as outbound or inbound, and internet usage reports stay empty. " +
 				"Mark the interfaces that face the internet as WAN.",
 		})
@@ -435,7 +435,7 @@ func samplingHints(rates []SamplingRate, now time.Time) []Hint {
 			Severity: SeverityWarning,
 			Title:    "The sampling rate changed in the last day.",
 			Detail: fmt.Sprintf("This device's records used to be sampled %s and are now sampled %s. "+
-				"Flowalyzer scales traffic by each record's rate, so totals stay comparable, but traffic counted "+
+				"Eddymeter scales traffic by each record's rate, so totals stay comparable, but traffic counted "+
 				"before and after the change has different accuracy. If you didn't change it, check the device's "+
 				"flow export settings.", joinLabels(old), joinLabels(recent)),
 		})
@@ -446,7 +446,7 @@ func samplingHints(rates []SamplingRate, now time.Time) []Hint {
 			Severity: SeverityNote,
 			Title:    "Recent records use different sampling rates.",
 			Detail: fmt.Sprintf("In the last hour, this device's records were sampled %s. "+
-				"Some devices sample each interface at its own rate, which is fine: Flowalyzer scales "+
+				"Some devices sample each interface at its own rate, which is fine: Eddymeter scales "+
 				"each record by its rate. Otherwise, check the device's flow export settings.", joinLabels(recent)),
 		})
 	}

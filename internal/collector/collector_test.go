@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/decode"
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/decode"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
 )
 
 // sink collects pushed records.

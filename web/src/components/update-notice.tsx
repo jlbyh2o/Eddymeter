@@ -13,7 +13,7 @@ import {
 } from "@/lib/updates";
 
 /**
- * Tells admins that a newer Flowalyzer release is out and how to upgrade.
+ * Tells admins that a newer Eddymeter release is out and how to upgrade.
  * Dismissing it hides it in this browser until the next release. Viewers
  * see nothing, and nothing is shown when the check fails or is off.
  */
@@ -35,7 +35,7 @@ export function UpdateNotice({ user }: { user: User }) {
     <Alert className="mb-6" role="region" aria-label="Update available">
       <SparklesIcon />
       <AlertTitle>
-        Flowalyzer {release.version} is available (you have {status.data.current_version})
+        Eddymeter {release.version} is available (you have {status.data.current_version})
       </AlertTitle>
       <AlertDescription>
         <a
@@ -50,7 +50,7 @@ export function UpdateNotice({ user }: { user: User }) {
         <div className="w-full max-w-xl text-foreground">
           <CommandBlock
             title="Upgrade"
-            description={`Run this in the directory with Flowalyzer's compose.yaml. If its .env file pins FLOWALYZER_VERSION, set it to ${release.version} first. Database changes are applied automatically when it starts.`}
+            description={`Run this in the directory with Eddymeter's compose.yaml. If its .env file pins EDDYMETER_VERSION, set it to ${release.version} first. Database changes are applied automatically when it starts.`}
             code={UPGRADE_COMMAND}
           />
         </div>

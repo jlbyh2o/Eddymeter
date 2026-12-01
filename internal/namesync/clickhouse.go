@@ -7,7 +7,7 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // dictionary describes a name dictionary and the table behind it. The
@@ -79,8 +79,8 @@ func quote(s string) string {
 //
 // A dictionary with a CLICKHOUSE source connects to the server as the user
 // named in its source, even when the table is local; without one it uses
-// the "default" user, which Flowalyzer's ClickHouse doesn't have. So the
-// source names Flowalyzer's own user and password, and the statement is
+// the "default" user, which Eddymeter's ClickHouse doesn't have. So the
+// source names Eddymeter's own user and password, and the statement is
 // built at startup from the connection settings instead of being part of a
 // migration. ClickHouse hides the password in SHOW CREATE and
 // system.tables.
@@ -127,7 +127,7 @@ func (w *chWriter) create(ctx context.Context, d *dictionary) error {
 // dictionary. columns holds one slice per column, each rows long.
 //
 // The staging table is shared, so only one replace per dictionary may run
-// at a time, from one Flowalyzer process.
+// at a time, from one Eddymeter process.
 func (w *chWriter) replace(ctx context.Context, d *dictionary, columns []any, rows int) error {
 	if err := w.conn.Exec(ctx, "TRUNCATE TABLE "+d.staging()); err != nil {
 		return fmt.Errorf("sync %s: %w", d.name, err)

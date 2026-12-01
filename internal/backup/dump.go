@@ -10,10 +10,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
-	"github.com/jlbyh2o/Flowalyzer/internal/tlscert"
-	"github.com/jlbyh2o/Flowalyzer/internal/version"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/tlscert"
+	"github.com/jlbyh2o/Eddymeter/internal/version"
 )
 
 // Create writes a backup of the current configuration, with its secrets
@@ -36,7 +36,7 @@ func (s *Service) Create(ctx context.Context, passphrase string) ([]byte, Summar
 	if err != nil {
 		return nil, Summary{}, err
 	}
-	return raw, summarize(header{Version: Version, FlowalyzerVersion: version.Version, CreatedAt: now}, data), nil
+	return raw, summarize(header{Version: Version, EddymeterVersion: version.Version, CreatedAt: now}, data), nil
 }
 
 // dump reads the configuration in one read-only transaction, so the backup

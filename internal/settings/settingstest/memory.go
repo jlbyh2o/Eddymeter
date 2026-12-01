@@ -9,7 +9,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
 )
 
 // Store is an in-memory settings.Store.

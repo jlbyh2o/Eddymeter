@@ -1,6 +1,6 @@
-# Contributing to Flowalyzer
+# Contributing to Eddymeter
 
-Thanks for your interest in contributing. Flowalyzer is in early development,
+Thanks for your interest in contributing. Eddymeter is in early development,
 so this guide will grow as the codebase does.
 
 Everyone participating in the project is expected to follow the
@@ -8,7 +8,7 @@ Everyone participating in the project is expected to follow the
 
 ## License
 
-Flowalyzer is licensed under the [Apache License 2.0](LICENSE). By
+Eddymeter is licensed under the [Apache License 2.0](LICENSE). By
 contributing, you agree that your contributions are licensed under the same
 terms.
 
@@ -35,7 +35,7 @@ already made, run `git rebase --signoff master` and force-push your branch.
 
 ## Original work only
 
-Flowalyzer must remain freely licensable under Apache-2.0. Please:
+Eddymeter must remain freely licensable under Apache-2.0. Please:
 
 - **Write your own code.** Don't copy code, configuration formats,
   documentation, or other assets from projects under licenses that are
@@ -55,7 +55,7 @@ libraries that are unmaintained or deprecated.
 
 ## Development setup
 
-Flowalyzer uses [mise](https://mise.jdx.dev/) to pin its toolchain (Go,
+Eddymeter uses [mise](https://mise.jdx.dev/) to pin its toolchain (Go,
 Node.js, pnpm, and golangci-lint) and to run project tasks. The development
 databases (PostgreSQL and ClickHouse) run in Docker.
 
@@ -81,37 +81,37 @@ Other tasks (run `mise tasks` for the full list):
 | `mise run test` | Run the Go and web tests (starts the development databases) |
 | `mise run lint` | Run golangci-lint, Biome, and the TypeScript type check |
 | `mise run fmt` | Format Go and web code |
-| `mise run build` | Build `bin/flowalyzer` with the web UI embedded |
+| `mise run build` | Build `bin/eddymeter` with the web UI embedded |
 | `mise run licenses` | Check that dependency licenses are compatible with Apache-2.0 |
 | `mise run db:up` / `db:down` | Start or stop the development databases |
 | `mise run db:reset` | Delete the development databases' data and start fresh |
 | `mise run docs:dev` | Preview the documentation site with live reload |
 | `mise run docs:build` | Build the documentation site into `site/build`, failing on broken links |
 
-The development databases use fixed credentials (`flowalyzer` /
-`flowalyzer`) and listen only on `127.0.0.1`.
+The development databases use fixed credentials (`eddymeter` /
+`eddymeter`) and listen only on `127.0.0.1`.
 
 To use different ports, create a git-ignored `mise.local.toml`:
 
 ```toml
 [env]
 PORT = "5173"                                 # Vite dev server
-FLOWALYZER_HTTPS_ADDR = "127.0.0.1:8443"      # Go service (HTTPS)
-FLOWALYZER_HTTP_ADDR = "127.0.0.1:8080"       # redirects to HTTPS; "off" disables it
-FLOWALYZER_API_URL = "https://127.0.0.1:8443" # where Vite forwards /api
-FLOWALYZER_FLOW_ADDRS = "127.0.0.1:2055"      # UDP flow listeners (NetFlow, IPFIX, sFlow), comma-separated
+EDDYMETER_HTTPS_ADDR = "127.0.0.1:8443"      # Go service (HTTPS)
+EDDYMETER_HTTP_ADDR = "127.0.0.1:8080"       # redirects to HTTPS; "off" disables it
+EDDYMETER_API_URL = "https://127.0.0.1:8443" # where Vite forwards /api
+EDDYMETER_FLOW_ADDRS = "127.0.0.1:2055"      # UDP flow listeners (NetFlow, IPFIX, sFlow), comma-separated
 DEV_POSTGRES_PORT = "5432"
 DEV_CLICKHOUSE_NATIVE_PORT = "9000"
 DEV_CLICKHOUSE_HTTP_PORT = "8123"
 # If you change the database ports, update these URLs to match:
-FLOWALYZER_POSTGRES_URL = "postgres://flowalyzer:flowalyzer@127.0.0.1:5432/flowalyzer?sslmode=disable"
-FLOWALYZER_CLICKHOUSE_URL = "clickhouse://flowalyzer:flowalyzer@127.0.0.1:9000/flowalyzer"
+EDDYMETER_POSTGRES_URL = "postgres://eddymeter:eddymeter@127.0.0.1:5432/eddymeter?sslmode=disable"
+EDDYMETER_CLICKHOUSE_URL = "clickhouse://eddymeter:eddymeter@127.0.0.1:9000/eddymeter"
 ```
 
 ### Documentation
 
 User documentation is plain Markdown in `docs/`, readable on GitHub and
-published at <https://jlbyh2o.github.io/Flowalyzer/> by the Docs workflow
+published at <https://jlbyh2o.github.io/Eddymeter/> by the Docs workflow
 on every push to `master`. The site is built with
 [Docusaurus](https://docusaurus.io/); its configuration is in `site/`.
 
@@ -132,14 +132,14 @@ on every push to `master`. The site is built with
 Schema changes are versioned SQL files in
 `internal/store/postgres/migrations/` and
 `internal/store/clickhouse/migrations/`, applied automatically when
-Flowalyzer starts. Add a new file with the next number (for example
+Eddymeter starts. Add a new file with the next number (for example
 `00002_devices.sql`) using [goose](https://github.com/pressly/goose)
 annotations. Never edit a migration that has been released.
 
 ### Reference data
 
-When it runs, Flowalyzer downloads the DB-IP Lite AS and country databases
-into `FLOWALYZER_DATA_DIR`. In development, mise sets this to the git-ignored
+When it runs, Eddymeter downloads the DB-IP Lite AS and country databases
+into `EDDYMETER_DATA_DIR`. In development, mise sets this to the git-ignored
 `.data/` directory. Never commit these files; tests build small databases
 of their own.
 
@@ -170,7 +170,7 @@ pcapng files need converting first with `editcap -F pcap`.
 By default, `play` shifts the timestamps in NetFlow v5, NetFlow v9, and IPFIX
 packets so each one looks like it was exported as it's sent, which makes
 replayed traffic show up in "last 15 minutes" views. Use `-retime=false` to
-send packets unchanged. Flowalyzer identifies exporters by source address, so
+send packets unchanged. Eddymeter identifies exporters by source address, so
 replays come from your machine's address; use `-from 127.0.0.2:0` to replay as
 a different exporter. Run `go run ./cmd/flowreplay play -h` for all flags.
 
@@ -184,8 +184,8 @@ git-ignored. Don't attach them to public issues.
 ### Building the container image
 
 ```sh
-docker build -t ghcr.io/jlbyh2o/flowalyzer:dev .
-FLOWALYZER_VERSION=dev docker compose -f deploy/compose.yaml up -d
+docker build -t ghcr.io/jlbyh2o/eddymeter:dev .
+EDDYMETER_VERSION=dev docker compose -f deploy/compose.yaml up -d
 ```
 
 Please run `mise run lint` and `mise run test` before opening a pull request.
@@ -197,12 +197,12 @@ Go code with golangci-lint.
 Maintainers publish a release by pushing a version tag to `master`:
 
 ```sh
-git tag -a v0.1.0 -m "Flowalyzer v0.1.0"
+git tag -a v0.1.0 -m "Eddymeter v0.1.0"
 git push origin v0.1.0
 ```
 
 The [release workflow](.github/workflows/release.yml) then builds and pushes
-`ghcr.io/jlbyh2o/flowalyzer` with a signed build provenance attestation and an
+`ghcr.io/jlbyh2o/eddymeter` with a signed build provenance attestation and an
 SBOM, and creates the GitHub release with generated notes. Stable versions
 also update the `X.Y` and `latest` image tags; prereleases such as
 `v0.1.0-rc.1` don't.

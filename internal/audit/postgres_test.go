@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 )
 
 // TestPostgresStore needs a running PostgreSQL server: start the
@@ -14,9 +14,9 @@ import (
 // the URL. Each test uses its own actor names and removes its entries, so
 // the database may hold other entries.
 func TestPostgresStore(t *testing.T) {
-	url := os.Getenv("FLOWALYZER_TEST_POSTGRES_URL")
+	url := os.Getenv("EDDYMETER_TEST_POSTGRES_URL")
 	if url == "" {
-		t.Skip("FLOWALYZER_TEST_POSTGRES_URL is not set")
+		t.Skip("EDDYMETER_TEST_POSTGRES_URL is not set")
 	}
 	ctx := context.Background()
 	pool, err := postgres.Open(ctx, url)

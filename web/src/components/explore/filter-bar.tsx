@@ -621,7 +621,7 @@ function TextFilter({
         Press Tab to complete, Enter to apply. See the{" "}
         <a
           className="underline"
-          href="https://github.com/jlbyh2o/Flowalyzer/blob/master/docs/filter-language.md"
+          href="https://github.com/jlbyh2o/Eddymeter/blob/master/docs/filter-language.md"
           target="_blank"
           rel="noreferrer"
         >

@@ -1,4 +1,4 @@
-// Package postgres connects to PostgreSQL, which stores Flowalyzer's
+// Package postgres connects to PostgreSQL, which stores Eddymeter's
 // application data: users, settings, devices, and labels.
 package postgres
 

@@ -33,7 +33,7 @@ export function BackupSettings() {
         <CardDescription>
           Download the configuration as one file: settings, users, devices and their interfaces and
           SNMP settings, subnet labels, saved views, and an uploaded TLS certificate. Restore it in
-          the setup wizard of a new install, for example to move Flowalyzer to another server. Flow
+          the setup wizard of a new install, for example to move Eddymeter to another server. Flow
           data isn't included.
         </CardDescription>
       </CardHeader>

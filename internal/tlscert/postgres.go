@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
 )
 
 // SettingsKey is the key of the certificate in the settings table.

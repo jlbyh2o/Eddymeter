@@ -15,7 +15,7 @@ CREATE TABLE interfaces (
     snmp_description text,
     snmp_speed       bigint CHECK (snmp_speed >= 0),
     -- The role in effect; NULL means unassigned. role_source says whether
-    -- it was suggested by Flowalyzer or set by an admin.
+    -- it was suggested by Eddymeter or set by an admin.
     role             text CHECK (role IN ('wan', 'lan', 'ignore')),
     role_source      text CHECK (role_source IN ('suggested', 'manual')),
     -- The latest suggestion and why it was made, shown to admins. Without

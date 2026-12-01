@@ -1,4 +1,4 @@
-// Package config loads the bootstrap settings Flowalyzer needs before it can
+// Package config loads the bootstrap settings Eddymeter needs before it can
 // reach its databases.
 //
 // Almost everything is configured in the web UI and stored in PostgreSQL.
@@ -22,15 +22,15 @@ import (
 //
 //nolint:gosec // These are variable names, not credentials.
 const (
-	EnvHTTPSAddr              = "FLOWALYZER_HTTPS_ADDR"
-	EnvHTTPAddr               = "FLOWALYZER_HTTP_ADDR"
-	EnvLogLevel               = "FLOWALYZER_LOG_LEVEL"
-	EnvPostgresURL            = "FLOWALYZER_POSTGRES_URL"
-	EnvPostgresPasswordFile   = "FLOWALYZER_POSTGRES_PASSWORD_FILE"
-	EnvClickHouseURL          = "FLOWALYZER_CLICKHOUSE_URL"
-	EnvClickHousePasswordFile = "FLOWALYZER_CLICKHOUSE_PASSWORD_FILE"
-	EnvDataDir                = "FLOWALYZER_DATA_DIR"
-	EnvFlowAddrs              = "FLOWALYZER_FLOW_ADDRS"
+	EnvHTTPSAddr              = "EDDYMETER_HTTPS_ADDR"
+	EnvHTTPAddr               = "EDDYMETER_HTTP_ADDR"
+	EnvLogLevel               = "EDDYMETER_LOG_LEVEL"
+	EnvPostgresURL            = "EDDYMETER_POSTGRES_URL"
+	EnvPostgresPasswordFile   = "EDDYMETER_POSTGRES_PASSWORD_FILE"
+	EnvClickHouseURL          = "EDDYMETER_CLICKHOUSE_URL"
+	EnvClickHousePasswordFile = "EDDYMETER_CLICKHOUSE_PASSWORD_FILE"
+	EnvDataDir                = "EDDYMETER_DATA_DIR"
+	EnvFlowAddrs              = "EDDYMETER_FLOW_ADDRS"
 )
 
 // Default listen addresses. The web UI and API are served over HTTPS; the
@@ -56,9 +56,9 @@ var (
 const Disabled = "off"
 
 // DefaultDataDir is where downloaded reference data is stored when
-// FLOWALYZER_DATA_DIR is not set. The container image provides it as a
+// EDDYMETER_DATA_DIR is not set. The container image provides it as a
 // volume.
-const DefaultDataDir = "/var/lib/flowalyzer"
+const DefaultDataDir = "/var/lib/eddymeter"
 
 // Config holds the bootstrap settings.
 type Config struct {
@@ -77,7 +77,7 @@ type Config struct {
 	// AS and country databases.
 	DataDir string
 	// FlowAddrs are the UDP host:port addresses that receive flows, from
-	// FLOWALYZER_FLOW_ADDRS. When set, they override both the NetFlow/IPFIX
+	// EDDYMETER_FLOW_ADDRS. When set, they override both the NetFlow/IPFIX
 	// and the sFlow listen addresses in the settings; when the variable is
 	// not set, it is empty and the settings apply.
 	FlowAddrs []string

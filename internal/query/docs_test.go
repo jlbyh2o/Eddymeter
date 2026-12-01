@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 func readDoc(t *testing.T) string {

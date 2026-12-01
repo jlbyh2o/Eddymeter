@@ -27,11 +27,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/audit"
-	"github.com/jlbyh2o/Flowalyzer/internal/config"
-	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
-	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
+	"github.com/jlbyh2o/Eddymeter/internal/audit"
+	"github.com/jlbyh2o/Eddymeter/internal/config"
+	"github.com/jlbyh2o/Eddymeter/internal/refdata"
+	"github.com/jlbyh2o/Eddymeter/internal/store/clickhouse"
+	"github.com/jlbyh2o/Eddymeter/internal/store/postgres"
 
 	// Embed the time zone database, so time zones are validated and used
 	// the same way on every host, including minimal container images.
@@ -145,7 +145,7 @@ type Export struct {
 	RawRowCap int `json:"raw_row_cap"`
 }
 
-// Updates configures the check for new Flowalyzer releases.
+// Updates configures the check for new Eddymeter releases.
 type Updates struct {
 	// Check turns on the daily check for a new release, which admins are
 	// told about in the UI. When off, no requests are made.

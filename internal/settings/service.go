@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
+	"github.com/jlbyh2o/Eddymeter/internal/secrets"
 )
 
 // Store persists settings as JSON values by key.

@@ -119,7 +119,7 @@ func TestPollCanceled(t *testing.T) {
 
 func v3User(level gosnmp.SnmpV3MsgFlags) *gosnmp.UsmSecurityParameters {
 	sp := &gosnmp.UsmSecurityParameters{
-		UserName: "flowalyzer", AuthenticationProtocol: gosnmp.NoAuth, PrivacyProtocol: gosnmp.NoPriv,
+		UserName: "eddymeter", AuthenticationProtocol: gosnmp.NoAuth, PrivacyProtocol: gosnmp.NoPriv,
 	}
 	if level&gosnmp.AuthNoPriv != 0 {
 		sp.AuthenticationProtocol, sp.AuthenticationPassphrase = gosnmp.SHA256, "auth-pass-1"
@@ -131,7 +131,7 @@ func v3User(level gosnmp.SnmpV3MsgFlags) *gosnmp.UsmSecurityParameters {
 }
 
 var v3AuthPriv = Credentials{
-	Version: V3, SecurityLevel: AuthPriv, Username: "flowalyzer",
+	Version: V3, SecurityLevel: AuthPriv, Username: "eddymeter",
 	AuthProtocol: AuthSHA256, AuthKey: "auth-pass-1", PrivProtocol: PrivAES, PrivKey: "priv-pass-1",
 }
 
@@ -143,9 +143,9 @@ func TestPollV3(t *testing.T) {
 	}{
 		{"authPriv", gosnmp.AuthPriv, v3AuthPriv},
 		{"authNoPriv", gosnmp.AuthNoPriv, Credentials{
-			Version: V3, SecurityLevel: AuthNoPriv, Username: "flowalyzer", AuthProtocol: AuthSHA256, AuthKey: "auth-pass-1",
+			Version: V3, SecurityLevel: AuthNoPriv, Username: "eddymeter", AuthProtocol: AuthSHA256, AuthKey: "auth-pass-1",
 		}},
-		{"noAuthNoPriv", gosnmp.NoAuthNoPriv, Credentials{Version: V3, SecurityLevel: NoAuthNoPriv, Username: "flowalyzer"}},
+		{"noAuthNoPriv", gosnmp.NoAuthNoPriv, Credentials{Version: V3, SecurityLevel: NoAuthNoPriv, Username: "eddymeter"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -190,7 +190,7 @@ func TestDescribeErrors(t *testing.T) {
 		want string
 	}{
 		{gosnmp.ErrWrongDigest, "authentication failed: check the authentication protocol and key"},
-		{gosnmp.ErrUnknownUsername, `doesn't know the SNMPv3 user "flowalyzer"`},
+		{gosnmp.ErrUnknownUsername, `doesn't know the SNMPv3 user "eddymeter"`},
 		{gosnmp.ErrDecryption, "check the privacy protocol and key"},
 		{gosnmp.ErrUnknownSecurityLevel, "doesn't allow this security level"},
 		{gosnmp.ErrNotInTimeWindow, "time window"},

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/snmp"
+	"github.com/jlbyh2o/Eddymeter/internal/snmp"
 )
 
 // Store is an in-memory snmp.Store. It is safe for concurrent use.

@@ -92,9 +92,9 @@ function DeviceInterfaces({ device, canManage }: { device: Device; canManage: bo
       <CardHeader>
         <CardTitle>Interfaces</CardTitle>
         <CardDescription className="max-w-4xl">
-          Each interface's role tells Flowalyzer which way traffic goes: from a LAN to a WAN
+          Each interface's role tells Eddymeter which way traffic goes: from a LAN to a WAN
           interface is outbound, from a WAN to a LAN interface is inbound. WAN faces the internet,
-          LAN faces your internal networks, and Ignore leaves an interface's traffic out. Flowalyzer
+          LAN faces your internal networks, and Ignore leaves an interface's traffic out. Eddymeter
           suggests roles from interface names (including names read over SNMP) and traffic; a
           suggestion counts until {canManage ? "you change" : "an admin changes"} it, and is marked
           until confirmed.

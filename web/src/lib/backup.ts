@@ -10,8 +10,8 @@ export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 export interface BackupSummary {
   /** The backup format version. */
   version: number;
-  /** The Flowalyzer version that made the backup. */
-  flowalyzer_version: string;
+  /** The Eddymeter version that made the backup. */
+  eddymeter_version: string;
   created_at: string;
   users: number;
   admins: number;
@@ -66,7 +66,7 @@ export async function downloadBackup(passphrase: string): Promise<BackupFile> {
 /** Returns the file name from a Content-Disposition header. */
 export function filenameFrom(disposition: string | null): string {
   const match = disposition?.match(/filename="([^"]+)"/);
-  return match?.[1] ?? "flowalyzer-backup.json";
+  return match?.[1] ?? "eddymeter-backup.json";
 }
 
 /** Saves a file through the browser's download. */

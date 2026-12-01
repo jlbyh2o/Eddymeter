@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/setuphelp"
+	"github.com/jlbyh2o/Eddymeter/internal/setuphelp"
 )
 
 // setupExporterHelp returns a signed-in viewer for a handler with the
@@ -141,7 +141,7 @@ func TestRequestLocalAddr(t *testing.T) {
 	if got := requestLocalAddr(req); got != netip.MustParseAddr("2001:db8::10") {
 		t.Errorf("from Host: %v", got)
 	}
-	req.Host = "flowalyzer.example"
+	req.Host = "eddymeter.example"
 	if got := requestLocalAddr(req); got.IsValid() {
 		t.Errorf("from a host name: %v, want none", got)
 	}

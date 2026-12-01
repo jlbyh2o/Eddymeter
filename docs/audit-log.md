@@ -1,6 +1,6 @@
 # Audit log
 
-The audit log records who changed Flowalyzer's configuration, and when, along
+The audit log records who changed Eddymeter's configuration, and when, along
 with every sign-in and failed sign-in. Admins open it from **Audit log** in
 the main navigation; viewers can't see it.
 
@@ -12,7 +12,7 @@ the main navigation; viewers can't see it.
 | User | The account's username, copied when the entry is written, so entries keep naming the user after the account is deleted. For a failed sign-in, the account whose username was tried; it is empty when no account has that username, because people sometimes type a password into the username box |
 | Action | A stable code such as `device.approve`; see below |
 | Details | A short description of the change, and what it was made to, such as "device 3" |
-| Address | The address the request came from: the connection's remote address, the same one sign-in throttling uses. Flowalyzer is meant to be reached directly; behind a reverse proxy, every entry shows the proxy's address |
+| Address | The address the request came from: the connection's remote address, the same one sign-in throttling uses. Eddymeter is meant to be reached directly; behind a reverse proxy, every entry shows the proxy's address |
 
 Entries never contain secrets. Passwords, two-factor keys and codes,
 recovery codes, SNMP communities and keys, and TLS private keys are never
@@ -38,7 +38,7 @@ the change still takes effect and the failure is logged.
 | `auth.recovery_codes` | Users replace their own recovery codes |
 | `auth.two_factor_policy` | An admin requires two-factor for everyone, or stops requiring it |
 | `user.create`, `user.update`, `user.delete` | An admin adds a user (including the first admin, at setup), changes a user's role or display name, or deletes a user |
-| `user.password_reset`, `user.two_factor_reset` | An admin resets another user's password or two-factor, on the Users page or with the [`flowalyzer admin` commands](troubleshooting.md#locked-out); the user of a command-line reset is **command line** |
+| `user.password_reset`, `user.two_factor_reset` | An admin resets another user's password or two-factor, on the Users page or with the [`eddymeter admin` commands](troubleshooting.md#locked-out); the user of a command-line reset is **command line** |
 | `settings.organization`, `settings.retention`, `settings.collection`, `settings.reference_data`, `settings.export`, `settings.updates`, `settings.audit` | An admin changes a section of the [settings](settings.md) |
 | `tls.upload`, `tls.revert` | An admin uploads a TLS certificate, or reverts to a self-signed one |
 | `device.approve`, `device.rename`, `device.ignore`, `device.unignore`, `device.vendor`, `device.delete` | An admin manages a device |
@@ -65,7 +65,7 @@ the next 50. Filter by:
 
 Entries are kept for 365 days by default. Change it under **Audit log** on
 the [Settings](settings.md#audit-log) page, from 1 to 3,650 days. Older
-entries are deleted when Flowalyzer starts and then every hour.
+entries are deleted when Eddymeter starts and then every hour.
 
 ## API
 

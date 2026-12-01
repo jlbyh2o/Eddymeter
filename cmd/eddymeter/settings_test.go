@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/collector"
-	"github.com/jlbyh2o/Flowalyzer/internal/flow"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings"
-	"github.com/jlbyh2o/Flowalyzer/internal/settings/settingstest"
+	"github.com/jlbyh2o/Eddymeter/internal/collector"
+	"github.com/jlbyh2o/Eddymeter/internal/flow"
+	"github.com/jlbyh2o/Eddymeter/internal/settings"
+	"github.com/jlbyh2o/Eddymeter/internal/settings/settingstest"
 )
 
 func newSettings(t *testing.T) *settings.Service {
@@ -139,7 +139,7 @@ func TestPipelineAppliesListenAddrs(t *testing.T) {
 		t.Errorf("a rejected change was saved: %v", svc.Get().Collection.ListenAddrs)
 	}
 
-	// With FLOWALYZER_FLOW_ADDRS set, saved changes don't move the
+	// With EDDYMETER_FLOW_ADDRS set, saved changes don't move the
 	// collector.
 	p.listenOverridden = true
 	if _, err := svc.SetCollection(context.Background(), settings.Collection{ListenAddrs: []string{busy.LocalAddr().String()}, SFlowListenAddrs: []string{}}); err != nil {

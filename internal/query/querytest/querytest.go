@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/query"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // ASNames maps AS numbers to names. It implements query.ASNames.

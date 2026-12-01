@@ -81,7 +81,7 @@ const sourceHints: Record<string, React.ReactNode> = {
     <>
       IPinfo Lite is free with an{" "}
       <ExternalLink href="https://ipinfo.io/signup">IPinfo account</ExternalLink> and is updated
-      daily; Flowalyzer downloads it once a week.
+      daily; Eddymeter downloads it once a week.
     </>
   ),
 };
@@ -145,7 +145,7 @@ export function ReferenceDataSettings({ data, canEdit, onSaved, submitLabel }: S
   return (
     <SectionCard
       title="Reference data"
-      description="AS numbers, countries, and service names come from public datasets that Flowalyzer downloads and keeps up to date. Without internet access, they show as unknown."
+      description="AS numbers, countries, and service names come from public datasets that Eddymeter downloads and keeps up to date. Without internet access, they show as unknown."
       canEdit={canEdit}
       dirty={dirty}
       pending={mutation.isPending}

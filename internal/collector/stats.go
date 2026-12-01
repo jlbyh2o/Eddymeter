@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/decode"
+	"github.com/jlbyh2o/Eddymeter/internal/decode"
 )
 
 // ExporterStats describes the packets received from one exporter.

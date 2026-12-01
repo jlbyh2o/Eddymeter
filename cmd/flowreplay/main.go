@@ -1,6 +1,6 @@
 // Command flowreplay records flow export packets (NetFlow, IPFIX, and sFlow)
 // from a live exporter to a pcap file and replays them to a collector, so
-// Flowalyzer can be developed and tested without a router.
+// Eddymeter can be developed and tested without a router.
 //
 // Usage:
 //

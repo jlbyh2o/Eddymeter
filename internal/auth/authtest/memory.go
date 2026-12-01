@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/auth"
 )
 
 // Store is an in-memory auth.Store. It is safe for concurrent use.

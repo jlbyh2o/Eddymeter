@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jlbyh2o/Flowalyzer/internal/capture"
+	"github.com/jlbyh2o/Eddymeter/internal/capture"
 )
 
 // record listens on a UDP port and writes every datagram to a pcap file.
