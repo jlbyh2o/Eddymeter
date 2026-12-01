@@ -10,6 +10,13 @@ import (
 	"github.com/jlbyh2o/Flowalyzer/internal/flow"
 )
 
+// Messages of ExporterStats.LastError.
+const (
+	msgRejectedTemplates = "ignored templates: too many templates, or invalid template IDs"
+	msgDroppedSets       = "dropped data sets whose template didn't arrive in time or didn't match them"
+	msgQueueDrops        = "dropped packets because decoding fell behind"
+)
+
 // packet is a datagram queued for decoding.
 type packet struct {
 	data     []byte
@@ -96,12 +103,20 @@ func (w *worker) handle(p packet) {
 	e.records.Add(count(res.Records))
 	e.templateMisses.Add(count(res.TemplateMisses))
 	e.droppedSets.Add(count(res.DroppedSets))
-	if err != nil {
+	e.rejected.Add(count(res.RejectedTemplates))
+	switch {
+	case err != nil:
 		if errors.Is(err, decode.ErrUnsupported) {
 			e.unsupported.Add(1)
+			e.noteError(err.Error(), p.received)
 		} else {
 			e.decodeErrors.Add(1)
+			e.noteError("can't decode a packet: "+err.Error(), p.received)
 		}
+	case res.RejectedTemplates > 0:
+		e.noteError(msgRejectedTemplates, p.received)
+	case res.DroppedSets > 0:
+		e.noteError(msgDroppedSets, p.received)
 	}
 
 	if (err == nil && res.RejectedTemplates == 0) || p.received.Sub(s.lastErrLog) < errorLogInterval {
@@ -143,6 +158,7 @@ func (w *worker) housekeeping(now time.Time) {
 		if dropped > 0 {
 			if e := w.c.exporters.lookup(addr); e != nil {
 				e.droppedSets.Add(count(dropped))
+				e.noteError(msgDroppedSets, now)
 			}
 		}
 	}

@@ -14,14 +14,22 @@ import (
 // started, or when the exporter resumed sending after being idle for an
 // hour.
 type Live struct {
-	Packets        uint64
-	Bytes          uint64
-	Flows          uint64
-	DecodeErrors   uint64
-	Unsupported    uint64
-	TemplateMisses uint64
-	DroppedSets    uint64
-	QueueDrops     uint64
+	// Since is when the collector started tracking the exporter.
+	Since             time.Time
+	Packets           uint64
+	Bytes             uint64
+	Flows             uint64
+	DecodeErrors      uint64
+	Unsupported       uint64
+	TemplateMisses    uint64
+	DroppedSets       uint64
+	RejectedTemplates uint64
+	QueueDrops        uint64
+	// LastError describes the latest problem with the exporter's packets,
+	// or is empty; LastErrorAt is when it happened. See
+	// collector.ExporterStats.
+	LastError   string
+	LastErrorAt time.Time
 }
 
 // View is a device with its latest activity: the stored device, with
@@ -92,14 +100,18 @@ func (s *Service) view(d Device, live map[netip.Addr]collector.ExporterStats) Vi
 		v.FlowRate = rate
 	}
 	v.Live = &Live{
-		Packets:        e.Packets,
-		Bytes:          e.Bytes,
-		Flows:          e.Records,
-		DecodeErrors:   e.DecodeErrors,
-		Unsupported:    e.Unsupported,
-		TemplateMisses: e.TemplateMisses,
-		DroppedSets:    e.DroppedSets,
-		QueueDrops:     e.QueueDrops,
+		Since:             e.FirstSeen,
+		Packets:           e.Packets,
+		Bytes:             e.Bytes,
+		Flows:             e.Records,
+		DecodeErrors:      e.DecodeErrors,
+		Unsupported:       e.Unsupported,
+		TemplateMisses:    e.TemplateMisses,
+		DroppedSets:       e.DroppedSets,
+		RejectedTemplates: e.RejectedTemplates,
+		QueueDrops:        e.QueueDrops,
+		LastError:         e.LastError,
+		LastErrorAt:       e.LastErrorAt,
 	}
 	return v
 }

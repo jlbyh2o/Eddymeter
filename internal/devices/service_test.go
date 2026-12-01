@@ -270,6 +270,7 @@ func TestSyncSavesCollectorActivity(t *testing.T) {
 	stats.set(collector.ExporterStats{
 		Addr: exporterA, Version: decode.IPFIX, FirstSeen: start, LastSeen: clk.Now(),
 		Packets: 30, Records: 1500, PacketRate: 2, DecodeErrors: 1,
+		RejectedTemplates: 2, LastError: "can't decode a packet: short", LastErrorAt: start,
 	})
 	if err := s.Sync(ctx); err != nil {
 		t.Fatalf("Sync: %v", err)
@@ -289,7 +290,9 @@ func TestSyncSavesCollectorActivity(t *testing.T) {
 		t.Fatalf("List: %v", err)
 	}
 	v := views[0]
-	if v.Live == nil || v.Live.Packets != 30 || v.Live.Flows != 1500 || v.Live.DecodeErrors != 1 {
+	if v.Live == nil || v.Live.Packets != 30 || v.Live.Flows != 1500 || v.Live.DecodeErrors != 1 ||
+		v.Live.RejectedTemplates != 2 || v.Live.LastError != "can't decode a packet: short" ||
+		!v.Live.LastErrorAt.Equal(start) || !v.Live.Since.Equal(start) {
 		t.Errorf("live stats %+v, want the collector's counters", v.Live)
 	}
 	if v.FlowRate != 50 || v.PacketRate != 2 {
