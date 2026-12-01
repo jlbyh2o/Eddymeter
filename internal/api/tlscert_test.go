@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -153,5 +154,18 @@ func TestRequestHost(t *testing.T) {
 		if got := requestHost(r); got != want {
 			t.Errorf("requestHost(%q) = %q, want %q", host, got, want)
 		}
+	}
+}
+
+func TestTLSCertificateEd25519Warning(t *testing.T) {
+	r, _ := http.NewRequest(http.MethodGet, "/", nil)
+	r.Host = "flows.example"
+	leaf := &x509.Certificate{PublicKeyAlgorithm: x509.Ed25519, DNSNames: []string{"flows.example"}}
+	body := tlsCertificateResponseFor(r, tlscert.Info{Leaf: leaf})
+	if len(body.Warnings) != 1 || !strings.Contains(body.Warnings[0], "Ed25519") {
+		t.Errorf("warnings = %q", body.Warnings)
+	}
+	if body := tlsCertificateResponseFor(r, tlscert.Info{Leaf: leaf, SelfSigned: true}); len(body.Warnings) != 0 {
+		t.Errorf("self-signed warnings = %q", body.Warnings)
 	}
 }

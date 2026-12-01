@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -68,6 +69,10 @@ func tlsCertificateResponseFor(r *http.Request, info tlscert.Info) tlsCertificat
 	if host := requestHost(r); !info.SelfSigned && info.Leaf != nil && host != "" && info.Leaf.VerifyHostname(host) != nil {
 		warnings = append(warnings, fmt.Sprintf(
 			"The certificate doesn't cover %s, the address you're using now, so browsers will warn about it there.", host))
+	}
+	if !info.SelfSigned && info.Leaf != nil && info.Leaf.PublicKeyAlgorithm == x509.Ed25519 {
+		warnings = append(warnings,
+			"Most browsers don't support Ed25519 certificates, so Flowalyzer serves them the self-signed certificate instead. Use an ECDSA or RSA certificate for browsers.")
 	}
 	return tlsCertificateResponse{
 		Certificate: info,

@@ -121,15 +121,30 @@ func ParseUpload(certPEM, keyPEM []byte, now time.Time) (Stored, *tls.Certificat
 	return stored, cert, nil
 }
 
-// parseCertificates reads every CERTIFICATE block in data.
-func parseCertificates(data []byte) ([]*x509.Certificate, error) {
-	var certs []*x509.Certificate
+// decodePEM returns every PEM block in data. It fails if a block is
+// incomplete or damaged, which pem.Decode would otherwise skip silently.
+func decodePEM(data []byte) ([]*pem.Block, bool) {
+	var blocks []*pem.Block
 	for rest := data; ; {
 		var block *pem.Block
 		block, rest = pem.Decode(rest)
 		if block == nil {
 			break
 		}
+		blocks = append(blocks, block)
+	}
+	return blocks, bytes.Count(data, []byte("-----BEGIN ")) == len(blocks)
+}
+
+// parseCertificates reads every CERTIFICATE block in data, leaving out
+// repeats.
+func parseCertificates(data []byte) ([]*x509.Certificate, error) {
+	blocks, complete := decodePEM(data)
+	if !complete {
+		return nil, certError("A certificate is incomplete or damaged. Check that each one has its BEGIN and END lines.")
+	}
+	var certs []*x509.Certificate
+	for _, block := range blocks {
 		switch block.Type {
 		case "CERTIFICATE":
 		case "TRUSTED CERTIFICATE":
@@ -143,6 +158,11 @@ func parseCertificates(data []byte) ([]*x509.Certificate, error) {
 		c, err := x509.ParseCertificate(block.Bytes)
 		if err != nil {
 			return nil, certError("Certificate %d cannot be read: %v.", len(certs)+1, err)
+		}
+		// For example, the certificate followed by a "full chain" file
+		// that starts with it again.
+		if slices.ContainsFunc(certs, c.Equal) {
+			continue
 		}
 		certs = append(certs, c)
 		if len(certs) > maxChainLength {
@@ -166,13 +186,12 @@ func isKeyBlock(blockType string) bool {
 // parsePrivateKey reads the one private key in data and returns it with its
 // PKCS #8 encoding.
 func parsePrivateKey(data []byte) (crypto.Signer, []byte, error) {
+	blocks, complete := decodePEM(data)
+	if !complete {
+		return nil, nil, keyError("The private key is incomplete or damaged. Check that it has its BEGIN and END lines.")
+	}
 	var found *pem.Block
-	for rest := data; ; {
-		var block *pem.Block
-		block, rest = pem.Decode(rest)
-		if block == nil {
-			break
-		}
+	for _, block := range blocks {
 		switch {
 		case block.Type == "EC PARAMETERS":
 			// OpenSSL writes the curve name before an EC key; the key
@@ -254,8 +273,8 @@ func orderChain(leaf *x509.Certificate, others []*x509.Certificate) ([]*x509.Cer
 		}
 		switch len(issuers) {
 		case 0:
-			return nil, certError("The chain is broken: no certificate in it signed %s. Paste the leaf certificate first, then each issuer in order.",
-				describe(last))
+			return nil, certError("%s doesn't belong to the chain: it didn't sign %s, and nothing else in the chain did. Include the intermediate certificates that link them, or remove it.",
+				describe(others[0]), describe(last))
 		case 1:
 			chain = append(chain, others[issuers[0]])
 			others = slices.Delete(others, issuers[0], issuers[0]+1)

@@ -76,7 +76,9 @@ export function TLSCertificateSettings({ canEdit }: { canEdit: boolean }) {
                     )
                   }
                 />
-                {!data.certificate.self_signed && (
+                {/* With a problem, the uploaded certificate is stored but a
+                    self-signed one is served; reverting deletes the upload. */}
+                {(!data.certificate.self_signed || data.certificate.problem) && (
                   <RevertButton
                     onReverted={(next) => applied(next, "Reverted to a self-signed certificate.")}
                   />

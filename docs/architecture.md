@@ -453,7 +453,8 @@ own):
   certificate chain and key in [Settings](settings.md#tls-certificate)
   instead; Flowalyzer checks that the key matches, the certificate is
   valid now, and the chain is in signing order, and keeps the self-signed
-  certificate to revert to. The HTTPS server picks the certificate for each
+  certificate to revert to and to serve to clients that can't use the
+  uploaded one (most browsers can't use Ed25519). The HTTPS server picks the certificate for each
   handshake from an atomically swapped value (`tls.Config.GetCertificate`),
   so an upload, a revert, or a renewal applies to new connections at once
   without a restart or dropping open ones. Admins are warned in the UI from

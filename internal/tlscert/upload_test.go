@@ -228,6 +228,7 @@ func TestParseUploadChainOrder(t *testing.T) {
 		"reversed":          concat(root, inter, leaf),
 		"leaf last":         concat(inter, root, leaf),
 		"text between them": concat([]byte("subject=CN=server.example\n"), leaf, []byte("\nissuer=...\n"), inter, root),
+		"leaf repeated":     concat(leaf, leaf, inter, root),
 	} {
 		t.Run(name, func(t *testing.T) {
 			stored, cert, err := ParseUpload(chain, pki.leaf.pkcs8(t), testNow)
@@ -256,11 +257,11 @@ func TestParseUploadBadChains(t *testing.T) {
 	// A certificate that has nothing to do with the leaf.
 	unrelated := issue(t, "Unrelated CA", ecKey(t), nil, true, nil)
 	_, _, err := ParseUpload(concat(pki.leaf.pem(), unrelated.pem()), keyPEM, testNow)
-	wantValidationError(t, err, FieldCertificate, "chain is broken")
+	wantValidationError(t, err, FieldCertificate, "doesn't belong to the chain")
 
 	// The intermediate is missing between the leaf and the root.
 	_, _, err = ParseUpload(concat(pki.leaf.pem(), pki.root.pem()), keyPEM, testNow)
-	wantValidationError(t, err, FieldCertificate, "chain is broken")
+	wantValidationError(t, err, FieldCertificate, "doesn't belong to the chain")
 
 	// Two intermediates that could each have signed the leaf.
 	twin := issue(t, "Test Intermediate", pki.intermediate.key, &pki.root, true, nil)
@@ -281,6 +282,10 @@ func TestParseUploadBadChains(t *testing.T) {
 func TestParseUploadRejects(t *testing.T) {
 	pki := newPKI(t, ecKey(t))
 	certPEM, keyPEM := pki.leaf.pem(), pki.leaf.pkcs8(t)
+	tooMany := certPEM
+	for range maxChainLength {
+		tooMany = concat(tooMany, issue(t, "extra", pki.leaf.key, nil, false, nil).pem())
+	}
 
 	tests := []struct {
 		name            string
@@ -306,11 +311,18 @@ func TestParseUploadRejects(t *testing.T) {
 			FieldPrivateKey, "encrypted with a passphrase",
 		},
 		{"two keys", certPEM, concat(keyPEM, keyPEM), FieldPrivateKey, "only one"},
+		{
+			"truncated intermediate",
+			concat(certPEM, pki.intermediate.pem()[:200], pki.root.pem()), keyPEM,
+			FieldCertificate, "incomplete or damaged",
+		},
+		{"truncated certificate at the end", concat(certPEM, pki.intermediate.pem()[:200]), keyPEM, FieldCertificate, "incomplete or damaged"},
+		{"truncated key", certPEM, keyPEM[:len(keyPEM)-20], FieldPrivateKey, "incomplete or damaged"},
 		{"garbled certificate", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte{1, 2}}), keyPEM, FieldCertificate, "cannot be read"},
 		{"garbled key", certPEM, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte{1, 2}}), FieldPrivateKey, "cannot be read"},
 		{"certificate too large", bytes.Repeat([]byte("x"), MaxCertificateBytes+1), keyPEM, FieldCertificate, "too large"},
 		{"key too large", certPEM, bytes.Repeat([]byte("x"), MaxPrivateKeyBytes+1), FieldPrivateKey, "too large"},
-		{"too many certificates", bytes.Repeat(certPEM, maxChainLength+1), keyPEM, FieldCertificate, "more than"},
+		{"too many certificates", tooMany, keyPEM, FieldCertificate, "more than"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -673,5 +685,44 @@ func TestPostgresStoreEncryptsKeys(t *testing.T) {
 	}
 	if kept, _, _ := store.Load(ctx); kept.SelfSigned || kept.KeyError != nil {
 		t.Error("the uploaded certificate was overwritten")
+	}
+}
+
+func TestServesFallbackToClientsThatCannotUseTheUpload(t *testing.T) {
+	ctx := context.Background()
+	now := testNow
+	m := newTestManager(&memoryStore{}, &now)
+	if err := m.Init(ctx); err != nil {
+		t.Fatal(err)
+	}
+	selfSigned := m.Leaf()
+	uploaded := issue(t, "ed.example", ed25519Key(t), nil, false, nil)
+	if _, err := m.Upload(ctx, uploaded.pem(), uploaded.pkcs8(t)); err != nil {
+		t.Fatal(err)
+	}
+
+	hello := func(schemes ...tls.SignatureScheme) *tls.ClientHelloInfo {
+		return &tls.ClientHelloInfo{
+			SupportedVersions: []uint16{tls.VersionTLS13},
+			CipherSuites:      []uint16{tls.TLS_AES_128_GCM_SHA256},
+			SupportedCurves:   []tls.CurveID{tls.X25519, tls.CurveP256},
+			SignatureSchemes:  schemes,
+		}
+	}
+	for name, tt := range map[string]struct {
+		hello *tls.ClientHelloInfo
+		want  *x509.Certificate
+	}{
+		"supports Ed25519":         {hello(tls.Ed25519, tls.ECDSAWithP256AndSHA256), uploaded.cert},
+		"does not support Ed25519": {hello(tls.ECDSAWithP256AndSHA256, tls.PSSWithSHA256), selfSigned},
+		"supports neither":         {hello(tls.PSSWithSHA256), uploaded.cert},
+	} {
+		cert, err := m.GetCertificate(tt.hello)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !cert.Leaf.Equal(tt.want) {
+			t.Errorf("%s: served %s", name, cert.Leaf.Subject)
+		}
 	}
 }

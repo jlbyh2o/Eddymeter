@@ -108,13 +108,15 @@ file, and press **Upload and apply**:
 - **Certificate:** the server certificate, followed by any intermediate
   certificates (the "full chain" file many certificate authorities provide).
   Certificates in another order are put in order when each one is signed by
-  exactly one other; otherwise the upload is rejected. Up to 10 certificates
-  and 32 KiB.
+  exactly one other; otherwise the upload is rejected. Repeated certificates
+  are dropped. Up to 10 certificates and 32 KiB.
 - **Private key:** RSA (2048 bits or more), ECDSA, or Ed25519, in PKCS #1
   (`BEGIN RSA PRIVATE KEY`), PKCS #8 (`BEGIN PRIVATE KEY`), or SEC 1
   (`BEGIN EC PRIVATE KEY`) form, up to 16 KiB. It must not be protected by a
   passphrase; remove one with `openssl pkey -in key.pem -out
-  key-decrypted.pem`.
+  key-decrypted.pem`. Most browsers don't support Ed25519 certificates;
+  Flowalyzer serves such clients the self-signed certificate instead, so
+  they aren't locked out, and warns about it.
 
 Flowalyzer rejects an upload whose key doesn't match the certificate, whose
 certificate has expired or isn't valid yet, or whose certificate is only for
@@ -129,7 +131,8 @@ encrypted before it is stored in PostgreSQL, with the same key in
 `secret.key` that protects two-factor keys (see
 [Two-factor authentication](two-factor.md)). If `secret.key` is lost or
 replaced, Flowalyzer keeps the uploaded certificate but serves a self-signed
-one, and the section says why; upload the certificate and key again.
+one, and the section says why; upload the certificate and key again, or
+revert to a self-signed certificate.
 
 ### Expiry
 

@@ -108,6 +108,10 @@ describe("TLSCertificateSettings", () => {
     expect(
       await screen.findByText("The uploaded certificate cannot be used: bad key."),
     ).toBeInTheDocument();
+    // The message suggests reverting, so the button is there.
+    expect(
+      screen.getByRole("button", { name: "Revert to a self-signed certificate" }),
+    ).toBeInTheDocument();
   });
 
   it("uploads a certificate and key", async () => {

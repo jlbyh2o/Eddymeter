@@ -89,6 +89,10 @@ type Manager struct {
 type active struct {
 	cert       *tls.Certificate
 	selfSigned bool
+	// fallback is the self-signed certificate kept with an uploaded one. It
+	// is served to clients that cannot use the uploaded one, such as
+	// browsers given an Ed25519 certificate, so they are not locked out.
+	fallback *tls.Certificate
 	// problem explains why an uploaded certificate is not being served.
 	problem string
 }
@@ -134,11 +138,16 @@ func (m *Manager) TLSConfig() *tls.Config {
 // GetCertificate returns the current certificate. It is used as
 // tls.Config.GetCertificate, so a new certificate is used for new
 // handshakes as soon as it is set, without a restart, and connections
-// already open are unaffected.
-func (m *Manager) GetCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+// already open are unaffected. A client that cannot use an uploaded
+// certificate gets the self-signed one kept with it, if there is one.
+func (m *Manager) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
 	cur := m.current.Load()
 	if cur == nil {
 		return nil, errors.New("no TLS certificate is loaded")
+	}
+	if cur.fallback != nil && hello != nil && hello.SupportsCertificate(cur.cert) != nil &&
+		hello.SupportsCertificate(cur.fallback) == nil {
+		return cur.fallback, nil
 	}
 	return cur.cert, nil
 }
@@ -238,7 +247,7 @@ func (m *Manager) Upload(ctx context.Context, certPEM, keyPEM []byte) (Info, err
 	if err := m.store.Save(ctx, stored); err != nil {
 		return Info{}, fmt.Errorf("save TLS certificate: %w", err)
 	}
-	m.current.Store(&active{cert: cert})
+	m.current.Store(&active{cert: cert, fallback: parseFallback(stored)})
 	info := m.Info()
 	m.logger.Info("TLS certificate uploaded",
 		slog.String("subject", info.Subject),
@@ -301,6 +310,18 @@ func fallbackOf(s Stored) *Stored {
 	return &s
 }
 
+// parseFallback returns the self-signed certificate kept with s, or nil.
+func parseFallback(s Stored) *tls.Certificate {
+	if s.Fallback == nil {
+		return nil
+	}
+	cert, err := parse(*s.Fallback)
+	if err != nil {
+		return nil
+	}
+	return cert
+}
+
 // usableSelfSigned parses a stored self-signed certificate and checks it is
 // not due for renewal.
 func (m *Manager) usableSelfSigned(s Stored) (*tls.Certificate, error) {
@@ -351,7 +372,7 @@ func (m *Manager) refresh(ctx context.Context) error {
 			if !stored.SelfSigned && m.now().Add(RenewBefore).After(cert.Leaf.NotAfter) {
 				m.logger.Warn("the TLS certificate expires soon; upload a new one", slog.Time("expires", cert.Leaf.NotAfter))
 			}
-			m.set(&active{cert: cert, selfSigned: stored.SelfSigned})
+			m.set(&active{cert: cert, selfSigned: stored.SelfSigned, fallback: parseFallback(stored)})
 			return nil
 		}
 	}
@@ -390,9 +411,17 @@ func (m *Manager) generate(ctx context.Context, save bool, problem string) error
 // served in the same way.
 func (m *Manager) set(next *active) {
 	if old := m.current.Load(); old == nil || !old.cert.Leaf.Equal(next.cert.Leaf) ||
-		old.selfSigned != next.selfSigned || old.problem != next.problem {
+		old.selfSigned != next.selfSigned || old.problem != next.problem ||
+		!sameLeaf(old.fallback, next.fallback) {
 		m.current.Store(next)
 	}
+}
+
+func sameLeaf(a, b *tls.Certificate) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Leaf.Equal(b.Leaf)
 }
 
 func parse(s Stored) (*tls.Certificate, error) {
