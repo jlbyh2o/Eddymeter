@@ -161,8 +161,9 @@ marked **Internal network** (see
 - A flow from an internal host to an external address is **outbound**, the
   reverse is **inbound**, and the internal host is the LAN host either way.
   With every routed interface listed and `ingress-capture post-dnat`, each
-  forwarded packet is recorded once, and inbound packets carry the internal
-  host's address.
+  forwarded packet is recorded once, and port-forwarded packets carry the
+  internal host's address; replies to outgoing connections should too (see
+  [Known quirks](#known-quirks)).
 - A flow to or from the address Eddymeter receives the router's exports
   from is **router**. Traffic to the router's other addresses is classified
   like any other address: a private one is internal, a public one external.
@@ -345,15 +346,22 @@ If nothing else uses SNMP, `delete service snmp` turns it off.
   (see [Direction from addresses](#direction-from-addresses)).
 - **Replies after NAT.** Ubiquiti documents only that `post-dnat` captures
   after destination NAT, not outright that replies to outgoing connections
-  then carry the internal host's address. If Eddymeter shows inbound
-  internet traffic as **transit** to the router's public address rather
-  than **inbound** to a LAN host, please
+  then carry the internal host's address. If they don't, downloads show up
+  as **transit** to the router's public address rather than **inbound** to
+  a LAN host, or, behind an upstream modem or router, as **inbound** to the
+  router's own private WAN address. If you see either, please
   [report it](https://github.com/jlbyh2o/Eddymeter/issues/new?template=device-guide-problem.yml)
   with your model and EdgeOS version.
 - **The router's own traffic.** Packets the router itself sends enter no
-  interface, so they aren't recorded. Packets it receives on its public
-  address count as **transit**, unless that's the address Eddymeter
-  receives exports from.
+  interface, so they aren't recorded. Ubiquiti doesn't document whether
+  packets addressed to the router are; if they are, those to its public
+  address count as **transit** unless that's the address Eddymeter receives
+  exports from.
+- **Behind another router.** If the EdgeRouter's WAN is on a private
+  network, such as behind an ISP modem, traffic between your LAN and that
+  network counts as **internal**. To count it as internet traffic, add the
+  upstream network as a [subnet label](../subnet-labels.md) with
+  **Internal network** cleared.
 - **Hardware NAT on the EdgeRouter X.** In 2016, Ubiquiti staff said NetFlow
   doesn't see packets that hardware NAT offloads; EdgeOS 2.0.3 made transit
   packets bypass offload whenever NetFlow is configured. On older firmware,
