@@ -1,0 +1,20 @@
+# setup
+configure
+set system flow-accounting interface eth0
+set system flow-accounting interface eth1
+set system flow-accounting enable-egress
+set system flow-accounting disable-imt
+set system flow-accounting netflow version 10
+set system flow-accounting netflow timeout max-active-life 60
+set system flow-accounting netflow server 192.0.2.10 port 9995
+commit
+save
+exit
+# undo
+configure
+delete system flow-accounting netflow server 192.0.2.10
+commit
+save
+exit
+# verify
+show configuration commands | match flow-accounting

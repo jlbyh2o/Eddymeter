@@ -45,6 +45,7 @@ var guides = []Guide{
 	EdgeOS,
 	MikroTik,
 	OpenWrt,
+	VyOS,
 }
 
 // LookupGuide returns the guide with the given ID.

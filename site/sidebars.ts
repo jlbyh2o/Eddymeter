@@ -25,6 +25,7 @@ const sidebars: SidebarsConfig = {
         "exporters/pfsense",
         { type: "doc", id: "exporters/ubiquiti-edgeos", label: "Ubiquiti EdgeRouter (EdgeOS)" },
         "exporters/sflow",
+        "exporters/vyos",
         "interfaces",
         "snmp",
       ],

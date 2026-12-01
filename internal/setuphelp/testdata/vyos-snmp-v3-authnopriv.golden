@@ -1,0 +1,2 @@
+# error
+VyOS's SNMPv3 users need both authentication and privacy; choose authPriv

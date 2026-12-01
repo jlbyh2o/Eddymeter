@@ -34,6 +34,7 @@ network, what they're talking to, and how much bandwidth it takes.
 - [pfSense](exporters/pfsense.md) — IPFIX export with the softflowd package, set up in the web GUI
 - [Ubiquiti EdgeRouter (EdgeOS)](exporters/ubiquiti-edgeos.md) — IPFIX and SNMP setup for EdgeOS 2.0 and 3.0
 - [sFlow switches](exporters/sflow.md) — configuring sFlow v5 and picking a sampling rate
+- [VyOS](exporters/vyos.md) — IPFIX and SNMP setup for VyOS 1.4 and 1.5
 - [Interfaces and roles](interfaces.md) — naming interfaces and marking them WAN, LAN, or Ignore
 - [SNMP polling](snmp.md) — automatically fetching interface names and speeds
 

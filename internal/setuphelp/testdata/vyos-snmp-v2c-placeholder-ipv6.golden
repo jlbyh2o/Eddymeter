@@ -1,0 +1,16 @@
+# setup
+configure
+delete service snmp community 'CHANGE-ME-COMMUNITY'
+set service snmp community 'CHANGE-ME-COMMUNITY' authorization ro
+set service snmp community 'CHANGE-ME-COMMUNITY' network 2001:db8::10/128
+commit
+save
+exit
+# undo
+configure
+delete service snmp community 'CHANGE-ME-COMMUNITY'
+commit
+save
+exit
+# verify
+show configuration commands | match snmp
