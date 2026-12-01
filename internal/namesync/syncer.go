@@ -3,10 +3,13 @@ package namesync
 import (
 	"context"
 	"log/slog"
+	"net/netip"
 	"sync"
 	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // Default Options values.
@@ -122,10 +125,11 @@ func newSyncer(w writer, opts Options) *Syncer {
 	loads := []func() ([]any, int, <-chan struct{}){
 		columnsOf(src.Devices, func(rows []Device) []any {
 			ids, names := make([]uint64, len(rows)), make([]string, len(rows))
+			addrs, dirs := make([]netip.Addr, len(rows)), make([]string, len(rows))
 			for i, r := range rows {
-				ids[i], names[i] = uint64(r.ID), r.Name
+				ids[i], names[i], addrs[i], dirs[i] = uint64(r.ID), r.Name, ipv6(r.Addr), r.DirectionFrom
 			}
-			return []any{ids, names}
+			return []any{ids, names, addrs, dirs}
 		}),
 		columnsOf(src.Interfaces, func(rows []Interface) []any {
 			devs, idx := make([]uint32, len(rows)), make([]uint32, len(rows))
@@ -135,12 +139,15 @@ func newSyncer(w writer, opts Options) *Syncer {
 			}
 			return []any{devs, idx, names, descs, roles}
 		}),
-		columnsOf(src.Subnets, func(rows []Subnet) []any {
-			prefixes, ids := make([]string, len(rows)), make([]uint32, len(rows))
+		columnsOf(withInternalNetworks(src.Subnets), func(rows []Subnet) []any {
+			prefixes, ids, scopes := make([]string, len(rows)), make([]uint32, len(rows)), make([]uint8, len(rows))
 			for i, r := range rows {
-				prefixes[i], ids[i] = prefixKey(r.Prefix), r.LabelID
+				prefixes[i], ids[i], scopes[i] = prefixKey(r.Prefix), r.LabelID, query.ScopeExternal
+				if r.Internal {
+					scopes[i] = query.ScopeInternal
+				}
 			}
-			return []any{prefixes, ids}
+			return []any{prefixes, ids, scopes}
 		}),
 		columnsOf(src.Labels, func(rows []Label) []any {
 			ids, names := make([]uint64, len(rows)), make([]string, len(rows))

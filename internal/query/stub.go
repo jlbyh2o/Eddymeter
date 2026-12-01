@@ -8,13 +8,19 @@ import (
 // WithoutDictionaries rewrites SQL built by this package (a compiled
 // filter's Where or a GroupExpr) so that it reads every dictionary for which
 // missing returns true as if it were empty: each lookup becomes the
-// attribute's default (an empty string or 0). It returns the new SQL and the
-// names of the dictionaries it stubbed out, sorted.
+// attribute's default (an empty string, 0, or "::"). It returns the new SQL
+// and the names of the dictionaries it stubbed out, sorted.
 //
 // This lets reports run before Eddymeter has created the dictionaries, with
 // the meaning an empty dictionary has: without an interface dictionary every
-// interface is unassigned (so direction is router or unknown), and without a
-// subnet dictionary no address has a label.
+// interface is unassigned (so direction is router or unknown), without a
+// device dictionary every device derives direction from interfaces, and
+// without a subnet dictionary no address has a label.
+//
+// Lookups that only serve deriving direction from addresses (a device's
+// address and direction_from, a network's scope) are stubbed but not
+// reported: without them direction comes from interface roles, whose own
+// lookups are reported.
 func WithoutDictionaries(sql string, missing func(name string) bool) (string, []string) {
 	var (
 		b       strings.Builder
@@ -42,18 +48,39 @@ func WithoutDictionaries(sql string, missing func(name string) bool) (string, []
 			rest = call[open+1:]
 			continue
 		}
-		if !slices.Contains(stubbed, name) {
+		if !slices.Contains(stubbed, name) && !directionOnly(name, call[open+1:end]) {
 			stubbed = append(stubbed, name)
 		}
-		if typ == "String" {
+		switch typ {
+		case "String":
 			b.WriteString("''")
-		} else {
+		case "IPv6":
+			b.WriteString(noAddr)
+		default:
 			b.WriteString("to" + typ + "(0)")
 		}
 		rest = call[end+1:]
 	}
 	slices.Sort(stubbed)
 	return b.String(), stubbed
+}
+
+// directionAttributes are the dictionary attributes that only serve
+// deriving direction from addresses.
+var directionAttributes = map[string][]string{
+	DictDevices: {"address", "direction_from"},
+	DictSubnets: {"scope"},
+}
+
+// directionOnly reports whether a lookup in dict with arguments args (after
+// the opening parenthesis) reads an attribute in directionAttributes.
+func directionOnly(dict, args string) bool {
+	comma := strings.IndexByte(args, ',')
+	if comma < 0 {
+		return false
+	}
+	attr, ok := quotedArg(args[comma+1:])
+	return ok && slices.Contains(directionAttributes[dict], attr)
 }
 
 // quotedArg returns the string literal at the start of s ('name'), after

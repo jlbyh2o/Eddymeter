@@ -300,7 +300,11 @@ function InterfaceSummary({ device, summary }: { device: Device; summary?: RoleS
   if (!summary) {
     return <span className="text-muted-foreground">—</span>;
   }
-  const attention = device.status === "approved" ? roleAttention(summary) : null;
+  // Roles matter only to devices that derive direction from interfaces.
+  const attention =
+    device.status === "approved" && device.direction_from === "interfaces"
+      ? roleAttention(summary)
+      : null;
   if (attention) {
     return (
       <Link to="/devices/$deviceId" params={{ deviceId: String(device.id) }}>

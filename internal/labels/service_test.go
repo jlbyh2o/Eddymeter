@@ -87,6 +87,32 @@ func exerciseService(t *testing.T, store labels.Store) {
 		t.Errorf("Match = %+v, %v; want Accounting", m, ok)
 	}
 
+	// Labels are internal unless created or changed otherwise.
+	if !office.Internal || !acct.Internal {
+		t.Errorf("new labels not internal: %+v, %+v", office, acct)
+	}
+	external := false
+	vpn, err := svc.Create(ctx, labels.NewLabel{Name: "Partner VPN", Internal: &external, CIDRs: prefixes("192.168.77.0/24")})
+	if err != nil || vpn.Internal {
+		t.Fatalf("Create external: %+v, %v", vpn, err)
+	}
+	internal := true
+	if vpn, err = svc.Update(ctx, vpn.ID, labels.Update{Internal: &internal}); err != nil || !vpn.Internal || vpn.Name != "Partner VPN" {
+		t.Fatalf("Update internal: %+v, %v", vpn, err)
+	}
+	if vpn, err = svc.Update(ctx, vpn.ID, labels.Update{Internal: &external}); err != nil || vpn.Internal {
+		t.Fatalf("Update external: %+v, %v", vpn, err)
+	}
+	if err := svc.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := svc.Get(vpn.ID); got.Internal {
+		t.Errorf("stored %+v, want not internal", got)
+	}
+	if err := svc.Delete(ctx, vpn.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	_, err = svc.Create(ctx, labels.NewLabel{Name: "OFFICE", CIDRs: prefixes("192.168.0.0/16")})
 	expectConflict(t, err, labels.ErrNameTaken)
 	_, err = svc.Create(ctx, labels.NewLabel{Name: "Lab", CIDRs: prefixes("10.0.20.0/24")})

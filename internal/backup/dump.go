@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jlbyh2o/Eddymeter/internal/auth"
+	"github.com/jlbyh2o/Eddymeter/internal/devices"
 	"github.com/jlbyh2o/Eddymeter/internal/snmp"
 	"github.com/jlbyh2o/Eddymeter/internal/tlscert"
 	"github.com/jlbyh2o/Eddymeter/internal/version"
@@ -148,7 +149,7 @@ func (s *Service) dumpUsers(ctx context.Context, tx pgx.Tx, data *Data, sec *Sec
 
 func (s *Service) dumpDevices(ctx context.Context, tx pgx.Tx, data *Data, sec *Secrets) error {
 	rows, err := tx.Query(ctx, `
-		SELECT id, host(address), name, status, vendor_hint, protocol, first_seen, last_seen, created_at, updated_at
+		SELECT id, host(address), name, status, vendor_hint, direction_from, protocol, first_seen, last_seen, created_at, updated_at
 		FROM devices ORDER BY id`)
 	if err != nil {
 		return fmt.Errorf("read devices: %w", err)
@@ -159,10 +160,13 @@ func (s *Service) dumpDevices(ctx context.Context, tx pgx.Tx, data *Data, sec *S
 			d  Device
 			id int64
 		)
-		if err := rows.Scan(&id, &d.Address, &d.Name, &d.Status, &d.VendorHint, &d.Protocol,
+		if err := rows.Scan(&id, &d.Address, &d.Name, &d.Status, &d.VendorHint, &d.DirectionFrom, &d.Protocol,
 			&d.FirstSeen, &d.LastSeen, &d.CreatedAt, &d.UpdatedAt); err != nil {
 			rows.Close()
 			return fmt.Errorf("read devices: %w", err)
+		}
+		if d.DirectionFrom == string(devices.DirectionFromInterfaces) {
+			d.DirectionFrom = "" // The default, left out of the file.
 		}
 		d.ID = uint32(id) //nolint:gosec // The schema keeps IDs positive 32-bit integers.
 		d.Interfaces = []Interface{}
@@ -264,16 +268,22 @@ func deviceLabel(d Device) string {
 }
 
 func dumpLabels(ctx context.Context, tx pgx.Tx, data *Data, _ *Secrets) error {
-	rows, err := tx.Query(ctx, "SELECT id, name, description, created_at, updated_at FROM subnet_labels ORDER BY id")
+	rows, err := tx.Query(ctx, "SELECT id, name, description, internal, created_at, updated_at FROM subnet_labels ORDER BY id")
 	if err != nil {
 		return fmt.Errorf("read subnet labels: %w", err)
 	}
 	byID := map[int32]int{}
 	for rows.Next() {
-		var l SubnetLabel
-		if err := rows.Scan(&l.ID, &l.Name, &l.Description, &l.CreatedAt, &l.UpdatedAt); err != nil {
+		var (
+			l        SubnetLabel
+			internal bool
+		)
+		if err := rows.Scan(&l.ID, &l.Name, &l.Description, &internal, &l.CreatedAt, &l.UpdatedAt); err != nil {
 			rows.Close()
 			return fmt.Errorf("read subnet labels: %w", err)
+		}
+		if !internal {
+			l.Internal = &internal // Internal, the default, is left out of the file.
 		}
 		l.CIDRs = []string{}
 		byID[l.ID] = len(data.SubnetLabels)

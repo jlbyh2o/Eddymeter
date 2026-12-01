@@ -334,12 +334,12 @@ func (s *Service) writeUsers(ctx context.Context, tx pgx.Tx, d *Data, sec *Secre
 func (s *Service) writeDevices(ctx context.Context, tx pgx.Tx, d *Data, sec *Secrets) error {
 	for _, dev := range d.Devices {
 		_, err := tx.Exec(ctx, `
-			INSERT INTO devices (id, address, name, status, vendor_hint, protocol,
+			INSERT INTO devices (id, address, name, status, vendor_hint, direction_from, protocol,
 			                     first_seen, last_seen, created_at, updated_at)
 			OVERRIDING SYSTEM VALUE
-			VALUES ($1, $2::inet, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			VALUES ($1, $2::inet, $3, $4, $5, coalesce(nullif($11, ''), 'interfaces'), $6, $7, $8, $9, $10)`,
 			int64(dev.ID), dev.Address, dev.Name, dev.Status, dev.VendorHint, dev.Protocol,
-			dev.FirstSeen, dev.LastSeen, dev.CreatedAt, dev.UpdatedAt)
+			dev.FirstSeen, dev.LastSeen, dev.CreatedAt, dev.UpdatedAt, dev.DirectionFrom)
 		if err != nil {
 			return fmt.Errorf("restore device %q: %w", deviceLabel(dev), err)
 		}
@@ -390,10 +390,10 @@ func (s *Service) writeDevices(ctx context.Context, tx pgx.Tx, d *Data, sec *Sec
 func writeLabels(ctx context.Context, tx pgx.Tx, d *Data) error {
 	for _, l := range d.SubnetLabels {
 		_, err := tx.Exec(ctx, `
-			INSERT INTO subnet_labels (id, name, name_key, description, created_at, updated_at)
+			INSERT INTO subnet_labels (id, name, name_key, description, internal, created_at, updated_at)
 			OVERRIDING SYSTEM VALUE
-			VALUES ($1, $2, $3, $4, $5, $6)`,
-			l.ID, l.Name, labels.NameKey(l.Name), l.Description, l.CreatedAt, l.UpdatedAt)
+			VALUES ($1, $2, $3, $4, coalesce($7, true), $5, $6)`,
+			l.ID, l.Name, labels.NameKey(l.Name), l.Description, l.CreatedAt, l.UpdatedAt, l.Internal)
 		if err != nil {
 			return fmt.Errorf("restore subnet label %q: %w", l.Name, err)
 		}

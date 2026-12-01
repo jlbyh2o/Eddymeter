@@ -35,6 +35,7 @@ type labelJSON struct {
 	ID          uint32   `json:"id"`
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
+	Internal    bool     `json:"internal"`
 	CIDRs       []string `json:"cidrs"`
 	CreatedAt   string   `json:"created_at"`
 	UpdatedAt   string   `json:"updated_at"`
@@ -107,7 +108,7 @@ func TestSubnetLabelAPI(t *testing.T) {
 		`{"name":"Office","description":"HQ","cidrs":["10.0.0.0/8","2001:db8::/32"]}`)
 	expectStatus(t, rec, http.StatusCreated)
 	office := decode[labelJSON](t, rec)
-	if office.ID == 0 || office.Name != "Office" || office.Description != "HQ" || office.CreatedAt == "" {
+	if office.ID == 0 || office.Name != "Office" || office.Description != "HQ" || !office.Internal || office.CreatedAt == "" {
 		t.Errorf("created %+v", office)
 	}
 	officePath := "/api/subnet-labels/" + strconv.FormatUint(uint64(office.ID), 10)
@@ -145,6 +146,20 @@ func TestSubnetLabelAPI(t *testing.T) {
 	if got := decode[labelJSON](t, rec); got.ID != acct.ID || got.Name != "Finance" || len(got.CIDRs) != 2 {
 		t.Errorf("renamed %+v", got)
 	}
+	// The internal flag can be cleared, at creation or later, and leaves
+	// the rest alone.
+	rec = admin.do(http.MethodPatch, acctPath, `{"internal":false}`)
+	expectStatus(t, rec, http.StatusOK)
+	if got := decode[labelJSON](t, rec); got.Internal || got.Name != "Finance" || len(got.CIDRs) != 2 {
+		t.Errorf("after clearing internal %+v", got)
+	}
+	rec = admin.do(http.MethodPost, "/api/subnet-labels", `{"name":"SaaS","internal":false,"cidrs":["198.51.100.0/24"]}`)
+	expectStatus(t, rec, http.StatusCreated)
+	saas := decode[labelJSON](t, rec)
+	if saas.Internal {
+		t.Errorf("created %+v, want not internal", saas)
+	}
+	expectStatus(t, admin.do(http.MethodDelete, "/api/subnet-labels/"+strconv.FormatUint(uint64(saas.ID), 10), ""), http.StatusNoContent)
 	errorOf(t, admin, http.MethodPatch, acctPath, `{"name":"OFFICE"}`, http.StatusConflict)
 	errorOf(t, admin, http.MethodPatch, acctPath, `{"cidrs":[]}`, http.StatusBadRequest)
 	errorOf(t, admin, http.MethodPatch, "/api/subnet-labels/999", `{"name":"x"}`, http.StatusNotFound)

@@ -7,9 +7,11 @@
 // table. The dictionaries follow the contract in package query (DictDevices
 // and the other Dict constants):
 //
-//	dict_devices     device names (approved, or ignored after approval)
+//	dict_devices     device names (approved, or ignored after approval),
+//	                 exporter addresses, and direction settings
 //	dict_interfaces  interface names, descriptions, and roles
-//	dict_subnets     subnet label networks, for longest-prefix match
+//	dict_subnets     subnet label networks, for longest-prefix match, and
+//	                 whether each is internal, plus query.InternalNetworks
 //	dict_labels      subnet label names
 //	dict_as_names    AS organization names from reference data
 //
@@ -22,10 +24,15 @@ import (
 	"net/netip"
 )
 
-// Device is an approved device's name.
+// Device is an approved device's name, exporter address, and direction
+// setting.
 type Device struct {
 	ID   uint32
 	Name string
+	// Addr is the device's exporter address.
+	Addr netip.Addr
+	// DirectionFrom is "interfaces" or "addresses".
+	DirectionFrom string
 }
 
 // Interface is an interface's name, description, and role.
@@ -42,6 +49,8 @@ type Interface struct {
 type Subnet struct {
 	Prefix  netip.Prefix
 	LabelID uint32
+	// Internal is whether the label's networks are internal.
+	Internal bool
 }
 
 // Label is a subnet label's name.

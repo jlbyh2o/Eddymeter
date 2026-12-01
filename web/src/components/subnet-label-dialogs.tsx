@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Field } from "@/components/field";
 import { errorText, FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -45,11 +46,12 @@ export function SubnetLabelDialog({
   const invalidate = useInvalidateLabels();
   const [name, setName] = useState(label?.name ?? "");
   const [description, setDescription] = useState(label?.description ?? "");
+  const [internal, setInternal] = useState(label?.internal ?? true);
   const [networks, setNetworks] = useState(formatNetworkList(label?.cidrs ?? []));
   const [problem, setProblem] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: (cidrs: string[]) => {
-      const input = { name, description, cidrs };
+      const input = { name, description, internal, cidrs };
       return label ? updateSubnetLabel(label.id, input) : createSubnetLabel(input);
     },
     onSuccess: async () => {
@@ -62,6 +64,7 @@ export function SubnetLabelDialog({
     if (!next) {
       setName(label?.name ?? "");
       setDescription(label?.description ?? "");
+      setInternal(label?.internal ?? true);
       setNetworks(formatNetworkList(label?.cidrs ?? []));
       setProblem(null);
       mutation.reset();
@@ -126,6 +129,24 @@ export function SubnetLabelDialog({
             />
             <p className="text-xs text-muted-foreground">
               One per line, IPv4 or IPv6. A single address counts as a /32 or /128 network.
+            </p>
+          </div>
+          <div className="grid gap-1.5">
+            <label
+              htmlFor="label-internal"
+              className="flex cursor-pointer items-center gap-2 text-sm"
+            >
+              <Checkbox
+                id="label-internal"
+                checked={internal}
+                onChange={(event) => setInternal(event.target.checked)}
+              />
+              Internal network
+            </label>
+            <p className="text-xs text-muted-foreground">
+              For devices that derive traffic direction from addresses: hosts in an internal network
+              are your own, and hosts in other labeled networks are remote, even with private
+              addresses. Clear it for a label that names a remote site or service.
             </p>
           </div>
           <DialogFooter>

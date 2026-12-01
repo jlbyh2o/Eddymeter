@@ -48,9 +48,11 @@ func handleListLabels(svc *labels.Service) http.HandlerFunc {
 // labelRequest is the body of create and update requests. In an update,
 // omitted fields are left unchanged, and cidrs replaces every network.
 type labelRequest struct {
-	Name        *string  `json:"name"`
-	Description *string  `json:"description"`
-	CIDRs       []string `json:"cidrs"`
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	// Internal defaults to true for a new label.
+	Internal *bool    `json:"internal"`
+	CIDRs    []string `json:"cidrs"`
 }
 
 func handleCreateLabel(logger *slog.Logger, svc *labels.Service) http.HandlerFunc {
@@ -64,7 +66,7 @@ func handleCreateLabel(logger *slog.Logger, svc *labels.Service) http.HandlerFun
 			writeLabelError(w, logger, err)
 			return
 		}
-		nl := labels.NewLabel{CIDRs: cidrs}
+		nl := labels.NewLabel{CIDRs: cidrs, Internal: req.Internal}
 		if req.Name != nil {
 			nl.Name = *req.Name
 		}
@@ -114,6 +116,7 @@ func handleUpdateLabel(logger *slog.Logger, svc *labels.Service) http.HandlerFun
 		label, err := svc.Update(r.Context(), id, labels.Update{
 			Name:        req.Name,
 			Description: req.Description,
+			Internal:    req.Internal,
 			CIDRs:       cidrs,
 		})
 		if err != nil {

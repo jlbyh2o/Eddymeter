@@ -112,7 +112,10 @@ type testSources struct {
 func newTestSources() *testSources {
 	p := netip.MustParsePrefix
 	return &testSources{
-		devices: newSource(namesync.Device{ID: 1, Name: "Main Router"}, namesync.Device{ID: 2, Name: "Branch"}),
+		devices: newSource(
+			namesync.Device{ID: 1, Name: "Main Router", Addr: netip.MustParseAddr("192.0.2.1"), DirectionFrom: "interfaces"},
+			namesync.Device{ID: 2, Name: "Branch", Addr: netip.MustParseAddr("2001:db8::1"), DirectionFrom: "addresses"},
+		),
 		ifaces: newSource(
 			namesync.Interface{DeviceID: 1, IfIndex: 1, Name: "ether1", Description: "ISP Uplink", Role: "wan"},
 			namesync.Interface{DeviceID: 1, IfIndex: 2, Name: "ether2", Description: "LAN", Role: "lan"},
@@ -123,9 +126,9 @@ func newTestSources() *testSources {
 		),
 		subnets: newSource(
 			namesync.Subnet{Prefix: p("10.0.0.0/8"), LabelID: 13},
-			namesync.Subnet{Prefix: p("10.0.20.0/24"), LabelID: 12},
+			namesync.Subnet{Prefix: p("10.0.20.0/24"), LabelID: 12, Internal: true},
 			namesync.Subnet{Prefix: p("2001:db8::/32"), LabelID: 13},
-			namesync.Subnet{Prefix: p("2001:db8:20::/48"), LabelID: 12},
+			namesync.Subnet{Prefix: p("2001:db8:20::/48"), LabelID: 12, Internal: true},
 			// IPv4-mapped input is stored as IPv4.
 			namesync.Subnet{Prefix: p("::ffff:10.0.50.0/120"), LabelID: 14},
 		),
@@ -235,8 +238,22 @@ func TestClickHouseDictionaries(t *testing.T) {
 	s, stop := runSyncer(t, conn, opts, src)
 
 	checkLookups(t, conn, map[string]string{
-		"dictGetString('dict_devices', 'name', toUInt64(1))":                                                         "Main Router",
-		"dictGetString('dict_devices', 'name', toUInt64(3))":                                                         "",
+		"dictGetString('dict_devices', 'name', toUInt64(1))":                "Main Router",
+		"dictGetString('dict_devices', 'name', toUInt64(3))":                "",
+		"dictGetString('dict_devices', 'direction_from', toUInt64(1))":      "interfaces",
+		"dictGetString('dict_devices', 'direction_from', toUInt64(2))":      "addresses",
+		"dictGetString('dict_devices', 'direction_from', toUInt64(3))":      "",
+		"dictGetIPv6('dict_devices', 'address', toUInt64(1))":               "::ffff:192.0.2.1",
+		"dictGetIPv6('dict_devices', 'address', toUInt64(2))":               "2001:db8::1",
+		"dictGetIPv6('dict_devices', 'address', toUInt64(3))":               "::",
+		"dictGetUInt8('dict_subnets', 'scope', toIPv6('::ffff:10.0.20.5'))": "1",
+		"dictGetUInt8('dict_subnets', 'scope', toIPv6('::ffff:10.1.2.3'))":  "2",
+		"dictGetUInt8('dict_subnets', 'scope', toIPv6('::ffff:11.0.0.1'))":  "0",
+		// The built-in internal networks, unless a label has the same one
+		// (10.0.0.0/8 above).
+		"dictGetUInt8('dict_subnets', 'scope', toIPv6('::ffff:192.168.5.5'))":                                        "1",
+		"dictGetUInt8('dict_subnets', 'scope', toIPv6('ff02::fb'))":                                                  "1",
+		subnetOf("::ffff:192.168.5.5"):                                                                               "0",
 		"dictGetString('dict_interfaces', 'name', (toUInt32(1), toUInt32(1)))":                                       "ether1",
 		"dictGetString('dict_interfaces', 'description', (toUInt32(1), toUInt32(1)))":                                "ISP Uplink",
 		"dictGetString('dict_interfaces', 'role', (toUInt32(1), toUInt32(4)))":                                       "ignore",

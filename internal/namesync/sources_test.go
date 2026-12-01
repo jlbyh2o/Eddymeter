@@ -56,7 +56,7 @@ func TestDevicesFrom(t *testing.T) {
 		t.Fatal("approving a device didn't signal a change")
 	}
 	rows, _ = watch()
-	if want := []namesync.Device{{ID: views[0].ID, Name: "Main Router"}}; !slices.Equal(rows, want) {
+	if want := []namesync.Device{{ID: views[0].ID, Name: "Main Router", Addr: exporter, DirectionFrom: "interfaces"}}; !slices.Equal(rows, want) {
 		t.Errorf("rows %v, want %v", rows, want)
 	}
 }
@@ -123,11 +123,22 @@ func TestSubnetsAndLabelsFrom(t *testing.T) {
 	}
 	gotSubnets, _ := subnets()
 	wantSubnets := []namesync.Subnet{
-		{Prefix: netip.MustParsePrefix("10.0.0.0/8"), LabelID: office.ID},
-		{Prefix: netip.MustParsePrefix("2001:db8::/32"), LabelID: office.ID},
+		{Prefix: netip.MustParsePrefix("10.0.0.0/8"), LabelID: office.ID, Internal: true},
+		{Prefix: netip.MustParsePrefix("2001:db8::/32"), LabelID: office.ID, Internal: true},
 	}
 	if !slices.Equal(gotSubnets, wantSubnets) {
 		t.Errorf("subnets %v, want %v", gotSubnets, wantSubnets)
+	}
+	external := false
+	if _, err := svc.Update(ctx, office.ID, labels.Update{Internal: &external}); err != nil {
+		t.Fatal(err)
+	}
+	gotSubnets, _ = subnets()
+	for i := range wantSubnets {
+		wantSubnets[i].Internal = false
+	}
+	if !slices.Equal(gotSubnets, wantSubnets) {
+		t.Errorf("subnets after clearing Internal %v, want %v", gotSubnets, wantSubnets)
 	}
 	gotNames, _ := names()
 	if want := []namesync.Label{{ID: office.ID, Name: "Office"}}; !slices.Equal(gotNames, want) {

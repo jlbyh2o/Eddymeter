@@ -38,6 +38,13 @@ func TestWithoutDictionaries(t *testing.T) {
 	if out, stubbed := query.WithoutDictionaries(in, func(string) bool { return false }); out != in || stubbed != nil {
 		t.Errorf("nothing missing: %s %v", out, stubbed)
 	}
+	// Lookups that only derive direction from addresses are stubbed but
+	// not reported; the interface roles' lookups are.
+	direction, _ := query.GroupExpr("direction")
+	out, stubbed = query.WithoutDictionaries(direction, all)
+	if !strings.Contains(out, "toIPv6('::')") || strings.Join(stubbed, ",") != query.DictInterfaces {
+		t.Errorf("direction: %s %v", out, stubbed)
+	}
 	if out, _ := query.WithoutDictionaries("dictGetString(", all); out != "dictGetString(" {
 		t.Errorf("unbalanced: %s", out)
 	}

@@ -113,7 +113,17 @@ function SubnetLabelsPage() {
               {shown.map((label) => (
                 <TableRow key={label.id}>
                   <TableCell className="align-top whitespace-normal">
-                    <div className="font-medium">{label.name}</div>
+                    <div className="flex items-center gap-2 font-medium">
+                      {label.name}
+                      {!label.internal && (
+                        <Badge
+                          variant="outline"
+                          title="Not an internal network: for devices that derive direction from addresses, its hosts are remote."
+                        >
+                          External
+                        </Badge>
+                      )}
+                    </div>
                     {label.description && (
                       <div className="whitespace-pre-line text-muted-foreground">
                         {label.description}

@@ -167,17 +167,21 @@ type RecoveryCode struct {
 
 // Device is a flow exporter with its interfaces and SNMP settings.
 type Device struct {
-	ID         uint32      `json:"id"`
-	Address    string      `json:"address"`
-	Name       string      `json:"name"`
-	Status     string      `json:"status"`
-	VendorHint string      `json:"vendor_hint"`
-	Protocol   string      `json:"protocol"`
-	FirstSeen  time.Time   `json:"first_seen"`
-	LastSeen   time.Time   `json:"last_seen"`
-	CreatedAt  time.Time   `json:"created_at"`
-	UpdatedAt  time.Time   `json:"updated_at"`
-	Interfaces []Interface `json:"interfaces"`
+	ID         uint32 `json:"id"`
+	Address    string `json:"address"`
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	VendorHint string `json:"vendor_hint"`
+	// DirectionFrom is "addresses" for a device that derives direction
+	// from addresses; "" (left out) means "interfaces", so backups of
+	// devices with the default read the same in earlier releases.
+	DirectionFrom string      `json:"direction_from,omitempty"`
+	Protocol      string      `json:"protocol"`
+	FirstSeen     time.Time   `json:"first_seen"`
+	LastSeen      time.Time   `json:"last_seen"`
+	CreatedAt     time.Time   `json:"created_at"`
+	UpdatedAt     time.Time   `json:"updated_at"`
+	Interfaces    []Interface `json:"interfaces"`
 	// SNMP is set if SNMP polling is set up. Its secrets are in Secrets.
 	SNMP *DeviceSNMP `json:"snmp,omitempty"`
 }
@@ -222,12 +226,16 @@ type DeviceSNMP struct {
 
 // SubnetLabel is a subnet label and its networks.
 type SubnetLabel struct {
-	ID          int32     `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	CIDRs       []string  `json:"cidrs"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          int32  `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Internal is false for a label whose networks are external; nil
+	// (left out) means they are internal, as in backups from before the
+	// flag existed.
+	Internal  *bool     `json:"internal,omitempty"`
+	CIDRs     []string  `json:"cidrs"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // SavedView is a saved Explore view.

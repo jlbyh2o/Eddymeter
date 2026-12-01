@@ -188,6 +188,18 @@ Set `verification` honestly:
 | `"vm"` | Tested in a virtual machine (*version*) | You followed it on a virtual machine of a software router and saw flows and SNMP interface names arrive. |
 | `"hardware"` | Tested on hardware (*versions*) | You followed it on a real device. |
 
+If the device's records don't carry interfaces that tell outbound from
+inbound, set `directionFrom: "addresses"`. That's the case for an exporter
+that captures on one interface and reports it as both the input and the
+output interface (softflowd on OpenWrt), or that reports an output interface
+of 0 for forwarded traffic (pmacct on VyOS). A device of that type that still
+derives direction from interface roles then gets a suggestion on its
+**Interfaces** tab, with a one-click switch for admins, to derive direction
+from addresses (see
+[Counting each conversation once](architecture.md#counting-each-conversation-once)).
+Say so in the guide's steps and docs page too. Leave the field out when
+interface roles work.
+
 New guides start as `"vendor-docs"` unless you tested them. The badge links
 to the **Device guide problem** issue form, which is how reports from real
 devices come in; a guide moves up a level when someone confirms it works.

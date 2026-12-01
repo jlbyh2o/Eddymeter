@@ -189,6 +189,13 @@ func validateDevices(d *Data, sec *Secrets) error {
 		if dev.VendorHint, err = devices.NormalizeVendorHint(dev.VendorHint); err != nil {
 			return invalid("The vendor of %s is not valid: %v.", where, err)
 		}
+		if dev.DirectionFrom != "" {
+			dir, err := devices.ParseDirectionFrom(dev.DirectionFrom)
+			if err != nil {
+				return invalid("The traffic direction setting of %s is not valid.", where)
+			}
+			dev.DirectionFrom = string(dir)
+		}
 		if !validText(dev.Protocol, 64) {
 			return invalid("The protocol of %s is not valid.", where)
 		}

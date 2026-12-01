@@ -39,6 +39,37 @@ func (s Status) Valid() bool {
 	return false
 }
 
+// DirectionFrom is how a device's traffic direction (outbound, inbound,
+// internal, router, transit) is derived. It applies at query time, so
+// changing it also changes historical reports.
+type DirectionFrom string
+
+// Ways to derive direction.
+const (
+	// DirectionFromInterfaces derives direction from the roles of each
+	// record's input and output interfaces. It is the default.
+	DirectionFromInterfaces DirectionFrom = "interfaces"
+	// DirectionFromAddresses derives direction from whether each record's
+	// source and destination are internal addresses, for exporters that
+	// don't report usable interfaces (such as one that captures on a
+	// single interface). Interfaces marked ignore still apply.
+	DirectionFromAddresses DirectionFrom = "addresses"
+)
+
+// Valid reports whether d is a known way to derive direction.
+func (d DirectionFrom) Valid() bool {
+	return d == DirectionFromInterfaces || d == DirectionFromAddresses
+}
+
+// ParseDirectionFrom checks a DirectionFrom given by a user.
+func ParseDirectionFrom(s string) (DirectionFrom, error) {
+	d := DirectionFrom(strings.ToLower(strings.TrimSpace(s)))
+	if !d.Valid() {
+		return "", &ValidationError{Message: `direction must come from "interfaces" or "addresses"`}
+	}
+	return d, nil
+}
+
 // Device is a stored flow exporter.
 type Device struct {
 	// ID is the device ID stored with each flow (flow.Record.DeviceID). It
@@ -53,6 +84,9 @@ type Device struct {
 	// VendorHint names the exporter's likely vendor, such as "MikroTik",
 	// when it is known.
 	VendorHint string
+	// DirectionFrom is how the direction of the device's traffic is
+	// derived. It is never empty.
+	DirectionFrom DirectionFrom
 	// Protocol is the export protocol of the latest packet, such as "IPFIX".
 	Protocol string
 	// FirstSeen and LastSeen are when packets from the device first and last

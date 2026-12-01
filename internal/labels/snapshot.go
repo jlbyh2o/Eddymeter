@@ -32,6 +32,8 @@ type Match struct {
 type Entry struct {
 	CIDR    netip.Prefix
 	LabelID uint32
+	// Internal is the label's Internal flag.
+	Internal bool
 }
 
 // newSnapshot indexes labels. The labels' networks must already be
@@ -204,7 +206,7 @@ func (s *Snapshot) walk(addr netip.Addr, yield func(Match) bool) {
 func (s *Snapshot) Entries() []Entry {
 	out := make([]Entry, 0, len(s.owner))
 	for p, id := range s.owner {
-		out = append(out, Entry{CIDR: p, LabelID: id})
+		out = append(out, Entry{CIDR: p, LabelID: id, Internal: s.labels[s.byID[id]].Internal})
 	}
 	slices.SortFunc(out, func(a, b Entry) int { return comparePrefixes(a.CIDR, b.CIDR) })
 	return out

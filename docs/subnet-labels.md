@@ -20,6 +20,14 @@ Each label has:
 - **Networks:** one or more IPv4 or IPv6 CIDRs (single IPs like `10.0.20.15`
   are normalized to `/32`, and host bits on networks like `10.0.20.15/24` are
   cleared to `10.0.20.0/24`)
+- **Internal network:** on by default. For devices that
+  [derive direction from addresses](interfaces.md#direction-from-addresses),
+  hosts in an internal network are your own, and hosts in a label's networks
+  that aren't internal are remote, even with private addresses (the most
+  specific network decides). Turn it on for a public block your business
+  owns, and off for a label that names a remote site or service. Labels that
+  aren't internal are marked **External** in the list. Devices that use
+  interface roles ignore it.
 
 Renaming a label preserves its internal ID, so saved filters and views keep
 working with the new name.

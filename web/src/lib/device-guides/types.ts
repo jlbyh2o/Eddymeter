@@ -64,6 +64,15 @@ interface GuideBase {
   docs: string;
   /** Required for device guides; generic guides have none. */
   verification?: Verification;
+  /**
+   * Set to "addresses" when the device's records don't carry interfaces
+   * that tell outbound from inbound, for example because it captures on a
+   * single interface and reports it as both input and output, or reports an
+   * output interface of 0. A device of this type that still derives
+   * direction from interface roles gets a suggestion on its page to derive
+   * it from addresses instead. Leave it out when interface roles work.
+   */
+  directionFrom?: "addresses";
 }
 
 /**

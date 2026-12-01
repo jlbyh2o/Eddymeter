@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { serverSetup } from "@/test/exporter-setup";
+import type { DeviceGuide } from "./registry";
 import {
   deviceGuides,
   fillPlaceholders,
@@ -10,6 +11,7 @@ import {
   guideForDevice,
   isIPAddress,
   suggestedPort,
+  suggestsAddresses,
   verificationLabel,
 } from "./registry";
 
@@ -161,5 +163,20 @@ describe("text helpers", () => {
     expect(verificationLabel({ status: "vendor-docs", versions: "EdgeOS 2.0" })).toBe(
       "Based on vendor documentation for EdgeOS 2.0, untested",
     );
+  });
+});
+
+describe("suggestsAddresses", () => {
+  const guide = (directionFrom?: "addresses") =>
+    ({ ...deviceGuides[0], directionFrom }) as DeviceGuide;
+
+  it("suggests addresses for a device whose guide recommends them", () => {
+    expect(suggestsAddresses(guide("addresses"), { direction_from: "interfaces" })).toBe(true);
+  });
+
+  it("doesn't once the device uses addresses, or when the guide doesn't say", () => {
+    expect(suggestsAddresses(guide("addresses"), { direction_from: "addresses" })).toBe(false);
+    expect(suggestsAddresses(guide(), { direction_from: "interfaces" })).toBe(false);
+    expect(suggestsAddresses(undefined, { direction_from: "interfaces" })).toBe(false);
   });
 });

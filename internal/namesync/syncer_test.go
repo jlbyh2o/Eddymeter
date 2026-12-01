@@ -98,6 +98,10 @@ func lenOf(col any) int {
 		return len(c)
 	case []string:
 		return len(c)
+	case []uint8:
+		return len(c)
+	case []netip.Addr:
+		return len(c)
 	}
 	return -1
 }
@@ -149,9 +153,9 @@ func start(t *testing.T, debounce time.Duration) *fixture {
 	t.Helper()
 	f := &fixture{
 		w:       newFakeWriter(),
-		devices: newFakeSource(Device{1, "Main Router"}),
+		devices: newFakeSource(Device{ID: 1, Name: "Main Router", Addr: netip.MustParseAddr("192.0.2.1"), DirectionFrom: "addresses"}),
 		ifaces:  newFakeSource(Interface{1, 2, "ether2", "LAN", "lan"}),
-		subnets: newFakeSource(Subnet{netip.MustParsePrefix("10.0.0.0/8"), 7}),
+		subnets: newFakeSource(Subnet{Prefix: netip.MustParsePrefix("10.0.0.0/8"), LabelID: 7, Internal: true}),
 		labels:  newFakeSource(Label{7, "Office"}),
 		as:      newFakeSource(AS{13335, "Cloudflare"}),
 	}
@@ -183,16 +187,28 @@ func TestSyncsEverythingAtStart(t *testing.T) {
 	for _, d := range dictionaries {
 		f.w.waitSync(t, d.name, 1)
 	}
-	if got := f.w.replaces(query.DictSubnets)[0]; !slices.Equal(got[0].([]string), []string{"10.0.0.0/8"}) ||
-		!slices.Equal(got[1].([]uint32), []uint32{7}) {
+	// The label's 10.0.0.0/8 replaces the built-in internal network; the
+	// other built-in networks follow, internal and without a label.
+	builtIn := query.InternalNetworks()
+	if got := f.w.replaces(query.DictSubnets)[0]; len(got[0].([]string)) != len(builtIn) ||
+		got[0].([]string)[0] != "10.0.0.0/8" || got[1].([]uint32)[0] != 7 || got[1].([]uint32)[1] != 0 ||
+		slices.ContainsFunc(got[2].([]uint8), func(s uint8) bool { return s != query.ScopeInternal }) {
 		t.Errorf("subnet columns %v", got)
+	}
+	if got := f.w.replaces(query.DictDevices)[0]; !slices.Equal(got[2].([]netip.Addr), []netip.Addr{netip.MustParseAddr("::ffff:192.0.2.1")}) ||
+		!slices.Equal(got[3].([]string), []string{"addresses"}) {
+		t.Errorf("device columns %v", got)
 	}
 	if got := f.w.replaces(query.DictInterfaces)[0]; !slices.Equal(got[4].([]string), []string{"lan"}) {
 		t.Errorf("interface columns %v", got)
 	}
 	waitFor(t, func() bool {
 		for _, st := range f.s.Status() {
-			if st.Rows != 1 || st.SyncedAt.IsZero() || st.Error != "" {
+			want := 1
+			if st.Dictionary == query.DictSubnets {
+				want = len(builtIn)
+			}
+			if st.Rows != want || st.SyncedAt.IsZero() || st.Error != "" {
 				return false
 			}
 		}
@@ -235,7 +251,7 @@ func TestChangesAreSyncedAndBurstsDebounced(t *testing.T) {
 func TestRetriesUntilClickHouseIsBack(t *testing.T) {
 	w := newFakeWriter()
 	w.setFail(errors.New("connection refused"))
-	devices := newFakeSource(Device{1, "Main Router"})
+	devices := newFakeSource(Device{ID: 1, Name: "Main Router", Addr: netip.MustParseAddr("192.0.2.1"), DirectionFrom: "addresses"})
 	s := newSyncer(w, Options{
 		Sources:  Sources{Devices: devices.watch},
 		Logger:   quiet,
@@ -270,7 +286,7 @@ func TestRetriesUntilClickHouseIsBack(t *testing.T) {
 	// latest rows.
 	// (A retry that read the rows before the change may land first; the
 	// change then triggers another sync.)
-	devices.set(Device{1, "Core"})
+	devices.set(Device{ID: 1, Name: "Core"})
 	w.setFail(nil)
 	waitFor(t, func() bool {
 		syncs := w.replaces(query.DictDevices)
@@ -331,7 +347,8 @@ func TestPrefixKey(t *testing.T) {
 func TestCreateSQLQuotesCredentials(t *testing.T) {
 	d := dictionaries[0]
 	got := d.createSQL("flows", "flow'user", `p\a'ss`)
-	want := `CREATE OR REPLACE DICTIONARY dict_devices (device_id UInt64, name String DEFAULT '') PRIMARY KEY device_id ` +
+	want := `CREATE OR REPLACE DICTIONARY dict_devices (device_id UInt64, name String DEFAULT '', ` +
+		`address IPv6 DEFAULT '::', direction_from String DEFAULT '') PRIMARY KEY device_id ` +
 		`SOURCE(CLICKHOUSE(DB 'flows' TABLE 'names_devices' USER 'flow\'user' PASSWORD 'p\\a\'ss')) LAYOUT(HASHED()) LIFETIME(0)`
 	if got != want {
 		t.Errorf("createSQL =\n%s\nwant\n%s", got, want)

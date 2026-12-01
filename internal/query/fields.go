@@ -123,7 +123,7 @@ func buildCatalog() []Field {
 	add(
 		Field{Name: "direction", Label: "Direction", Type: TypeEnum, Operators: opsEquality, Values: Directions,
 			Hint:        "outbound, inbound, internal, router, transit, ignored, or unknown",
-			Description: "Traffic direction, from the input and output interface roles.",
+			Description: "Traffic direction, from the input and output interface roles, or from the addresses for devices set to use them.",
 			GroupBy:     true, Rollup: true, Derived: true},
 		Field{Name: "internal.host", Label: "Internal host", Type: TypeAddr, Operators: opsAddr, Hint: hintAddrNAT,
 			Description: "The endpoint on the inside of the conversation (the real host behind NAT for inbound traffic).",

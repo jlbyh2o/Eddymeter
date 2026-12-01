@@ -34,6 +34,12 @@ type Label struct {
 	ID          uint32 `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	// Internal is whether the label's networks are internal: for devices
+	// that derive direction from addresses, an address whose most specific
+	// network is an internal one is an internal host, and one whose most
+	// specific network isn't internal is a remote one, even if it is
+	// private.
+	Internal bool `json:"internal"`
 	// CIDRs are the label's networks, normalized (see NormalizePrefix) and
 	// sorted with IPv4 first.
 	CIDRs     []netip.Prefix `json:"cidrs"`
@@ -50,14 +56,21 @@ func (l Label) clone() Label {
 type NewLabel struct {
 	Name        string
 	Description string
-	CIDRs       []netip.Prefix
+	// Internal is whether the label's networks are internal; nil means
+	// they are.
+	Internal *bool
+	CIDRs    []netip.Prefix
 }
+
+// internal returns whether a new label is internal.
+func (nl NewLabel) internal() bool { return nl.Internal == nil || *nl.Internal }
 
 // Update holds changes to a label. Nil fields are left unchanged; a non-nil
 // CIDRs replaces all of the label's networks.
 type Update struct {
 	Name        *string
 	Description *string
+	Internal    *bool
 	CIDRs       []netip.Prefix
 }
 

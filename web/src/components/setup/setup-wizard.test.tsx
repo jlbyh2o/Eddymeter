@@ -495,6 +495,22 @@ describe("SetupWizard", () => {
     expect(onStepChange).toHaveBeenCalledWith("done");
   });
 
+  it("doesn't ask for roles of devices that derive direction from addresses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fakeServer({
+        devices: [device({ id: 1, status: "approved", name: "Home", direction_from: "addresses" })],
+        interfaces: [suggestedWAN],
+      }),
+    );
+    const { onStepChange } = renderWizard("interfaces");
+    expect(await screen.findByText(/only the Ignore role matters/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Next" })).toBeEnabled());
+    expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(onStepChange).toHaveBeenCalledWith("done");
+  });
+
   it("finishes setup", async () => {
     const fetchMock = fakeServer();
     vi.stubGlobal("fetch", fetchMock);

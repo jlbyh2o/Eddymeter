@@ -59,6 +59,17 @@ function sflowOnly(guide: DeviceGuide): boolean {
 }
 
 /**
+ * Reports whether a device should be switched to derive direction from
+ * addresses: its guide says so and it still uses interface roles.
+ */
+export function suggestsAddresses(
+  guide: DeviceGuide | undefined,
+  device: Pick<Device, "direction_from">,
+): boolean {
+  return guide?.directionFrom === "addresses" && device.direction_from !== "addresses";
+}
+
+/**
  * The port to suggest for a guide: the device's default port if Eddymeter
  * listens on it, and otherwise one meant for the guide's protocols.
  */

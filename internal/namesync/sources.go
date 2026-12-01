@@ -3,10 +3,12 @@ package namesync
 import (
 	"iter"
 	"net/netip"
+	"slices"
 
 	"github.com/jlbyh2o/Eddymeter/internal/devices"
 	"github.com/jlbyh2o/Eddymeter/internal/interfaces"
 	"github.com/jlbyh2o/Eddymeter/internal/labels"
+	"github.com/jlbyh2o/Eddymeter/internal/query"
 )
 
 // DeviceNames is the device service's view of named devices.
@@ -50,14 +52,15 @@ func ServiceSources(d DeviceNames, i InterfaceRoles, l LabelSnapshots, as ASName
 	return src
 }
 
-// DevicesFrom watches the named devices' names.
+// DevicesFrom watches the named devices' names, addresses, and direction
+// settings.
 func DevicesFrom(d DeviceNames) Watch[Device] {
 	return func() ([]Device, <-chan struct{}) {
 		snap := d.Names()
 		entries := snap.Entries()
 		out := make([]Device, len(entries))
 		for i, e := range entries {
-			out[i] = Device{ID: e.ID, Name: e.Name}
+			out[i] = Device{ID: e.ID, Name: e.Name, Addr: e.Addr, DirectionFrom: string(e.DirectionFrom)}
 		}
 		return out, snap.Replaced()
 	}
@@ -90,7 +93,7 @@ func SubnetsFrom(l LabelSnapshots) Watch[Subnet] {
 		entries := snap.Entries()
 		out := make([]Subnet, len(entries))
 		for i, e := range entries {
-			out[i] = Subnet{Prefix: e.CIDR, LabelID: e.LabelID}
+			out[i] = Subnet{Prefix: e.CIDR, LabelID: e.LabelID, Internal: e.Internal}
 		}
 		return out, snap.Replaced()
 	}
@@ -119,6 +122,41 @@ func ASNamesFrom(as ASNameSource) Watch[AS] {
 		}
 		return out, changed
 	}
+}
+
+// withInternalNetworks adds query.InternalNetworks to the subnet label
+// networks of w, which may be nil, as internal networks without a label,
+// except where a label has the same network.
+func withInternalNetworks(w Watch[Subnet]) Watch[Subnet] {
+	return func() ([]Subnet, <-chan struct{}) {
+		var (
+			rows    []Subnet
+			changed <-chan struct{}
+		)
+		if w != nil {
+			rows, changed = w()
+		}
+		labeled := make(map[string]bool, len(rows))
+		for _, r := range rows {
+			labeled[prefixKey(r.Prefix)] = true
+		}
+		out := slices.Clone(rows)
+		for _, p := range query.InternalNetworks() {
+			if !labeled[prefixKey(p)] {
+				out = append(out, Subnet{Prefix: p, Internal: true})
+			}
+		}
+		return out, changed
+	}
+}
+
+// ipv6 returns an address as the IPv6 ClickHouse stores: IPv4 as
+// IPv4-mapped, and an invalid address as "::".
+func ipv6(a netip.Addr) netip.Addr {
+	if !a.IsValid() {
+		return netip.IPv6Unspecified()
+	}
+	return netip.AddrFrom16(a.As16())
 }
 
 // prefixKey returns a prefix as an IP_TRIE key: IPv4 networks as IPv4 (an

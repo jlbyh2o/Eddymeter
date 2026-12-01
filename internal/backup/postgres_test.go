@@ -465,3 +465,73 @@ func TestRestoreKeepsPortsThatCantOpen(t *testing.T) {
 		t.Errorf("settings after restoring = %+v", got)
 	}
 }
+
+// The traffic direction setting and the subnet label internal flag are
+// written only when they aren't the default, so a backup of defaults has the
+// layout of backups from before they existed, and restores with defaults.
+func TestDirectionSettingAndInternalFlag(t *testing.T) {
+	ctx := context.Background()
+	src := newInstall(t)
+	populate(t, src)
+
+	old, _, err := src.svc.Create(ctx, testPassphrase)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	_, data, sec, err := open(old, testPassphrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte(`"direction_from"`)) || bytes.Contains(raw, []byte(`"internal"`)) {
+		t.Fatalf("a backup of defaults has the new members: %s", raw)
+	}
+	dst := newInstall(t)
+	if _, err := dst.svc.Restore(ctx, old, testPassphrase); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	checkDirectionAndInternal(t, dst, "interfaces", true)
+
+	// Settings other than the defaults survive a round trip.
+	src.exec(t, "UPDATE devices SET direction_from = 'addresses' WHERE id = 2")
+	src.exec(t, "UPDATE subnet_labels SET internal = false")
+	file, _, err := src.svc.Create(ctx, testPassphrase)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	dst = newInstall(t)
+	if _, err := dst.svc.Restore(ctx, file, testPassphrase); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	checkDirectionAndInternal(t, dst, "addresses", false)
+
+	// An unknown setting is rejected.
+	data.Devices[0].DirectionFrom = "ports"
+	sealed, err := seal(data, sec, testPassphrase, "1.2.3", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v *ValidationError
+	if _, err := newInstall(t).svc.Check(ctx, sealed, testPassphrase); !errors.As(err, &v) || !strings.Contains(v.Message, "traffic direction") {
+		t.Errorf("Check of an unknown direction setting: %v", err)
+	}
+}
+
+func checkDirectionAndInternal(t *testing.T, in *install, wantDirection string, wantInternal bool) {
+	t.Helper()
+	ctx := context.Background()
+	var dir string
+	if err := in.pool.QueryRow(ctx, "SELECT direction_from FROM devices WHERE id = 2").Scan(&dir); err != nil {
+		t.Fatal(err)
+	}
+	var internal bool
+	if err := in.pool.QueryRow(ctx, "SELECT internal FROM subnet_labels WHERE name = 'Accounting'").Scan(&internal); err != nil {
+		t.Fatal(err)
+	}
+	if dir != wantDirection || internal != wantInternal {
+		t.Errorf("restored direction %q, internal %v; want %q, %v", dir, internal, wantDirection, wantInternal)
+	}
+}

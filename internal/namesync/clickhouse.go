@@ -47,7 +47,10 @@ func (d *dictionary) columnNames() string {
 var dictionaries = []*dictionary{
 	{
 		name: query.DictDevices, table: "names_devices", key: "device_id", layout: "HASHED()",
-		cols: []column{{"device_id", "UInt64", ""}, {"name", "String", "''"}},
+		cols: []column{
+			{"device_id", "UInt64", ""}, {"name", "String", "''"},
+			{"address", "IPv6", "'::'"}, {"direction_from", "String", "''"},
+		},
 	},
 	{
 		name: query.DictInterfaces, table: "names_interfaces", key: "device_id, if_index", layout: "COMPLEX_KEY_HASHED()",
@@ -58,7 +61,7 @@ var dictionaries = []*dictionary{
 	},
 	{
 		name: query.DictSubnets, table: "names_subnets", key: "prefix", layout: "IP_TRIE()",
-		cols: []column{{"prefix", "String", ""}, {"label_id", "UInt32", "0"}},
+		cols: []column{{"prefix", "String", ""}, {"label_id", "UInt32", "0"}, {"scope", "UInt8", "0"}},
 	},
 	{
 		name: query.DictLabels, table: "names_labels", key: "label_id", layout: "HASHED()",

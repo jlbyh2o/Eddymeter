@@ -11,7 +11,8 @@
 //   - Hints: checks over the device's recent traffic in ClickHouse that
 //     point at miscounting. Interfaces carrying traffic without a role (its
 //     direction is unknown); a device with no WAN interface (boundary
-//     counting can't work); conversations another approved device also
+//     counting can't work), both skipped for devices that derive direction
+//     from addresses; conversations another approved device also
 //     reports, or that one device reports twice (counted twice); and
 //     sampling rates that changed or differ between records.
 //   - Status: OK, Warning, or Not receiving, with the reasons, for the
@@ -205,7 +206,11 @@ func evaluate(v devices.View, ifaces []interfaces.Interface, data *deviceData, c
 ) (Summary, []Hint) {
 	var hints []Hint
 	if data != nil {
-		hints = append(hints, roleHints(ifaces, data.traffic)...)
+		// A device that derives direction from addresses doesn't need
+		// interface roles, except ignore.
+		if v.DirectionFrom != devices.DirectionFromAddresses {
+			hints = append(hints, roleHints(ifaces, data.traffic)...)
+		}
 		hints = append(hints, duplicateHints(data.duplicates, names)...)
 		hints = append(hints, samplingHints(data.sampling, now)...)
 	}

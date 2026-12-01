@@ -6,6 +6,12 @@ export interface SubnetLabel {
   id: number;
   name: string;
   description: string;
+  /**
+   * Whether the label's networks are internal. Devices that derive direction
+   * from addresses count an address in an internal network as an internal
+   * host, and one in a network that isn't as a remote host, even if private.
+   */
+  internal: boolean;
   /** Normalized networks, IPv4 first. */
   cidrs: string[];
   created_at: string;
@@ -28,6 +34,7 @@ export interface SubnetLookup {
 export interface SubnetLabelInput {
   name: string;
   description: string;
+  internal: boolean;
   cidrs: string[];
 }
 

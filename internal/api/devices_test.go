@@ -88,6 +88,7 @@ func TestViewersCanListButNotChangeDevices(t *testing.T) {
 		{http.MethodPost, path + "/ignore", ""},
 		{http.MethodPost, path + "/unignore", ""},
 		{http.MethodPut, path + "/vendor", `{"vendor_hint":"MikroTik"}`},
+		{http.MethodPut, path + "/direction", `{"direction_from":"addresses"}`},
 		{http.MethodDelete, path, ""},
 	} {
 		if rec := viewer.do(req.method, req.path, req.body); rec.Code != http.StatusForbidden {
@@ -124,6 +125,18 @@ func TestAdminManagesDevices(t *testing.T) {
 	}
 	expectStatus(t, admin.do(http.MethodPut, path+"/vendor", `{"vendor_hint":"bad\u0000"}`), http.StatusBadRequest)
 	expectStatus(t, admin.do(http.MethodPut, "/api/devices/999/vendor", `{"vendor_hint":""}`), http.StatusNotFound)
+
+	if d := decode[deviceJSON](t, admin.do(http.MethodGet, path, "")); d.DirectionFrom != devices.DirectionFromInterfaces {
+		t.Errorf("new device %+v, want direction from interfaces", d)
+	}
+	rec = admin.do(http.MethodPut, path+"/direction", `{"direction_from":"addresses"}`)
+	expectStatus(t, rec, http.StatusOK)
+	if d := decode[deviceJSON](t, rec); d.DirectionFrom != devices.DirectionFromAddresses || d.VendorHint != devices.VendorMikroTik {
+		t.Errorf("after setting the direction %+v", d)
+	}
+	expectStatus(t, admin.do(http.MethodPut, path+"/direction", `{"direction_from":"ports"}`), http.StatusBadRequest)
+	expectStatus(t, admin.do(http.MethodPut, path+"/direction", `{}`), http.StatusBadRequest)
+	expectStatus(t, admin.do(http.MethodPut, "/api/devices/999/direction", `{"direction_from":"interfaces"}`), http.StatusNotFound)
 
 	expectStatus(t, admin.do(http.MethodPost, path+"/unignore", ""), http.StatusConflict)
 	expectStatus(t, admin.do(http.MethodPost, path+"/ignore", ""), http.StatusOK)

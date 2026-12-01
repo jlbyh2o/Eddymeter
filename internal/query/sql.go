@@ -2,6 +2,7 @@ package query
 
 import (
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 )
@@ -12,9 +13,15 @@ import (
 // attributes. A missing key returns the attribute's default, so every
 // attribute needs one (shown in brackets).
 const (
-	// DictDevices names devices.
+	// DictDevices names devices and holds what deriving direction from
+	// addresses needs.
 	//   key:        device_id UInt64
-	//   attributes: name String ['']
+	//   attributes: name String [''],
+	//               address IPv6 ['::'] - the device's exporter address,
+	//               IPv4 as IPv4-mapped,
+	//               direction_from String [''] - "addresses" to derive the
+	//               device's direction from addresses (DirectionFromAddresses);
+	//               anything else derives it from interface roles
 	DictDevices = "dict_devices"
 
 	// DictInterfaces holds interface names and roles. Layout
@@ -30,7 +37,10 @@ const (
 	// prefixes may be written as IPv4 ("10.0.0.0/8") or IPv4-mapped
 	// ("::ffff:10.0.0.0/104"). Lookups use the IPv6 address columns.
 	//   key:        prefix String (CIDR)
-	//   attributes: label_id UInt32 [0]
+	//   attributes: label_id UInt32 [0] - 0 for InternalNetworks,
+	//               scope UInt8 [0] - whether the network is internal
+	//               (ScopeInternal) or external (ScopeExternal), for devices
+	//               that derive direction from addresses
 	DictSubnets = "dict_subnets"
 
 	// DictLabels names subnet labels.
@@ -66,8 +76,50 @@ const (
 	RoleIgnore = "ignore"
 )
 
+// DirectionFromAddresses is the direction_from value in DictDevices of a
+// device whose direction is derived from addresses rather than interface
+// roles.
+const DirectionFromAddresses = "addresses"
+
 // noAddr is the SQL for the "not present" address.
 const noAddr = "toIPv6('::')"
+
+// Network scopes in DictSubnets.
+const (
+	ScopeInternal = 1
+	ScopeExternal = 2
+)
+
+// internalNetworks are the networks that are internal without a subnet
+// label: private (RFC 1918, RFC 4193 fc00::/7), link-local, loopback,
+// "this network", multicast, and limited broadcast, which never reach the
+// internet.
+var internalNetworks = []string{
+	"0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+	"192.168.0.0/16", "224.0.0.0/4", "255.255.255.255/32",
+	"::1/128", "fc00::/7", "fe80::/10", "ff00::/8",
+}
+
+// InternalNetworks returns the networks DictSubnets must hold with label_id
+// 0 and scope ScopeInternal, besides the subnet labels' networks, so that
+// they are internal for devices that derive direction from addresses. A
+// label network with the same prefix replaces one; a more specific label
+// network inside one takes precedence, as in any longest-prefix match.
+func InternalNetworks() []netip.Prefix {
+	out := make([]netip.Prefix, len(internalNetworks))
+	for i, s := range internalNetworks {
+		out[i] = netip.MustParsePrefix(s)
+	}
+	return out
+}
+
+// isInternal returns whether an address expression is an internal address,
+// for devices that derive direction from addresses: whether the most
+// specific network in DictSubnets that contains it, a subnet label's or one
+// of InternalNetworks, is internal. Addresses outside them all are external.
+func isInternal(addr string) string {
+	return fmt.Sprintf("dictGetUInt8('%s', 'scope', %s) = %d", DictSubnets, addr, ScopeInternal)
+}
 
 // roleOf returns the role of the interface in ifCol (in_if or out_if):
 // lan, wan, ignore, or unassigned. It doesn't special-case ifIndex 0.
@@ -84,21 +136,61 @@ var (
 	sqlRoleIn  = "if(in_if = 0, 'router', " + inRole + ")"
 	sqlRoleOut = "if(out_if = 0, 'router', " + outRole + ")"
 
-	// sqlDirection is the traffic direction:
+	// sqlFromAddresses is true for records of devices that derive
+	// direction from addresses.
+	sqlFromAddresses = fmt.Sprintf("dictGetString('%s', 'direction_from', toUInt64(device_id)) = '%s'",
+		DictDevices, DirectionFromAddresses)
+
+	// sqlDirection is the traffic direction: sqlDirectionFromAddresses for
+	// devices set to derive it from addresses, else
+	// sqlDirectionFromInterfaces.
+	sqlDirection = "if(" + sqlFromAddresses + ", " + sqlDirectionFromAddresses + ", " + sqlDirectionFromInterfaces + ")"
+
+	// sqlDirectionFromInterfaces is the direction from interface roles:
 	//  1. either interface is 0 (the device itself): router
 	//  2. either role is ignore: ignored
 	//  3. either role is unassigned: unknown
 	//  4. lan->lan internal, lan->wan outbound, wan->lan inbound,
 	//     wan->wan transit.
-	sqlDirection = "multiIf(in_if = 0 OR out_if = 0, 'router', " +
+	sqlDirectionFromInterfaces = "multiIf(in_if = 0 OR out_if = 0, 'router', " +
 		inRole + " = 'ignore' OR " + outRole + " = 'ignore', 'ignored', " +
 		inRole + " = 'unassigned' OR " + outRole + " = 'unassigned', 'unknown', " +
 		inRole + " = 'lan', if(" + outRole + " = 'lan', 'internal', 'outbound'), " +
 		"if(" + outRole + " = 'lan', 'inbound', 'transit'))"
 
+	// sqlDevAddr is the device's exporter address; sqlSrcIsDevice and
+	// sqlDstIsDevice tell whether a record's source or destination is it.
+	sqlDevAddr     = fmt.Sprintf("dictGetIPv6('%s', 'address', toUInt64(device_id))", DictDevices)
+	sqlSrcIsDevice = "src_addr = " + sqlDevAddr
+	sqlDstIsDevice = "dst_addr = " + sqlDevAddr
+
+	// sqlSrcInternal and sqlDstInternalAddr tell whether a record's source
+	// and destination (post-NAT if reported) are internal addresses.
+	sqlSrcInternal     = isInternal("src_addr")
+	sqlDstInternalAddr = isInternal(sqlDstInternal)
+
+	// sqlIgnored is true for a record on an interface marked ignore.
+	sqlIgnored = inRole + " = 'ignore' OR " + outRole + " = 'ignore'"
+
+	// sqlDirectionFromAddresses is the direction from addresses:
+	//  1. either interface's role is ignore: ignored
+	//  2. the source or destination is the device's address: router
+	//  3. internal->internal internal, internal->external outbound,
+	//     external->internal inbound, external->external transit.
+	// Interface roles other than ignore don't matter, so no record is
+	// unknown.
+	sqlDirectionFromAddresses = "multiIf(" + sqlIgnored + ", 'ignored', " +
+		sqlSrcIsDevice + " OR " + sqlDstIsDevice + ", 'router', " +
+		sqlSrcInternal + ", if(" + sqlDstInternalAddr + ", 'internal', 'outbound'), " +
+		"if(" + sqlDstInternalAddr + ", 'inbound', 'transit'))"
+
 	// sqlInternalSide tells which side of a record is the internal host:
 	// 1 the source, 2 the destination, 0 neither. The remote host is the
 	// other side.
+	sqlInternalSide = "if(" + sqlFromAddresses + ", " + sqlInternalSideFromAddresses + ", " + sqlInternalSideFromInterfaces + ")"
+
+	// sqlInternalSideFromInterfaces is sqlInternalSide from interface
+	// roles:
 	//
 	//   outbound (lan->wan), internal (lan->lan)  source
 	//   inbound (wan->lan)                         destination
@@ -107,11 +199,30 @@ var (
 	//   router, wan->device                        destination (the device is internal)
 	//   router, device->wan                        source
 	//   anything else                              neither
-	sqlInternalSide = "multiIf(in_if = 0 AND out_if = 0, 0, " +
+	sqlInternalSideFromInterfaces = "multiIf(in_if = 0 AND out_if = 0, 0, " +
 		"in_if = 0, multiIf(" + outRole + " = 'lan', 2, " + outRole + " = 'wan', 1, 0), " +
 		"out_if = 0, multiIf(" + inRole + " = 'lan', 1, " + inRole + " = 'wan', 2, 0), " +
 		inRole + " = 'lan' AND " + outRole + " IN ('lan', 'wan'), 1, " +
 		inRole + " = 'wan' AND " + outRole + " = 'lan', 2, 0)"
+
+	// sqlInternalSideFromAddresses is sqlInternalSide from addresses, in
+	// the order of sqlDirectionFromAddresses:
+	//
+	//   ignored                                  neither
+	//   router, device->device                   neither
+	//   router, device->internal                 destination (the device is remote)
+	//   router, device->external                 source (the device is internal)
+	//   router, internal->device                 source
+	//   router, external->device                 destination
+	//   outbound, internal                       source
+	//   inbound                                  destination
+	//   transit                                  neither
+	sqlInternalSideFromAddresses = "multiIf(" + sqlIgnored + ", 0, " +
+		sqlSrcIsDevice + " AND " + sqlDstIsDevice + ", 0, " +
+		sqlSrcIsDevice + ", if(" + sqlDstInternalAddr + ", 2, 1), " +
+		sqlDstIsDevice + ", if(" + sqlSrcInternal + ", 1, 2), " +
+		sqlSrcInternal + ", 1, " +
+		sqlDstInternalAddr + ", 2, 0)"
 
 	// sqlDstInternal is the destination as the internal host: the post-NAT
 	// destination when the exporter reports one (the real host behind

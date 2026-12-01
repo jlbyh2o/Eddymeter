@@ -32,6 +32,7 @@ type DeviceHealth interface {
 //	POST   /api/devices/{id}/ignore     ignore (discard its flows)
 //	POST   /api/devices/{id}/unignore   move an ignored device back to pending
 //	PUT    /api/devices/{id}/vendor     set the vendor hint: {"vendor_hint": "MikroTik"}
+//	PUT    /api/devices/{id}/direction  set where direction comes from: {"direction_from": "addresses"}
 func WithDevices(logger *slog.Logger, svc *devices.Service, deviceHealth DeviceHealth) Option {
 	return func(rt *router) {
 		rt.user(http.MethodGet, "/api/devices", handleListDevices(logger, svc, deviceHealth))
@@ -45,23 +46,26 @@ func WithDevices(logger *slog.Logger, svc *devices.Service, deviceHealth DeviceH
 		rt.admin(http.MethodPost, "/api/devices/{id}/ignore", handleDeviceAction(logger, "device.ignore", "Ignored device %s (%q)", svc.Ignore))
 		rt.admin(http.MethodPost, "/api/devices/{id}/unignore", handleDeviceAction(logger, "device.unignore", "Moved ignored device %s (%q) back to pending", svc.Unignore))
 		rt.admin(http.MethodPut, "/api/devices/{id}/vendor", handleSetVendorHint(logger, svc))
+		rt.admin(http.MethodPut, "/api/devices/{id}/direction", handleSetDirectionFrom(logger, svc))
 	}
 }
 
 type deviceJSON struct {
-	ID         uint32          `json:"id"`
-	Address    string          `json:"address"`
-	Name       string          `json:"name"`
-	Status     devices.Status  `json:"status"`
-	VendorHint string          `json:"vendor_hint"`
-	Protocol   string          `json:"protocol"`
-	FirstSeen  time.Time       `json:"first_seen"`
-	LastSeen   time.Time       `json:"last_seen"`
-	PacketRate float64         `json:"packet_rate"`
-	FlowRate   float64         `json:"flow_rate"`
-	Live       *deviceLiveJSON `json:"live"`
-	CreatedAt  time.Time       `json:"created_at"`
-	UpdatedAt  time.Time       `json:"updated_at"`
+	ID         uint32         `json:"id"`
+	Address    string         `json:"address"`
+	Name       string         `json:"name"`
+	Status     devices.Status `json:"status"`
+	VendorHint string         `json:"vendor_hint"`
+	// DirectionFrom is "interfaces" or "addresses".
+	DirectionFrom devices.DirectionFrom `json:"direction_from"`
+	Protocol      string                `json:"protocol"`
+	FirstSeen     time.Time             `json:"first_seen"`
+	LastSeen      time.Time             `json:"last_seen"`
+	PacketRate    float64               `json:"packet_rate"`
+	FlowRate      float64               `json:"flow_rate"`
+	Live          *deviceLiveJSON       `json:"live"`
+	CreatedAt     time.Time             `json:"created_at"`
+	UpdatedAt     time.Time             `json:"updated_at"`
 	// Health is set in device lists, for approved devices.
 	Health *healthSummaryJSON `json:"health,omitempty"`
 }
@@ -85,18 +89,19 @@ type deviceLiveJSON struct {
 
 func deviceResponse(v devices.View) deviceJSON {
 	out := deviceJSON{
-		ID:         v.ID,
-		Address:    v.Addr.String(),
-		Name:       v.Name,
-		Status:     v.Status,
-		VendorHint: v.VendorHint,
-		Protocol:   v.Protocol,
-		FirstSeen:  v.FirstSeen,
-		LastSeen:   v.LastSeen,
-		PacketRate: v.PacketRate,
-		FlowRate:   v.FlowRate,
-		CreatedAt:  v.CreatedAt,
-		UpdatedAt:  v.UpdatedAt,
+		ID:            v.ID,
+		Address:       v.Addr.String(),
+		Name:          v.Name,
+		Status:        v.Status,
+		VendorHint:    v.VendorHint,
+		DirectionFrom: v.DirectionFrom,
+		Protocol:      v.Protocol,
+		FirstSeen:     v.FirstSeen,
+		LastSeen:      v.LastSeen,
+		PacketRate:    v.PacketRate,
+		FlowRate:      v.FlowRate,
+		CreatedAt:     v.CreatedAt,
+		UpdatedAt:     v.UpdatedAt,
 	}
 	if l := v.Live; l != nil {
 		out.Live = &deviceLiveJSON{
@@ -229,6 +234,35 @@ func handleSetVendorHint(logger *slog.Logger, svc *devices.Service) http.Handler
 			return
 		}
 		recordAudit(r, "device.vendor", auditTarget("device", id), "Set the vendor of device %s (%q) to %q", v.Addr, v.Name, v.VendorHint)
+		writeJSON(w, http.StatusOK, deviceResponse(v))
+	}
+}
+
+type deviceDirectionRequest struct {
+	DirectionFrom string `json:"direction_from"`
+}
+
+func handleSetDirectionFrom(logger *slog.Logger, svc *devices.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := deviceID(w, r)
+		if !ok {
+			return
+		}
+		var req deviceDirectionRequest
+		if !decodeJSON(w, r, &req) {
+			return
+		}
+		dir, err := devices.ParseDirectionFrom(req.DirectionFrom)
+		if err != nil {
+			writeDeviceError(w, logger, err)
+			return
+		}
+		v, err := svc.SetDirectionFrom(r.Context(), id, dir)
+		if err != nil {
+			writeDeviceError(w, logger, err)
+			return
+		}
+		recordAudit(r, "device.direction", auditTarget("device", id), "Set device %s (%q) to derive direction from %s", v.Addr, v.Name, v.DirectionFrom)
 		writeJSON(w, http.StatusOK, deviceResponse(v))
 	}
 }

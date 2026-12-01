@@ -14,7 +14,9 @@ packets.
    name.
 3. Confirm each interface's role (**WAN** or **LAN**) on the device's page so
    traffic directions and totals are accurate (see
-   [Interfaces and roles](interfaces.md)).
+   [Interfaces and roles](interfaces.md)). For an exporter that doesn't
+   report usable interfaces, set **Direction from** to **Addresses** on its
+   **Interfaces** tab instead.
 
 You can also **ignore** a pending device to keep discarding its flows without
 cluttering the approval queue, or **delete** a device to forget it (it will
@@ -57,6 +59,9 @@ for common setup mistakes that skew totals:
 | **Conversations reported twice** | One device exports the same conversation twice (usually both ingress and egress on every interface). | Export ingress only, or mark one side's interfaces as **Ignore**. |
 | **The sampling rate changed** | The device switched sampling rates during the last 24 hours. Totals remain scaled accurately, but precision changed. | Verify the change was intentional in the device's flow settings. |
 | **Records use different sampling rates** (note) | Multiple sampling rates are active (common when switches sample different port speeds at different rates). | No action needed unless unexpected. |
+
+Devices that [derive direction from addresses](interfaces.md#direction-from-addresses)
+don't need interface roles, so they skip the first two checks.
 
 <details>
 <summary>How duplicate-counting checks work</summary>

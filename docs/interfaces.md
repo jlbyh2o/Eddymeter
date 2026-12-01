@@ -14,6 +14,25 @@ the direction *unknown* and is left out of internet totals until you assign a
 role. Because roles are applied at query time, fixing a role fixes historical
 reports too.
 
+## Direction from addresses
+
+Roles only work when the exporter reports the interfaces each packet enters
+and leaves by. Some don't: softflowd (OpenWrt, generic Linux) reports its
+capture interface as both input and output, and pmacct (VyOS) reports an
+output interface of 0 for forwarded traffic. For such a device, open its
+**Interfaces** tab and set **Direction from** to **Addresses** (admins only).
+Direction then comes from whether each record's addresses are internal:
+private, link-local, loopback, multicast, and broadcast addresses, and
+[subnet labels](subnet-labels.md) marked **Internal network**, the most
+specific network deciding; traffic to or from the address the device exports
+from is router traffic. Capture on the LAN side, so records carry internal
+hosts' addresses rather than the router's public one.
+Only the **Ignore** role still applies, and the device's health no longer
+asks for roles or a WAN interface. When a device's type has a guide that
+recommends it, the tab suggests the switch. Like roles, the setting applies
+to historical reports too. See
+[Counting each conversation once](architecture.md#direction-from-addresses).
+
 ## Discovering and naming interfaces
 
 Exporters report interfaces by their numeric SNMP `ifIndex`. Eddymeter adds

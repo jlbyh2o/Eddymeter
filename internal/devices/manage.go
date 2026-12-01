@@ -147,6 +147,16 @@ func (s *Service) SetVendorHint(ctx context.Context, id uint32, hint string) (Vi
 	return s.update(ctx, id, Update{VendorHint: &hint})
 }
 
+// SetDirectionFrom sets how the direction of a device's traffic is
+// derived. It applies to reports right away, past flows included, once the
+// change reaches ClickHouse.
+func (s *Service) SetDirectionFrom(ctx context.Context, id uint32, dir DirectionFrom) (View, error) {
+	if !dir.Valid() {
+		return View{}, &ValidationError{Message: `direction must come from "interfaces" or "addresses"`}
+	}
+	return s.update(ctx, id, Update{DirectionFrom: &dir})
+}
+
 // Ignore stops collecting flows from a device. It keeps its name, so it can
 // be approved again later.
 func (s *Service) Ignore(ctx context.Context, id uint32) (View, error) {

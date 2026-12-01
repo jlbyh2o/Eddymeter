@@ -77,9 +77,10 @@ type Service struct {
 }
 
 type tableEntry struct {
-	id     uint32
-	status ingest.ExporterStatus
-	name   string
+	id            uint32
+	status        ingest.ExporterStatus
+	name          string
+	directionFrom DirectionFrom
 }
 
 type recordCount struct {
@@ -152,14 +153,17 @@ func (s *Service) Load(ctx context.Context) error {
 }
 
 func entryFor(d Device) tableEntry {
+	e := tableEntry{id: d.ID, status: ingest.ExporterPending, name: d.Name, directionFrom: d.DirectionFrom}
 	switch d.Status {
 	case StatusApproved:
-		return tableEntry{id: d.ID, status: ingest.ExporterApproved, name: d.Name}
+		e.status = ingest.ExporterApproved
 	case StatusIgnored:
-		return tableEntry{id: d.ID, status: ingest.ExporterIgnored, name: d.Name}
-	default:
-		return tableEntry{id: d.ID, status: ingest.ExporterPending, name: d.Name}
+		e.status = ingest.ExporterIgnored
 	}
+	if !e.directionFrom.Valid() {
+		e.directionFrom = DirectionFromInterfaces
+	}
+	return e
 }
 
 // patchTableLocked applies one device's change to the in-memory table, so

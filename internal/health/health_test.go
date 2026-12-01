@@ -1,6 +1,7 @@
 package health
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -279,5 +280,38 @@ func TestFormatting(t *testing.T) {
 		if got := joinLabels(labels[:n]); got != want {
 			t.Errorf("joinLabels(%d) = %q, want %q", n, got, want)
 		}
+	}
+}
+
+// A device that derives direction from addresses needs no WAN interface and
+// no roles; the other checks still apply.
+func TestEvaluateSkipsRoleChecksFromAddresses(t *testing.T) {
+	ifaces := []interfaces.Interface{iface(1, 5, "br-lan", interfaces.RoleUnassigned)}
+	data := &deviceData{
+		traffic:    []pairTraffic{{5, 5, 1000}, {5, 6, 1000}},
+		duplicates: duplicateStats{sampled: 1000, twice: 500},
+	}
+	if _, hints := evaluate(receiving(), ifaces, data, false, nil, testNow); !slices.Contains(kinds(hints), HintUnassignedInterfaces) {
+		t.Fatalf("interface mode: hints %v, want unassigned interfaces", kinds(hints))
+	}
+	v := receiving()
+	v.DirectionFrom = devices.DirectionFromAddresses
+	sum, hints := evaluate(v, ifaces, data, false, nil, testNow)
+	if got := kinds(hints); len(got) != 1 || got[0] != HintDuplicateRecords {
+		t.Errorf("address mode: hints %v, want only duplicate records", got)
+	}
+	if sum.Status != StatusWarning || len(sum.Reasons) != 1 {
+		t.Errorf("address mode: summary %+v", sum)
+	}
+
+	// Without unassigned interfaces, interface mode warns about the missing
+	// WAN interface and address mode doesn't.
+	lan := []interfaces.Interface{iface(1, 5, "br-lan", interfaces.RoleLAN), iface(1, 6, "wlan0", interfaces.RoleLAN)}
+	data.duplicates = duplicateStats{}
+	if _, hints := evaluate(receiving(), lan, data, false, nil, testNow); !slices.Contains(kinds(hints), HintNoWAN) {
+		t.Errorf("interface mode: hints %v, want no WAN", kinds(hints))
+	}
+	if sum, hints := evaluate(v, lan, data, false, nil, testNow); len(hints) != 0 || sum.Status != StatusOK {
+		t.Errorf("address mode: %+v, hints %v", sum, kinds(hints))
 	}
 }
