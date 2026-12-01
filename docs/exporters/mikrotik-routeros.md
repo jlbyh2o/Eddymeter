@@ -156,6 +156,11 @@ To check the configuration:
 /snmp community print
 ```
 
+If `/snmp print` shows a `src-address`, RouterOS answers SNMP only on that
+address. When it differs from the address the router exports flows from,
+enter it in the **Address** field of the device's SNMP settings; otherwise
+the **Test** button reports that the router refused the request.
+
 To stop Flowalyzer from reading the router, remove its community. If nothing
 else uses SNMP, turn it off too with `/snmp set enabled=no`. For the v2c
 example:

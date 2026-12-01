@@ -311,7 +311,8 @@ func describe(ctx context.Context, t Target, opts PollOptions, err error) error 
 		msg = "the device rejected the SNMPv3 credentials: check the user name, security level, " +
 			"and the authentication and privacy protocols and keys"
 	case errors.Is(err, syscall.ECONNREFUSED):
-		msg = fmt.Sprintf("%s refused the request: nothing answers SNMP on UDP port %d there", t.Addr.Unmap(), t.Port)
+		msg = fmt.Sprintf("%s refused the request: nothing answers SNMP on UDP port %d there. "+
+			"If the device answers SNMP on another of its addresses, enter that address", t.Addr.Unmap(), t.Port)
 	case errors.Is(err, gosnmp.ErrMaxRetriesExceeded), isTimeout(err):
 		tries := opts.Retries + 1
 		msg = fmt.Sprintf("no response from %s after %d %s of %s each. Check the address and port, "+
