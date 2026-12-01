@@ -45,5 +45,5 @@ export const opnsense: StepsGuide = {
     "Once the firewall is approved, enter the user on its **SNMP & setup** tab in Eddymeter: SNMPv3, **authPriv**, authentication **SHA (SHA-1)** with the password as its key, and privacy **AES (128-bit)** with the encryption key. If **Listen IPs** isn't the address the firewall sends flows from, enter it as the **Address**.",
   ],
   docs: "exporters/opnsense",
-  verification: { status: "vendor-docs", versions: "OPNsense 26.7" },
+  verification: { status: "vendor-docs", versions: "OPNsense 26.7.10" },
 };

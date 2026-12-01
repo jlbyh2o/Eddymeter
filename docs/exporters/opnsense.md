@@ -242,7 +242,7 @@ Service** or remove the plugin. Then delete the two firewall rules.
 
 ## Sources
 
-This guide is **based on vendor documentation for OPNsense 26.7 and
+This guide is **based on vendor documentation for OPNsense 26.7.10 and
 untested**; the menu names and NetFlow behavior are those of 26.7.10. It
 follows:
 
