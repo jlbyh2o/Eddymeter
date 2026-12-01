@@ -22,6 +22,7 @@ const unconfigured: SNMPSettings = {
   interfaces: 0,
   next_poll: null,
   interval_seconds: 900,
+  detected: null,
   updated_at: null,
 };
 

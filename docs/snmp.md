@@ -39,6 +39,51 @@ device's type in its **Setup** card to see them.
   overriding a role you set manually).
 - Disabling SNMP keeps names already discovered.
 
+## Detecting the device's vendor
+
+Each poll also reads the device's `sysObjectID` and `sysDescr` (from
+SNMPv2-MIB, in one extra request). The enterprise number in `sysObjectID`
+names the vendor, and `sysDescr` tells a vendor's operating systems apart,
+such as Cisco IOS and IOS XE. The **Setup** card on the **SNMP & setup** tab
+shows what Eddymeter detected:
+
+- If the device has no type yet and the detected vendor has a
+  [device guide](devices.md), the card suggests that type, and admins set it
+  with **Set type to …**. That's the same as picking the type in the card's
+  **Device type** picker, so it is recorded in the audit log, and a guide
+  that recommends deriving direction from addresses then suggests that on
+  the **Interfaces** tab.
+- Eddymeter never changes a device's type by itself. If the device already
+  has a type, the detected vendor is shown for information only.
+- A device that doesn't let Eddymeter read the system group still polls
+  normally, without detection. A failed poll keeps the last detected vendor.
+
+Eddymeter recognizes these vendors; those in bold have a guide:
+
+| Vendor | Recognized as |
+|---|---|
+| MikroTik | **MikroTik RouterOS**, MikroTik SwOS |
+| Ubiquiti | **Ubiquiti EdgeOS**, Ubiquiti UniFi |
+| Software routers and firewalls | **OpenWrt**, **OPNsense**, **pfSense**, VyOS; otherwise Linux or FreeBSD |
+| Cisco | Cisco IOS, IOS XE, IOS XR, NX-OS, ASA, Firepower; Cisco Meraki |
+| Others | Fortinet FortiGate, Juniper Junos, Arista EOS, Palo Alto Networks, SonicWall, Sophos, HPE Aruba, Ruckus ICX, TP-Link |
+
+OpenWrt, OPNsense, and pfSense answer SNMP with general-purpose agents
+(net-snmp, or FreeBSD's bsnmpd on pfSense) that identify the system as
+Linux or FreeBSD. Eddymeter recognizes them only when `sysDescr` contains
+their name, for example in the host name; otherwise it shows Linux or
+FreeBSD and suggests no type. The table that maps vendors to guides is
+`internal/snmp/vendors.go`.
+
+Eddymeter doesn't guess the vendor from flow data: NetFlow and IPFIX
+headers carry no vendor, sFlow names only the agent's address, and
+vendor-specific fields appear only on some devices, so their absence says
+nothing.
+
+`GET /api/devices/{id}/snmp` returns the detection as `detected`:
+`vendor` (`""` if unrecognized), `guide` (the guide's ID, or `""`),
+`sys_object_id`, and `sys_descr`; it is `null` until a poll reads them.
+
 ## Credentials security
 
 SNMP communities and SNMPv3 keys are encrypted at rest in PostgreSQL using

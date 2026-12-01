@@ -257,6 +257,14 @@ func ifTable(rows ...testRow) []gosnmp.SnmpPDU {
 	return vars
 }
 
+// systemGroup returns a device's sysDescr.0 and sysObjectID.0.
+func systemGroup(objectID, descr string) []gosnmp.SnmpPDU {
+	return []gosnmp.SnmpPDU{
+		{Name: oidSysDescr, Type: gosnmp.OctetString, Value: []byte(descr)},
+		{Name: oidSysObjectID, Type: gosnmp.ObjectIdentifier, Value: "." + objectID},
+	}
+}
+
 type testRow struct {
 	idx                uint32
 	name, descr, alias string

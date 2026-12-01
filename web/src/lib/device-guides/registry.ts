@@ -1,6 +1,7 @@
 import type { Device } from "../devices";
 import type { ExporterSetup } from "../exporter-setup";
 import { docsPageUrl, repoUrl } from "../links";
+import type { DetectedVendor } from "../snmp";
 import * as guides from "./guides";
 import type { DeviceGroup, DeviceGuide, Verification } from "./types";
 
@@ -52,6 +53,29 @@ export function guideForDevice(device: Pick<Device, "vendor_hint" | "protocol">)
     return guide;
   }
   return device.protocol.toLowerCase().startsWith("sflow") ? guides.sflow : guides.netflow;
+}
+
+/**
+ * The device-type guide that a device's vendor, detected over SNMP, points
+ * to, if any.
+ */
+export function guideForDetected(
+  detected: Pick<DetectedVendor, "guide"> | null | undefined,
+): DeviceGuide | undefined {
+  const guide = detected?.guide ? findGuide(detected.guide) : undefined;
+  return guide?.vendorHint ? guide : undefined;
+}
+
+/**
+ * Reports whether to suggest setting a device's type to the guide its
+ * detected vendor points to: only while the device has no type. A device
+ * whose type is set keeps it, even if SNMP says otherwise.
+ */
+export function suggestsDetectedType(
+  guide: DeviceGuide | undefined,
+  device: Pick<Device, "vendor_hint">,
+): boolean {
+  return guide !== undefined && device.vendor_hint.trim() === "";
 }
 
 function sflowOnly(guide: DeviceGuide): boolean {

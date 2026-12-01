@@ -130,6 +130,33 @@ type Status struct {
 	LastError string
 	// Interfaces is how many interfaces the latest successful poll found.
 	Interfaces int
+	// System is what the device last said about itself. A failed poll, or
+	// one that couldn't read it, keeps the previous value.
+	System System
+}
+
+// System is what a device's SNMP agent says about itself, from the
+// SNMPv2-MIB system group.
+type System struct {
+	// ObjectID is sysObjectID.0 in dotted form without a leading dot, such
+	// as "1.3.6.1.4.1.14988.1". Its enterprise number, the arc after
+	// 1.3.6.1.4.1, names the vendor (see DetectVendor).
+	ObjectID string
+	// Descr is sysDescr.0, a line of text that usually names the product,
+	// operating system, and version.
+	Descr string
+}
+
+// Vendor returns the vendor the device's ObjectID and Descr name, if any
+// row of the vendor table matches them.
+func (s System) Vendor() (Vendor, bool) { return DetectVendor(s.ObjectID, s.Descr) }
+
+// Result is what one poll read from a device.
+type Result struct {
+	// System is empty if the device didn't answer for the system group;
+	// it is never a reason for a poll to fail.
+	System     System
+	Interfaces []Interface
 }
 
 // Interface is what a poll found about one interface.

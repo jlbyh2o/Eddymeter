@@ -41,6 +41,8 @@ first for the development setup and sign-off rules.
 | `internal/setuphelp/<id>.go` — the script generator | yes | no |
 | `internal/setuphelp/guides.go` — one line in `guides` | yes | no |
 | `internal/setuphelp/testdata/<id>-*.golden` — generated, then reviewed | yes | no |
+| `internal/snmp/vendors.go` — the vendor's row, for detection over SNMP | yes | yes |
+| `internal/snmp/vendors_test.go` — one entry in `webOnlyGuides` | no | yes |
 | `internal/decode/testdata/captures/<id>-<protocol>.pcap` — only if a public capture exists | optional | optional |
 
 `<id>` is a short name in lowercase letters, digits, and hyphens: the vendor,
@@ -210,7 +212,42 @@ devices come in; a guide moves up a level when someone confirms it works.
 hints, required fields, an existing docs page, and a verification status for
 every device guide.
 
-## 4. A capture fixture, if one exists
+## 4. Vendor detection
+
+When a device has SNMP set up, Eddymeter reads its `sysObjectID` and
+`sysDescr` and, if the device has no type yet, suggests the guide for its
+vendor (see [SNMP polling](snmp.md#detecting-the-devices-vendor)). The
+mapping is one table, `vendors` in `internal/snmp/vendors.go`. Each row has
+a `sysObjectID` prefix below `1.3.6.1.4.1`, starting with the vendor's
+enterprise number from IANA's
+[Private Enterprise Numbers](https://www.iana.org/assignments/enterprise-numbers/)
+registry, an optional regular expression that `sysDescr` must match, the
+vendor's name, and the guide ID:
+
+```go
+{"14988", `(?i)\bSwOS\b`, Vendor{"MikroTik SwOS", ""}},
+{"14988", "", Vendor{"MikroTik RouterOS", "mikrotik"}},
+```
+
+Rows with a pattern are tried before rows without, and longer prefixes
+before shorter ones, so a vendor with several operating systems has a row
+with a pattern for each and one without for the rest. If the vendor already
+has a row without a guide, set its guide rather than adding a row.
+
+Use the `sysObjectID` and `sysDescr` your device reports (`snmpget -v2c -c
+<community> <address> 1.3.6.1.2.1.1.2.0 1.3.6.1.2.1.1.1.0`), or the vendor's
+MIB documentation. A device whose agent is a general-purpose one, such as
+net-snmp on Linux or FreeBSD (enterprise `8072`), reports that agent's
+enterprise; match it only with a `sysDescr` pattern that names your device,
+and don't map plain Linux or FreeBSD to your guide.
+
+The tests in `internal/snmp/vendors_test.go` fail if a device guide has no
+row, or a row names a guide that doesn't exist. Add cases for your device to
+`TestDetectVendor`. A steps guide also adds its ID to `webOnlyGuides` in that
+file. If your devices can't be told apart over SNMP, list the guide in
+`notDetected` there instead, and say why in the pull request.
+
+## 5. A capture fixture, if one exists
 
 If the vendor, or another project, publishes a sample capture of this
 device's exports under a license that allows redistribution under terms
@@ -221,11 +258,11 @@ decodes every capture there. Say in the pull request if you found none.
 
 Never commit a capture of your own network: it holds your real addresses.
 
-## 5. Before opening the pull request
+## 6. Before opening the pull request
 
 ```sh
 mise run lint
-go test ./internal/setuphelp ./internal/decode
+go test ./internal/setuphelp ./internal/snmp ./internal/decode
 pnpm --dir web test
 mise run docs:build
 ```

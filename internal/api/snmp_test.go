@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jlbyh2o/Eddymeter/internal/devices"
 	"github.com/jlbyh2o/Eddymeter/internal/devices/devicestest"
@@ -27,14 +29,17 @@ type fakeSNMPPoll struct {
 	err     error
 }
 
-func (f *fakeSNMPPoll) poll(_ context.Context, t snmp.Target, _ snmp.PollOptions) ([]snmp.Interface, error) {
+func (f *fakeSNMPPoll) poll(_ context.Context, t snmp.Target, _ snmp.PollOptions) (snmp.Result, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.targets = append(f.targets, t)
 	if f.err != nil {
-		return nil, f.err
+		return snmp.Result{}, f.err
 	}
-	return []snmp.Interface{{IfIndex: 1, Name: "ether1", Description: "ISP", Speed: 1_000_000_000}}, nil
+	return snmp.Result{
+		System:     snmp.System{ObjectID: "1.3.6.1.4.1.14988.1", Descr: "RouterOS RB5009UG+S+"},
+		Interfaces: []snmp.Interface{{IfIndex: 1, Name: "ether1", Description: "ISP", Speed: 1_000_000_000}},
+	}, nil
 }
 
 func (f *fakeSNMPPoll) last() snmp.Target {
@@ -161,6 +166,35 @@ func TestSNMPSettings(t *testing.T) {
 
 	expectStatus(t, viewer.do(http.MethodGet, "/api/devices/999/snmp", ""), http.StatusNotFound)
 	expectStatus(t, admin.do(http.MethodPut, "/api/devices/999/snmp", v3Request), http.StatusNotFound)
+}
+
+func TestSNMPDetectedVendor(t *testing.T) {
+	tests := []struct {
+		name   string
+		system snmp.System
+		want   string
+	}{
+		{"not read yet", snmp.System{}, `"detected":null`},
+		{"with a guide", snmp.System{ObjectID: "1.3.6.1.4.1.14988.1", Descr: "RouterOS RB5009UG+S+"},
+			`"detected":{"vendor":"MikroTik RouterOS","guide":"mikrotik",` +
+				`"sys_object_id":"1.3.6.1.4.1.14988.1","sys_descr":"RouterOS RB5009UG+S+"}`},
+		{"without a guide", snmp.System{ObjectID: "1.3.6.1.4.1.2636.1.1.1.2.164", Descr: "Juniper Networks, Inc. srx300"},
+			`"detected":{"vendor":"Juniper Junos","guide":"",`},
+		{"unknown vendor", snmp.System{ObjectID: "1.3.6.1.4.1.99999999.1", Descr: "Something"},
+			`"detected":{"vendor":"","guide":"","sys_object_id":"1.3.6.1.4.1.99999999.1","sys_descr":"Something"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			v := snmp.View{Configured: true, Status: snmp.Status{System: tt.system}}
+			b, err := json.Marshal(snmpResponse(v, time.Minute))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(b), tt.want) {
+				t.Errorf("response %s doesn't contain %s", b, tt.want)
+			}
+		})
+	}
 }
 
 func TestSNMPTest(t *testing.T) {

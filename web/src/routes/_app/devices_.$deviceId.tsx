@@ -44,6 +44,7 @@ import {
 import { DEFAULT_VIEW, quoteValue, searchFromView } from "@/lib/explore";
 import { deviceInterfacesQueryOptions, roleAttention, summarizeRoles } from "@/lib/interfaces";
 import { formatDateTime, useTimeZone } from "@/lib/settings";
+import { snmpQueryOptions } from "@/lib/snmp";
 
 export const Route = createFileRoute("/_app/devices_/$deviceId")({
   component: DevicePage,
@@ -66,6 +67,9 @@ function DevicePage() {
     window.location.hash === `#${INTERFACES_SECTION_ID}` ? "interfaces" : "health",
   );
   const [dialog, setDialog] = useState<DialogState>(null);
+  // The SNMP settings carry the vendor detected over SNMP, which the setup
+  // card suggests a device type from; the SNMP card shares the query.
+  const snmp = useQuery({ ...snmpQueryOptions(id), enabled: valid && tab === "config" });
 
   const statusChange = useMutation({
     mutationFn: (action: "ignore" | "unignore") =>
@@ -157,7 +161,11 @@ function DevicePage() {
 
             <TabsContent value="config" className="space-y-6">
               <SNMPSettingsCard device={device.data} canManage={canManage} />
-              <DeviceSetup device={device.data} canManage={canManage} />
+              <DeviceSetup
+                device={device.data}
+                canManage={canManage}
+                detected={snmp.data?.detected ?? null}
+              />
             </TabsContent>
           </Tabs>
 

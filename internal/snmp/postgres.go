@@ -28,7 +28,7 @@ var _ Store = (*PostgresStore)(nil)
 
 const columns = `device_id, enabled, port, host(target), version, security_level, username,
 	auth_protocol, priv_protocol, community, auth_key, priv_key,
-	last_poll, last_success, last_error, last_count, updated_at`
+	last_poll, last_success, last_error, last_count, sys_object_id, sys_descr, updated_at`
 
 const foreignKeyViolation = "23503"
 
@@ -44,7 +44,8 @@ func scan(row pgx.Row) (Stored, error) {
 	)
 	err := row.Scan(&id, &s.Enabled, &port, &target, &version, &level, &s.Username,
 		&auth, &priv, &s.Community, &s.AuthKey, &s.PrivKey,
-		&lastPoll, &lastSuccess, &s.Status.LastError, &count, &s.UpdatedAt)
+		&lastPoll, &lastSuccess, &s.Status.LastError, &count,
+		&s.Status.System.ObjectID, &s.Status.System.Descr, &s.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Stored{}, ErrNotConfigured
 	}
@@ -157,9 +158,10 @@ func (p *PostgresStore) SaveStatus(ctx context.Context, deviceID uint32, setting
 		return &t
 	}
 	_, err := p.pool.Exec(ctx, `UPDATE device_snmp SET
-			last_poll = $3, last_success = $4, last_error = $5, last_count = $6
+			last_poll = $3, last_success = $4, last_error = $5, last_count = $6,
+			sys_object_id = $7, sys_descr = $8
 		WHERE device_id = $1 AND updated_at = $2`,
 		int64(deviceID), settingsUpdated, nullTime(st.LastPoll), nullTime(st.LastSuccess),
-		st.LastError, int64(max(st.Interfaces, 0)))
+		st.LastError, int64(max(st.Interfaces, 0)), st.System.ObjectID, st.System.Descr)
 	return err
 }

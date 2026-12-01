@@ -89,6 +89,31 @@ describe("DeviceSetup", () => {
     );
   });
 
+  it("suggests the type detected over SNMP and sets it in one click", async () => {
+    const fetchMock = exporterSetupFetch(async () =>
+      Response.json({ ...router, vendor_hint: "EdgeOS" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(
+      <DeviceSetup
+        device={router}
+        canManage
+        detected={{
+          vendor: "Ubiquiti EdgeOS",
+          guide: "edgeos",
+          sys_object_id: "1.3.6.1.4.1.41112.1.5",
+          sys_descr: "EdgeOS v2.0.9-hotfix.7",
+        }}
+      />,
+    );
+    // Detection never changes the type by itself.
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/devices/7/vendor", expect.anything());
+    fireEvent.click(await screen.findByRole("button", { name: /^Set type to .*EdgeOS/ }));
+    await waitFor(() =>
+      expect(body(fetchMock, "/api/devices/7/vendor")).toEqual({ vendor_hint: "EdgeOS" }),
+    );
+  });
+
   it("hides the device type picker from viewers", async () => {
     vi.stubGlobal("fetch", exporterSetupFetch());
     renderWithQuery(

@@ -33,6 +33,18 @@ export interface SNMPSettings {
   next_poll: string | null;
   interval_seconds: number;
   updated_at: string | null;
+  /** What the device's SNMP agent says about itself; null until a poll reads it. */
+  detected: DetectedVendor | null;
+}
+
+/** A device's vendor as detected over SNMP from its sysObjectID and sysDescr. */
+export interface DetectedVendor {
+  /** The vendor's name, such as "MikroTik RouterOS"; "" if Eddymeter doesn't know it. */
+  vendor: string;
+  /** The ID of the device guide for the vendor; "" if there is none. */
+  guide: string;
+  sys_object_id: string;
+  sys_descr: string;
 }
 
 /** The settings form. Empty secrets keep the stored ones. */

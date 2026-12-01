@@ -154,7 +154,8 @@ func testStore(t *testing.T, newHarness func(t *testing.T) storeHarness) {
 		if err := h.store.Save(ctx, s); err != nil {
 			t.Fatal(err)
 		}
-		status := snmp.Status{LastPoll: at.Add(time.Minute), LastSuccess: at.Add(time.Minute), Interfaces: 12}
+		status := snmp.Status{LastPoll: at.Add(time.Minute), LastSuccess: at.Add(time.Minute), Interfaces: 12,
+			System: snmp.System{ObjectID: "1.3.6.1.4.1.14988.1", Descr: "RouterOS RB5009UG+S+"}}
 		if err := h.store.SaveStatus(ctx, dev, at, status); err != nil {
 			t.Fatalf("SaveStatus: %v", err)
 		}
@@ -176,7 +177,8 @@ func testStore(t *testing.T, newHarness func(t *testing.T) storeHarness) {
 		if got, _ := h.store.Get(ctx, dev); got.Status != status {
 			t.Errorf("a stale poll changed the status: %+v", got.Status)
 		}
-		failed := snmp.Status{LastPoll: at.Add(3 * time.Minute), LastSuccess: status.LastSuccess, LastError: "timeout", Interfaces: 12}
+		failed := snmp.Status{LastPoll: at.Add(3 * time.Minute), LastSuccess: status.LastSuccess, LastError: "timeout",
+			Interfaces: 12, System: status.System}
 		if err := h.store.SaveStatus(ctx, dev, s.UpdatedAt, failed); err != nil {
 			t.Fatal(err)
 		}

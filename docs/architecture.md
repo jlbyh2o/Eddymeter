@@ -119,8 +119,10 @@ components:
     machine, or based on vendor documentation and untested. A device's
     page shows the guide for the type an admin set (stored as its vendor
     hint), or else the generic NetFlow/IPFIX or sFlow guide for the protocol
-    it exports. Eddymeter doesn't detect the vendor from flow data, because
-    IPFIX carries nothing that reliably identifies it. See
+    it exports. For a device without a type, it suggests the type of the
+    vendor detected over SNMP (below); it never sets one by itself.
+    Eddymeter doesn't detect the vendor from flow data, because IPFIX
+    carries nothing that reliably identifies it. See
     [Adding a device guide](adding-a-device-guide.md).
 - **Enricher:** adds facts that are true at the time of the flow: AS number
   and country for each address, and scaling by sampling rate (a record
@@ -142,8 +144,10 @@ components:
   have SNMP v2c or v3 settings, every 15 minutes and a few devices at a
   time, using the gosnmp library (`internal/snmp`). Interfaces it finds are
   added to the device's interfaces; names an admin gave always win, and
-  roles an admin set are never changed. SNMP is never required; names can
-  be entered by hand. See [SNMP polling](snmp.md).
+  roles an admin set are never changed. Each poll also reads `sysObjectID`
+  and `sysDescr`, which one table (`internal/snmp/vendors.go`) maps to a
+  vendor name and, where there is one, its device guide. SNMP is never
+  required; names can be entered by hand. See [SNMP polling](snmp.md).
 - **Reference data updater:** downloads AS and country databases and the IANA
   service-name and protocol registries when internet access is available
   (see [Reference data](#reference-data)).
