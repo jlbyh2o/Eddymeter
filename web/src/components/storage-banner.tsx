@@ -17,7 +17,7 @@ export function StorageBanner() {
     return null;
   }
   return (
-    <Alert className="mb-6 border-amber-500/50 text-amber-800 dark:text-amber-300">
+    <Alert variant="warning" className="mb-4">
       <HardDriveIcon />
       <AlertTitle>Flow data may run out of disk space.</AlertTitle>
       <AlertDescription>

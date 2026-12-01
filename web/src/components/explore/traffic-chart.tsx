@@ -111,20 +111,20 @@ export function tooltipHTML(
  */
 export const CHART_THEMES = {
   light: {
-    text: "#666666",
-    grid: "#e5e5e5",
-    pointer: "#a3a3a3",
+    text: "#5c6678",
+    grid: "#e3e8f0",
+    pointer: "#94a3b8",
     surface: "#ffffff",
-    tooltip: { background: "#ffffff", border: "#e5e5e5", text: "#0a0a0a" },
-    pageIcon: { active: "#525252", inactive: "#d4d4d4" },
+    tooltip: { background: "#ffffff", border: "#d8e0ec", text: "#141c2b" },
+    pageIcon: { active: "#475569", inactive: "#cbd5e1" },
   },
   dark: {
-    text: "#a1a1a1",
-    grid: "#2e2e2e",
-    pointer: "#737373",
-    surface: "#171717",
-    tooltip: { background: "#262626", border: "#404040", text: "#fafafa" },
-    pageIcon: { active: "#d4d4d4", inactive: "#525252" },
+    text: "#98a4b8",
+    grid: "#253042",
+    pointer: "#64748b",
+    surface: "#151c28",
+    tooltip: { background: "#1b2434", border: "#2f3d54", text: "#f1f5f9" },
+    pageIcon: { active: "#cbd5e1", inactive: "#475569" },
   },
 };
 
@@ -140,6 +140,8 @@ interface TrafficChartProps {
    * clicked; series are clickable only if this is set.
    */
   onSeriesClick?: (row: number) => void;
+  /** Whether to show the built-in ECharts legend; defaults to true when multiple series exist. */
+  showLegend?: boolean;
   /** Classes for the chart's box; the default is h-80. */
   className?: string;
 }
@@ -154,6 +156,7 @@ export function TrafficChart({
   timeZone,
   onZoom,
   onSeriesClick,
+  showLegend = true,
   className = "h-80",
 }: TrafficChartProps) {
   const dark = useResolvedTheme() === "dark";
@@ -217,6 +220,7 @@ export function TrafficChart({
     const from = Date.parse(result.from);
     const to = Date.parse(result.to);
     const withDate = to - from > 24 * 3_600_000;
+    const legendVisible = showLegend && series.length > 1;
     c.setOption(
       {
         animation: false,
@@ -226,11 +230,11 @@ export function TrafficChart({
           left: 8,
           right: 16,
           top: 16,
-          bottom: series.length > 1 ? 36 : 8,
+          bottom: legendVisible ? 36 : 8,
           containLabel: true,
         },
         legend: {
-          show: series.length > 1,
+          show: legendVisible,
           bottom: 0,
           type: "scroll",
           textStyle: { color: text },
@@ -296,7 +300,7 @@ export function TrafficChart({
       key: "brush",
       brushOption: { brushType: "lineX", brushMode: "single" },
     });
-  }, [result, chart, timeZone, dark, clickable]);
+  }, [result, chart, timeZone, dark, clickable, showLegend]);
 
   return (
     <div

@@ -2,7 +2,7 @@
 
 Eddymeter never updates itself. Admins see a notice in the web UI when a
 new release is out, with a link to its release notes (turn the check off
-under [Settings → Updates](settings.md#updates)). Read the release notes
+under [Settings → General → Updates](settings.md#updates)). Read the release notes
 first for anything that needs your attention.
 
 To upgrade, run this in the directory with Eddymeter's `compose.yaml`:

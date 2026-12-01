@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { cn } from "cn";
 import { DownloadIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import {
   ChartTypeToggle,
   GroupByPicker,
@@ -16,10 +17,13 @@ import { TopTable } from "@/components/explore/top-table";
 import { TrafficChart } from "@/components/explore/traffic-chart";
 import { ViewsMenu } from "@/components/explore/views-menu";
 import { errorText, FormError } from "@/components/form-error";
+import { PageContainer, PageHeader, TableCard } from "@/components/page-layout";
 import { ReferenceDataNotice } from "@/components/reference-data-notice";
+import { RefreshControl } from "@/components/refresh-control";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   addCondition,
   addConditions,
@@ -51,6 +55,8 @@ function ExplorePage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const view = viewFromSearch(search);
+  const includeIgnoredId = useId();
+  const [autoRefresh, setAutoRefresh] = useState(true);
 
   const setView = useCallback(
     (patch: Partial<ExploreView>, replace = false) => {
@@ -83,6 +89,7 @@ function ExplorePage() {
   }, [current, view.filter, setView]);
 
   const range = rangeRequest(view);
+  const isRelativeRange = Boolean(range.range);
   const report = useQuery({
     queryKey: [
       "explore",
@@ -107,8 +114,13 @@ function ExplorePage() {
       ),
     enabled: current?.valid === true,
     placeholderData: keepPreviousData,
-    refetchInterval: range.range ? REFRESH_MS : false,
+    refetchInterval: isRelativeRange && autoRefresh ? REFRESH_MS : false,
   });
+
+  const { refetch } = report;
+  const handleRefresh = useCallback(() => {
+    void refetch();
+  }, [refetch]);
 
   const builder = current?.builder ?? null;
   const directions = selectedDirections(builder).join(",");
@@ -135,86 +147,98 @@ function ExplorePage() {
       : undefined;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Explore</h1>
-          <p className="text-sm text-muted-foreground">
-            Who is using the network, and for what. Times are in {timeZone}.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-start gap-2">
-          <ViewsMenu
-            search={search}
-            onNavigate={(next, replace) => void navigate({ search: next, replace })}
-          />
-          <TimeRangePicker
-            key={`${view.from ?? ""}${view.to ?? ""}${view.range}`}
-            view={view}
-            timeZone={timeZone}
-            onChange={(p) => setView(p)}
-          />
-        </div>
-      </div>
-      <ReferenceDataNotice />
-
-      <FilterBar
-        text={view.filter}
-        parsed={current}
-        catalog={catalog.data}
-        onChange={(filter) => setView({ filter })}
+    <PageContainer className="space-y-4">
+      <PageHeader
+        title="Explore"
+        description={`Who is using the network, and for what. Times are in ${timeZone}.`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <ViewsMenu
+              search={search}
+              onNavigate={(next, replace) => void navigate({ search: next, replace })}
+            />
+            <TimeRangePicker
+              key={`${view.from ?? ""}${view.to ?? ""}${view.range}`}
+              view={view}
+              timeZone={timeZone}
+              onChange={(p) => setView(p)}
+            />
+            <RefreshControl
+              fetching={report.isFetching}
+              autoRefresh={autoRefresh}
+              showAutoToggle={isRelativeRange}
+              onRefresh={handleRefresh}
+              onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
+            />
+          </div>
+        }
       />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <fieldset className="inline-flex flex-wrap rounded-lg border p-0.5" disabled={!builder}>
-          <legend className="sr-only">Direction</legend>
-          {DIRECTION_FILTERS.map((d) => {
-            const active = [...d.values].sort().join(",") === directions;
-            return (
-              <button
-                key={d.label}
-                type="button"
-                aria-pressed={active}
-                className={`rounded-md px-2 py-0.5 text-sm ${active ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground"}`}
-                onClick={() => builder && setView({ filter: withDirections(builder, d.values) })}
-              >
-                {d.label}
-              </button>
-            );
-          })}
-        </fieldset>
-        <GroupByPicker
-          catalog={catalog.data}
-          value={view.groupBy}
-          onChange={(groupBy) => setView({ groupBy })}
-        />
-      </div>
+      <ReferenceDataNotice />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <MetricPicker value={view.metric} onChange={(metric) => setView({ metric })} />
-        <LimitPicker value={view.limit} onChange={(limit) => setView({ limit })} />
-        <ChartTypeToggle value={view.chart} onChange={(chart) => setView({ chart })} />
-        <label className="ml-auto inline-flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={view.includeIgnored}
-            onChange={(e) => setView({ includeIgnored: e.target.checked })}
+      {/* Consolidated query workbench */}
+      <Card size="sm" className="shadow-2xs">
+        <CardContent className="space-y-3">
+          <FilterBar
+            text={view.filter}
+            parsed={current}
+            catalog={catalog.data}
+            onChange={(filter) => setView({ filter })}
           />
-          Include ignored interfaces
-        </label>
-        <ExportMenu
-          source={exportSource}
-          onExport={(size) =>
-            exportSource && setLastExport({ url: flowsExportURL(exportSource), size })
-          }
-          onError={(error) =>
-            exportSource && setLastExport({ url: flowsExportURL(exportSource), error })
-          }
-        />
-      </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/60 pt-2.5">
+            <fieldset
+              className="inline-flex flex-wrap rounded-lg border bg-muted/50 p-0.5"
+              disabled={!builder}
+            >
+              <legend className="sr-only">Direction</legend>
+              {DIRECTION_FILTERS.map((d) => {
+                const active = [...d.values].sort().join(",") === directions;
+                return (
+                  <button
+                    key={d.label}
+                    type="button"
+                    aria-pressed={active}
+                    className={cn(
+                      "rounded-md px-2.5 py-0.5 text-xs font-medium transition-colors",
+                      active
+                        ? "bg-card text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                    onClick={() =>
+                      builder && setView({ filter: withDirections(builder, d.values) })
+                    }
+                  >
+                    {d.label}
+                  </button>
+                );
+              })}
+            </fieldset>
+
+            <GroupByPicker
+              catalog={catalog.data}
+              value={view.groupBy}
+              onChange={(groupBy) => setView({ groupBy })}
+            />
+
+            <label
+              htmlFor={includeIgnoredId}
+              className="ml-auto inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <Checkbox
+                id={includeIgnoredId}
+                checked={view.includeIgnored}
+                onChange={(e) => setView({ includeIgnored: e.target.checked })}
+              />
+              <span>Include ignored interfaces</span>
+            </label>
+          </div>
+        </CardContent>
+      </Card>
+
       <FormError message={exportShown?.error} />
       {exportShown?.size && (
-        <Alert>
+        <Alert variant="info">
           <DownloadIcon />
           <AlertDescription>{rawExportMessage(exportShown.size)}</AlertDescription>
         </Alert>
@@ -226,7 +250,7 @@ function ExplorePage() {
       <FormError message={errorText(parsed.error ?? report.error)} />
 
       {result && result.unknown_devices.length > 0 && (
-        <Alert>
+        <Alert variant="warning">
           <TriangleAlertIcon />
           <AlertTitle>Totals may be wrong until every interface has a role</AlertTitle>
           <AlertDescription>
@@ -247,7 +271,7 @@ function ExplorePage() {
       {result?.notices
         .filter((n) => n.code !== "unknown_roles")
         .map((n) => (
-          <Alert key={n.code + n.message}>
+          <Alert key={n.code + n.message} variant="info">
             <InfoIcon />
             <AlertDescription>{n.message}</AlertDescription>
           </Alert>
@@ -255,31 +279,47 @@ function ExplorePage() {
 
       {result && (
         <>
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-base">
-                {sankey ? "Traffic flow" : "Traffic over time"}
-                <span className="ml-2 text-sm font-normal text-muted-foreground">
-                  {formatTime(Date.parse(result.from), timeZone)} –{" "}
-                  {formatTime(Date.parse(result.to), timeZone)}
-                  {result.resolution === "hourly" && (
-                    <span title="Long and older time ranges use hourly traffic totals, so the range is rounded to whole hours.">
-                      {" "}
-                      · Hourly data
-                    </span>
-                  )}
-                  {report.isFetching && " · updating…"}
-                </span>
-              </CardTitle>
-              {view.from && view.to && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setView({ from: undefined, to: undefined })}
-                >
-                  Back to {view.range}
-                </Button>
-              )}
+          <Card className="shadow-2xs">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+              <div className="min-w-0">
+                <CardTitle className="flex flex-wrap items-baseline gap-x-2 text-base">
+                  <span>{sankey ? "Traffic flow" : "Traffic over time"}</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {formatTime(Date.parse(result.from), timeZone)} –{" "}
+                    {formatTime(Date.parse(result.to), timeZone)}
+                    {result.resolution === "hourly" && (
+                      <span title="Long and older time ranges use hourly traffic totals, so the range is rounded to whole hours.">
+                        {" "}
+                        · Hourly data
+                      </span>
+                    )}
+                    {report.isFetching && " · updating…"}
+                  </span>
+                </CardTitle>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {view.from && view.to && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setView({ from: undefined, to: undefined })}
+                  >
+                    Back to {view.range}
+                  </Button>
+                )}
+                <MetricPicker value={view.metric} onChange={(metric) => setView({ metric })} />
+                <LimitPicker value={view.limit} onChange={(limit) => setView({ limit })} />
+                <ChartTypeToggle value={view.chart} onChange={(chart) => setView({ chart })} />
+                <ExportMenu
+                  source={exportSource}
+                  onExport={(size) =>
+                    exportSource && setLastExport({ url: flowsExportURL(exportSource), size })
+                  }
+                  onError={(error) =>
+                    exportSource && setLastExport({ url: flowsExportURL(exportSource), error })
+                  }
+                />
+              </div>
             </CardHeader>
             <CardContent>
               {sankey ? (
@@ -302,13 +342,12 @@ function ExplorePage() {
               </p>
             </CardContent>
           </Card>
-          <Card>
-            <CardContent>
-              <TopTable result={result} onFilter={addFilter} />
-            </CardContent>
-          </Card>
+
+          <TableCard className="shadow-2xs">
+            <TopTable result={result} onFilter={addFilter} />
+          </TableCard>
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

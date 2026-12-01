@@ -30,6 +30,7 @@ import {
   parseFilterQueryOptions,
   valueText,
 } from "@/lib/explore";
+import { ignoreShortcut } from "@/lib/shortcuts";
 import { useDebounced } from "@/lib/use-debounced";
 
 interface FilterBarProps {
@@ -56,6 +57,25 @@ export function FilterBar({ text, parsed, catalog, onChange }: FilterBarProps) {
   const builder = parsed?.builder ?? null;
   // A filter with a syntax error has no builder form; show it as text.
   const textMode = mode === "text" || (parsed !== undefined && builder === null && text !== "");
+
+  // Press '/' outside form controls to start filtering immediately.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "/" || ignoreShortcut(event)) {
+        return;
+      }
+      event.preventDefault();
+      if (textMode) {
+        document.querySelector<HTMLInputElement>('input[aria-label="Filter"]')?.focus();
+      } else if (catalog) {
+        setEditing({ item: "new" });
+      } else {
+        setMode("text");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [textMode, catalog]);
 
   if (textMode) {
     return (
@@ -126,8 +146,8 @@ export function FilterBar({ text, parsed, catalog, onChange }: FilterBarProps) {
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
-        <ListFilterIcon className="size-4 text-muted-foreground" aria-hidden />
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background/60 p-2">
+        <ListFilterIcon className="ml-0.5 size-4 text-muted-foreground" aria-hidden />
         {(builder ?? []).length === 0 && (
           <span className="text-sm text-muted-foreground">All traffic</span>
         )}
@@ -142,9 +162,17 @@ export function FilterBar({ text, parsed, catalog, onChange }: FilterBarProps) {
             onText={() => setMode("text")}
           />
         ))}
-        <Button variant="ghost" size="sm" onClick={() => setEditing({ item: "new" })}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setEditing({ item: "new" })}
+          title="Add a filter (/)"
+        >
           <PlusIcon data-icon="inline-start" />
           Add filter
+          <kbd className="ml-1 hidden rounded border bg-muted px-1 font-mono text-[10px] text-muted-foreground sm:inline">
+            /
+          </kbd>
         </Button>
         <Button
           variant="ghost"
@@ -542,8 +570,8 @@ function TextFilter({
   return (
     <div className="space-y-2">
       <div className="relative">
-        <div className="flex items-center gap-2 rounded-lg border p-2">
-          <CodeIcon className="size-4 text-muted-foreground" aria-hidden />
+        <div className="flex items-center gap-2 rounded-lg border bg-background/60 p-2">
+          <CodeIcon className="ml-0.5 size-4 text-muted-foreground" aria-hidden />
           <Input
             ref={input}
             aria-label="Filter"

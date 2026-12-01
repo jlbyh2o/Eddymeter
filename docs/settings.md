@@ -1,7 +1,9 @@
 # Settings
 
 Open **Settings** in the main navigation. Everyone who can sign in can see
-the settings; only admins can change them. Each section has its own **Save**
+the settings; only admins can change them. The page is split into
+**General**, **Collection & storage**, **Network & TLS**, **Data & exports**,
+and (for admins) **Backup & restore**. Each form has its own **Save**
 button, and a saved change takes effect at once, without a restart.
 
 ![The Settings page: organization, data retention, and storage](images/settings-light.webp#gh-light-mode-only)

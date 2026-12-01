@@ -1,4 +1,12 @@
-import { ChevronDownIcon, XIcon } from "lucide-react";
+import { cn } from "cn";
+import {
+  AreaChartIcon,
+  ChevronDownIcon,
+  GitForkIcon,
+  LineChartIcon,
+  type LucideIcon,
+  XIcon,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,7 +80,7 @@ export function TimeRangePicker({
           }
         }}
       >
-        <SelectTrigger aria-label="Time range" className="w-44">
+        <SelectTrigger aria-label="Time range" className="w-44 bg-card shadow-2xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -91,7 +99,7 @@ export function TimeRangePicker({
           <input
             id={fromId}
             type="datetime-local"
-            className="h-8 rounded-lg border bg-transparent px-2 text-sm"
+            className="h-8 rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
           />
@@ -102,7 +110,7 @@ export function TimeRangePicker({
           <input
             id={toId}
             type="datetime-local"
-            className="h-8 rounded-lg border bg-transparent px-2 text-sm"
+            className="h-8 rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
             value={to}
             onChange={(e) => setTo(e.target.value)}
           />
@@ -139,11 +147,13 @@ export function GroupByPicker({
   const label = (name: string) => fields.find((f) => f.name === name)?.label ?? name;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-sm text-muted-foreground">Group by</span>
+      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        Group by
+      </span>
       {value.map((g) => (
         <span
           key={g}
-          className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-sm"
+          className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted/70 px-2 py-0.5 text-sm"
         >
           {label(g)}
           <button
@@ -155,7 +165,7 @@ export function GroupByPicker({
           </button>
         </span>
       ))}
-      {value.length === 0 && <span className="text-sm">nothing (total)</span>}
+      {value.length === 0 && <span className="text-sm text-muted-foreground">nothing (total)</span>}
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
           {value.length === 0 ? "Choose" : "Change"}
@@ -196,7 +206,7 @@ export function MetricPicker({
 }) {
   return (
     <Select items={METRICS} value={value} onValueChange={(v) => v && onChange(v as Metric)}>
-      <SelectTrigger aria-label="Metric" className="w-40">
+      <SelectTrigger aria-label="Metric" size="sm" className="w-38 bg-background/60">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -218,7 +228,7 @@ export function LimitPicker({ value, onChange }: { value: number; onChange: (n: 
     : [...LIMITS, { value: String(value), label: `Top ${value}` }];
   return (
     <Select items={items} value={String(value)} onValueChange={(v) => v && onChange(Number(v))}>
-      <SelectTrigger aria-label="Number of top groups" className="w-24">
+      <SelectTrigger aria-label="Number of top groups" size="sm" className="w-24 bg-background/60">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -232,6 +242,12 @@ export function LimitPicker({ value, onChange }: { value: number; onChange: (n: 
   );
 }
 
+const chartIcons: Record<ChartType, LucideIcon> = {
+  area: AreaChartIcon,
+  line: LineChartIcon,
+  sankey: GitForkIcon,
+};
+
 /** A toggle for the chart type. */
 export function ChartTypeToggle({
   value,
@@ -241,19 +257,29 @@ export function ChartTypeToggle({
   onChange: (c: ChartType) => void;
 }) {
   return (
-    <fieldset className="inline-flex rounded-lg border p-0.5">
+    <fieldset className="inline-flex items-center rounded-lg border bg-muted/50 p-0.5">
       <legend className="sr-only">Chart type</legend>
-      {CHART_TYPES.map(({ value: c, label }) => (
-        <button
-          key={c}
-          type="button"
-          aria-pressed={value === c}
-          className={`rounded-md px-2 py-0.5 text-sm ${value === c ? "bg-muted font-medium" : "text-muted-foreground"}`}
-          onClick={() => onChange(c)}
-        >
-          {label}
-        </button>
-      ))}
+      {CHART_TYPES.map(({ value: c, label }) => {
+        const Icon = chartIcons[c];
+        const active = value === c;
+        return (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={active}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium transition-colors",
+              active
+                ? "bg-card text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => onChange(c)}
+          >
+            <Icon className="size-3.5" aria-hidden="true" />
+            {label}
+          </button>
+        );
+      })}
     </fieldset>
   );
 }

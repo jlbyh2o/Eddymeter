@@ -10,7 +10,8 @@ Authenticator, 1Password, Bitwarden, or Aegis.
 
 ## Turn it on
 
-1. Open the user menu in the top right and choose **Account and security**.
+1. Open the user menu at the bottom of the sidebar (in the navigation menu
+   on small screens) and choose **Account and security**.
 2. Under **Two-factor authentication**, choose **Turn on two-factor**.
 3. Scan the QR code with your authenticator app, or type the key into the
    app by hand.
