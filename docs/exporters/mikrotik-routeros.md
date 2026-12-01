@@ -83,21 +83,41 @@ Eddymeter):
 /snmp set enabled=yes
 ```
 
-> **Security tip:** Once SNMP is enabled, RouterOS's default `public`
-> community becomes reachable from any address. Unless something else uses it,
-> restrict it to localhost and disable write access:
->
-> ```routeros
-> /snmp community set [find default=yes] addresses=127.0.0.1/32 write-access=no
-> ```
+**Lock down the default community:** Once SNMP is enabled, RouterOS's default
+`public` community becomes reachable from any address. Unless something else
+uses it, restrict it to localhost and disable write access:
 
-**Troubleshooting SNMP:** Run `/snmp print`—if `src-address` is set and
-differs from the IP the router sends flows from, enter that `src-address` in
-the **Address** field of the device's SNMP settings in Eddymeter.
+```routeros
+/snmp community set [find default=yes] addresses=127.0.0.1/32 write-access=no
+```
 
-To remove Eddymeter's SNMP access later, run
-`/snmp community remove [find name="eddymeter"]` (or your v2c community name),
-and `/snmp set enabled=no` if nothing else uses SNMP.
+### Verify or remove SNMP
+
+Check the SNMP configuration:
+
+```routeros
+/snmp print
+/snmp community print
+```
+
+If `/snmp print` shows a `src-address` that differs from the IP the router
+sends flows from, enter it in the **Address** field of the device's SNMP
+settings in Eddymeter.
+
+To remove Eddymeter's SNMP access later, delete its community (and run
+`/snmp set enabled=no` if nothing else uses SNMP):
+
+For SNMPv3:
+
+```routeros
+/snmp community remove [find name="eddymeter"]
+```
+
+For SNMP v2c:
+
+```routeros
+/snmp community remove [find name="CHANGE-ME-COMMUNITY"]
+```
 
 <details>
 <summary>Technical notes: RouterOS IPFIX templates, NAT, FastTrack, and quirks</summary>
