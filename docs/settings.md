@@ -4,6 +4,9 @@ Open **Settings** in the main navigation. Everyone who can sign in can see
 the settings; only admins can change them. Each section has its own **Save**
 button, and a saved change takes effect at once, without a restart.
 
+![The Settings page: organization, data retention, and storage](images/settings-light.webp#gh-light-mode-only)
+![The Settings page: organization, data retention, and storage](images/settings-dark.webp#gh-dark-mode-only)
+
 Settings are stored in PostgreSQL. A setting that was never saved uses the
 default listed below.
 

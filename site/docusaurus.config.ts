@@ -44,7 +44,7 @@ const config: Config = {
         },
         blog: false,
         pages: false,
-        theme: {},
+        theme: { customCss: "./src/css/custom.css" },
       } satisfies Preset.Options,
     ],
   ],

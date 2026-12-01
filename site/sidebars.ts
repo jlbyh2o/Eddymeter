@@ -1,11 +1,12 @@
 // Navigation for the documentation site. Each entry is a file in ../docs
 // without its .md extension; page titles come from each page's first heading.
-// To add a page, add its file name to the right section.
+// To add a page, add its file name to the right section; give it a shorter
+// sidebar label with { type: "doc", id, label } if its heading is long.
 import type { SidebarsConfig } from "@docusaurus/plugin-content-docs";
 
 const sidebars: SidebarsConfig = {
   docs: [
-    "README",
+    { type: "doc", id: "README", label: "Overview" },
     {
       type: "category",
       label: "Getting started",
@@ -14,9 +15,15 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: "category",
-      label: "Devices",
+      label: "Devices and exporters",
       collapsible: false,
-      items: ["devices", "exporters/mikrotik-routeros", "exporters/sflow", "interfaces", "snmp"],
+      items: [
+        "devices",
+        { type: "doc", id: "exporters/mikrotik-routeros", label: "MikroTik RouterOS" },
+        "exporters/sflow",
+        "interfaces",
+        "snmp",
+      ],
     },
     {
       type: "category",

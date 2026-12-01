@@ -85,6 +85,8 @@ Other tasks (run `mise tasks` for the full list):
 | `mise run licenses` | Check that dependency licenses are compatible with Apache-2.0 |
 | `mise run db:up` / `db:down` | Start or stop the development databases |
 | `mise run db:reset` | Delete the development databases' data and start fresh |
+| `mise run docs:dev` | Preview the documentation site with live reload |
+| `mise run docs:build` | Build the documentation site into `site/build`, failing on broken links |
 
 The development databases use fixed credentials (`flowalyzer` /
 `flowalyzer`) and listen only on `127.0.0.1`.
@@ -105,6 +107,25 @@ DEV_CLICKHOUSE_HTTP_PORT = "8123"
 FLOWALYZER_POSTGRES_URL = "postgres://flowalyzer:flowalyzer@127.0.0.1:5432/flowalyzer?sslmode=disable"
 FLOWALYZER_CLICKHOUSE_URL = "clickhouse://flowalyzer:flowalyzer@127.0.0.1:9000/flowalyzer"
 ```
+
+### Documentation
+
+User documentation is plain Markdown in `docs/`, readable on GitHub and
+published at <https://jlbyh2o.github.io/Flowalyzer/> by the Docs workflow
+on every push to `master`. The site is built with
+[Docusaurus](https://docusaurus.io/); its configuration is in `site/`.
+
+- Link between pages with relative paths to the `.md` files, such as
+  `[Settings](settings.md#storage)`. They work on GitHub and on the site, and
+  a link to a missing page or heading fails the build.
+- Each page starts with a `# Heading`, which is its title.
+- To add a page to the site's navigation, add its file name to
+  `site/sidebars.ts`, and list it in `docs/README.md`.
+- Screenshots go in `docs/images/` as WebP, in a light and a dark version
+  marked with `#gh-light-mode-only` and `#gh-dark-mode-only`, so GitHub and
+  the site show the one that matches the reader's theme. Use only
+  documentation addresses (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24,
+  2001:db8::/32) and made-up names.
 
 ### Database migrations
 
