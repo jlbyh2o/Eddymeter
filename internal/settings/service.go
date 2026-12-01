@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
+
+	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
 )
 
 // Store persists settings as JSON values by key.
@@ -52,6 +55,9 @@ func (e *ApplyError) Unwrap() error { return e.Err }
 // Options configures a Service.
 type Options struct {
 	Store Store
+	// Secrets encrypts secret settings, such as a MaxMind license key. If
+	// it is nil, secrets can't be saved and saved ones are ignored.
+	Secrets *secrets.Box
 	// Logger defaults to slog.Default().
 	Logger *slog.Logger
 }
@@ -60,6 +66,7 @@ type Options struct {
 // concurrent use.
 type Service struct {
 	store Store
+	box   *secrets.Box
 	log   *slog.Logger
 
 	// updateMu serializes changes, including applying and notifying.
@@ -80,6 +87,7 @@ func New(opts Options) *Service {
 	}
 	return &Service{
 		store:       opts.Store,
+		box:         opts.Secrets,
 		log:         opts.Logger.With(slog.String("component", "settings")),
 		subscribers: map[int]func(old, next Settings){},
 		cur:         Defaults(),
@@ -106,7 +114,7 @@ func (s *Service) Load(ctx context.Context) error {
 			continue
 		}
 		candidate := loaded.Clone()
-		err := json.Unmarshal(raw, f.ptr(&candidate))
+		err := s.decode(f, raw, &candidate)
 		msg := ""
 		if err == nil {
 			msg = f.normalize(&candidate)
@@ -201,9 +209,50 @@ func (s *Service) SetCollection(ctx context.Context, c Collection) (Settings, er
 	})
 }
 
-// SetReferenceData changes the reference data section.
+// SetReferenceData changes the reference data section. An empty account ID,
+// license key, or token of the selected source keeps the saved one, so
+// clients never need to know the secrets to change other settings. The
+// credentials of the other sources are deleted, so choosing another source
+// is how they are removed.
 func (s *Service) SetReferenceData(ctx context.Context, r ReferenceData) (Settings, error) {
-	return s.update(ctx, referenceDataFields, func(st *Settings) { st.ReferenceData = r })
+	return s.update(ctx, referenceDataFields, func(st *Settings) {
+		st.ReferenceData = r.withSaved(st.ReferenceData)
+	})
+}
+
+// ReferenceDataFor returns the reference data settings that
+// SetReferenceData would save for r, without saving them: empty
+// credentials are filled in from the saved ones, and the values are
+// checked. It is for testing credentials before saving them.
+func (s *Service) ReferenceDataFor(r ReferenceData) (ReferenceData, error) {
+	next := s.Get()
+	next.ReferenceData = r.withSaved(next.ReferenceData)
+	if err := normalizeFields(&next, referenceDataFields); err != nil {
+		return ReferenceData{}, err
+	}
+	return next.ReferenceData, nil
+}
+
+// withSaved returns r with the empty credentials of its source taken from
+// saved, and without the other sources' credentials.
+func (r ReferenceData) withSaved(saved ReferenceData) ReferenceData {
+	keep := func(v *string, old string) {
+		if strings.TrimSpace(*v) == "" {
+			*v = old
+		}
+	}
+	switch strings.TrimSpace(r.GeoSource) {
+	case GeoSourceMaxMind:
+		keep(&r.MaxMindAccountID, saved.MaxMindAccountID)
+		keep(&r.MaxMindLicenseKey, saved.MaxMindLicenseKey)
+		r.IPinfoToken = ""
+	case GeoSourceIPinfo:
+		keep(&r.IPinfoToken, saved.IPinfoToken)
+		r.MaxMindAccountID, r.MaxMindLicenseKey = "", ""
+	default:
+		r.MaxMindAccountID, r.MaxMindLicenseKey, r.IPinfoToken = "", "", ""
+	}
+	return r
 }
 
 // SetExport changes the export section.
@@ -249,9 +298,10 @@ func (s *Service) update(ctx context.Context, fields []field, change func(*Setti
 
 	values := make(map[string]json.RawMessage, len(fields))
 	for _, f := range fields {
-		raw, err := json.Marshal(f.ptr(&next))
+		raw, err := s.encode(f, &next)
 		if err != nil {
-			return old, err // Not reached: the values are plain data.
+			s.undo(ctx, s.appliers, old, next)
+			return old, err
 		}
 		values[f.key] = raw
 	}
@@ -277,4 +327,59 @@ func (s *Service) undo(ctx context.Context, applied []Applier, old, next Setting
 			s.log.Error("could not undo part of a failed settings change", slog.Any("error", err))
 		}
 	}
+}
+
+// sealedValue is how a secret setting is stored: encrypted, and bound to
+// its key so it can't be copied to another one.
+type sealedValue struct {
+	Sealed []byte `json:"sealed"`
+}
+
+// encode returns the stored form of a field of st.
+func (s *Service) encode(f field, st *Settings) (json.RawMessage, error) {
+	if !f.secret {
+		return json.Marshal(f.ptr(st))
+	}
+	plain := *f.ptr(st).(*string)
+	if plain == "" {
+		return json.Marshal("")
+	}
+	if s.box == nil {
+		return nil, fmt.Errorf("save setting %s: no encryption key for secrets", f.key)
+	}
+	sealed, err := s.box.Seal([]byte(plain), secretLabel(f.key))
+	if err != nil {
+		return nil, fmt.Errorf("save setting %s: %w", f.key, err)
+	}
+	return json.Marshal(sealedValue{Sealed: sealed})
+}
+
+// decode reads the stored form of a field into st.
+func (s *Service) decode(f field, raw json.RawMessage, st *Settings) error {
+	if !f.secret {
+		return json.Unmarshal(raw, f.ptr(st))
+	}
+	var empty string
+	if json.Unmarshal(raw, &empty) == nil && empty == "" {
+		*f.ptr(st).(*string) = ""
+		return nil
+	}
+	var v sealedValue
+	if err := json.Unmarshal(raw, &v); err != nil || len(v.Sealed) == 0 {
+		return errors.New("not an encrypted value")
+	}
+	if s.box == nil {
+		return errors.New("no encryption key for secrets")
+	}
+	plain, err := s.box.Open(v.Sealed, secretLabel(f.key))
+	if err != nil {
+		return fmt.Errorf("decrypt: %w", err)
+	}
+	*f.ptr(st).(*string) = string(plain)
+	return nil
+}
+
+// secretLabel is the associated data a secret setting is sealed with.
+func secretLabel(key string) []byte {
+	return []byte("setting:" + key)
 }

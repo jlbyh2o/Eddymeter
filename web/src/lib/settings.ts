@@ -18,7 +18,7 @@ export interface Settings {
     /** UDP listen addresses for sFlow, such as ":6343"; may be empty. */
     sflow_listen_addrs: string[];
   };
-  reference_data: { geo_source: string };
+  reference_data: ReferenceDataSettings;
   export: { raw_row_cap: number };
   /** Whether to check GitHub for a new release about once a day. */
   updates: { check: boolean };
@@ -27,6 +27,31 @@ export interface Settings {
 }
 
 export type SettingsSection = keyof Settings;
+
+/**
+ * Where AS and country data comes from. The server never returns the
+ * MaxMind license key or the IPinfo token, only whether each is set.
+ */
+export interface ReferenceDataSettings {
+  /** One of the limits' geo_sources, such as "dbip-lite". */
+  geo_source: string;
+  maxmind_account_id: string;
+  maxmind_license_key_set: boolean;
+  ipinfo_token_set: boolean;
+}
+
+/** What the reference data form sends: an empty secret keeps the saved one. */
+export interface ReferenceDataInput {
+  geo_source: string;
+  maxmind_account_id: string;
+  maxmind_license_key: string;
+  ipinfo_token: string;
+}
+
+/** The value each settings section is saved with. */
+export type SettingsInput = Omit<Settings, "reference_data"> & {
+  reference_data: ReferenceDataInput;
+};
 
 export interface GeoSource {
   id: string;
@@ -86,7 +111,7 @@ const sectionPaths: Record<SettingsSection, string> = {
 /** Saves one settings section and returns the resulting settings. */
 export function updateSettings<S extends SettingsSection>(
   section: S,
-  value: Settings[S],
+  value: SettingsInput[S],
 ): Promise<SettingsResponse> {
   return apiFetch<SettingsResponse>(`/api/settings/${sectionPaths[section]}`, {
     method: "PUT",
@@ -95,6 +120,25 @@ export function updateSettings<S extends SettingsSection>(
 }
 
 export const referenceDataQueryKey = ["reference-data"] as const;
+
+/** The outcome of testing an AS and country source's credentials. */
+export interface CredentialTest {
+  ok: boolean;
+  /** The source refused the credentials, rather than could not be reached. */
+  rejected?: boolean;
+  message?: string;
+}
+
+/**
+ * Checks that an AS and country source accepts the credentials, without
+ * saving them. Empty ones are taken from the saved settings.
+ */
+export function testReferenceDataCredentials(input: ReferenceDataInput): Promise<CredentialTest> {
+  return apiFetch<CredentialTest>("/api/settings/reference-data/test", {
+    method: "POST",
+    body: input,
+  });
+}
 
 /** Asks the server to look for newer reference data now. */
 export function checkReferenceData(): Promise<ReferenceData> {

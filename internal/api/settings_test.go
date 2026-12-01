@@ -3,11 +3,15 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
+	"github.com/jlbyh2o/Flowalyzer/internal/secrets"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings"
 	"github.com/jlbyh2o/Flowalyzer/internal/settings/settingstest"
 )
@@ -16,7 +20,11 @@ import (
 // with the settings API, and the settings service.
 func setupSettings(t *testing.T, info ServerInfo, extra ...Option) (admin, viewer *client, svc *settings.Service) {
 	t.Helper()
-	svc = settings.New(settings.Options{Store: settingstest.NewStore(), Logger: slog.New(slog.DiscardHandler)})
+	box, err := secrets.NewBox(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc = settings.New(settings.Options{Store: settingstest.NewStore(), Secrets: box, Logger: slog.New(slog.DiscardHandler)})
 	if err := svc.Load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +82,7 @@ func TestSettingsAPI(t *testing.T) {
 		t.Errorf("default settings = %+v", body.Settings)
 	}
 	if body.Limits.MaxFlowRetentionDays != 365 || body.Limits.MaxHourlyRetentionDays != 3650 ||
-		body.Limits.MinHourlyRetentionDays != 7 || len(body.Limits.GeoSources) != 1 {
+		body.Limits.MinHourlyRetentionDays != 7 || len(body.Limits.GeoSources) != 3 {
 		t.Errorf("limits = %+v", body.Limits)
 	}
 	s := body.Server
@@ -196,4 +204,87 @@ func TestSettingsUpdatesKeepsAMissingField(t *testing.T) {
 		t.Error("the update check is still on")
 	}
 	expectStatus(t, admin.do(http.MethodPut, "/api/settings/updates", `{"check":"yes"}`), http.StatusBadRequest)
+}
+
+func TestReferenceDataSettingsAPI(t *testing.T) {
+	var tested []settings.ReferenceData
+	info := ServerInfo{
+		TestGeoCredentials: func(_ context.Context, rd settings.ReferenceData) error {
+			tested = append(tested, rd)
+			switch rd.IPinfoToken {
+			case "badtoken":
+				return fmt.Errorf("wrapped: %w", refdata.ErrRejected)
+			case "offline":
+				return errors.New("dial tcp: no route to host")
+			}
+			return nil
+		},
+	}
+	admin, viewer, svc := setupSettings(t, info)
+
+	// The secrets are saved but never returned.
+	rec := admin.do(http.MethodPut, "/api/settings/reference-data",
+		`{"geo_source":"maxmind-geolite","maxmind_account_id":"123456","maxmind_license_key":"secret_key"}`)
+	expectStatus(t, rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), "secret_key") ||
+		!strings.Contains(rec.Body.String(), `"maxmind_license_key_set":true`) ||
+		!strings.Contains(rec.Body.String(), `"ipinfo_token_set":false`) {
+		t.Errorf("response = %s", rec.Body)
+	}
+	if got := svc.Get().ReferenceData.MaxMindLicenseKey; got != "secret_key" {
+		t.Errorf("saved key = %q", got)
+	}
+	if body := viewer.do(http.MethodGet, "/api/settings", "").Body.String(); strings.Contains(body, "secret_key") {
+		t.Errorf("settings reveal the key: %s", body)
+	}
+
+	// Leaving the key out keeps it.
+	expectStatus(t, admin.do(http.MethodPut, "/api/settings/reference-data",
+		`{"geo_source":"maxmind-geolite","maxmind_account_id":"654321"}`), http.StatusOK)
+	if got := svc.Get().ReferenceData; got.MaxMindLicenseKey != "secret_key" || got.MaxMindAccountID != "654321" {
+		t.Errorf("saved = %+v", got)
+	}
+
+	// A source without its credentials is rejected per field.
+	rec = admin.do(http.MethodPut, "/api/settings/reference-data", `{"geo_source":"ipinfo-lite"}`)
+	expectStatus(t, rec, http.StatusBadRequest)
+	if body := decode[settingsErrorResponse](t, rec); body.Fields["ipinfo_token"] == "" {
+		t.Errorf("error = %+v", body)
+	}
+
+	// Testing uses the saved key when none is given, and saves nothing.
+	rec = admin.do(http.MethodPost, "/api/settings/reference-data/test", `{"geo_source":"maxmind-geolite"}`)
+	expectStatus(t, rec, http.StatusOK)
+	if body := decode[credentialTestResponse](t, rec); !body.OK {
+		t.Errorf("test = %+v", body)
+	}
+	if len(tested) != 1 || tested[0].MaxMindLicenseKey != "secret_key" || tested[0].MaxMindAccountID != "654321" {
+		t.Errorf("tested = %+v", tested)
+	}
+	rec = admin.do(http.MethodPost, "/api/settings/reference-data/test", `{"geo_source":"ipinfo-lite","ipinfo_token":"badtoken"}`)
+	if body := decode[credentialTestResponse](t, rec); body.OK || !body.Rejected || body.Message == "" {
+		t.Errorf("test with a bad token = %+v", body)
+	}
+	rec = admin.do(http.MethodPost, "/api/settings/reference-data/test", `{"geo_source":"ipinfo-lite","ipinfo_token":"offline"}`)
+	if body := decode[credentialTestResponse](t, rec); body.OK || body.Rejected || !strings.Contains(body.Message, "no route") {
+		t.Errorf("test while offline = %+v", body)
+	}
+	expectStatus(t, admin.do(http.MethodPost, "/api/settings/reference-data/test", `{"geo_source":"ipinfo-lite"}`), http.StatusBadRequest)
+	if got := svc.Get().ReferenceData; got.GeoSource != "maxmind-geolite" || got.IPinfoToken != "" {
+		t.Errorf("testing changed the settings: %+v", got)
+	}
+	expectStatus(t, viewer.do(http.MethodPost, "/api/settings/reference-data/test", `{"geo_source":"dbip-lite"}`), http.StatusForbidden)
+}
+
+func TestSettingsChangesHideReferenceDataSecrets(t *testing.T) {
+	old := settings.Defaults()
+	next := old
+	next.ReferenceData = settings.ReferenceData{
+		GeoSource: settings.GeoSourceMaxMind, MaxMindAccountID: "123456", MaxMindLicenseKey: "secret_key",
+	}
+	got := strings.Join(settingsChanges(old, next), "; ")
+	if strings.Contains(got, "secret_key") || !strings.Contains(got, "maxmind_license_key_set changed") ||
+		!strings.Contains(got, "maxmind_account_id") {
+		t.Errorf("changes = %q", got)
+	}
 }

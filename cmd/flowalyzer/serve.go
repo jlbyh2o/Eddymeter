@@ -74,7 +74,14 @@ func serve() error {
 	}
 	defer func() { _ = ch.Close() }()
 
-	appSettings := settings.New(settings.Options{Store: settings.NewPostgresStore(pg), Logger: logger})
+	// Secrets stored in PostgreSQL, such as TOTP keys, SNMP credentials,
+	// and reference data keys, are encrypted with a key kept in the data directory.
+	box, err := secrets.LoadOrCreateBox(filepath.Join(cfg.DataDir, secrets.KeyFile))
+	if err != nil {
+		return fmt.Errorf("load the encryption key: %w", err)
+	}
+
+	appSettings := settings.New(settings.Options{Store: settings.NewPostgresStore(pg), Secrets: box, Logger: logger})
 	if err := appSettings.Load(ctx); err != nil {
 		return err
 	}
@@ -104,8 +111,10 @@ func serve() error {
 		DataDir: cfg.DataDir,
 		Store:   refdata.NewPostgresStore(pg),
 		Logger:  logger,
+		Geo:     geoConfig(appSettings.Get().ReferenceData),
 	})
 	refs.Load(ctx)
+	appSettings.Subscribe(func(_, next settings.Settings) { refs.SetGeoConfig(geoConfig(next.ReferenceData)) })
 	refsDone := make(chan struct{})
 	go func() {
 		defer close(refsDone)
@@ -129,12 +138,6 @@ func serve() error {
 	})
 	go updateChecker.Run(ctx)
 
-	// Secrets stored in PostgreSQL, such as TOTP keys and SNMP credentials,
-	// are encrypted with a key kept in the data directory.
-	box, err := secrets.LoadOrCreateBox(filepath.Join(cfg.DataDir, secrets.KeyFile))
-	if err != nil {
-		return fmt.Errorf("load the encryption key: %w", err)
-	}
 	authn, err := auth.NewService(auth.NewPostgresStore(pg), auth.Options{Logger: logger, Secrets: box})
 	if err != nil {
 		return err
@@ -282,6 +285,9 @@ func serve() error {
 			FlowListening:      ingestPipeline.Listening,
 			FlowListenProblems: ingestPipeline.ListenProblems,
 			RetryFlowListen:    ingestPipeline.RetryListen,
+			TestGeoCredentials: func(ctx context.Context, rd settings.ReferenceData) error {
+				return refs.TestCredentials(ctx, geoConfig(rd))
+			},
 		}),
 		api.WithTLSCertificate(logger, certs),
 		api.WithSetupWizard(logger, setupWizard, &wizard.SystemChecker{
@@ -484,4 +490,14 @@ func logMigrations(logger *slog.Logger, database string, applied []int64) {
 		slog.String("database", database),
 		slog.Any("versions", applied),
 	)
+}
+
+// geoConfig returns the reference data manager's view of the settings.
+func geoConfig(rd settings.ReferenceData) refdata.GeoConfig {
+	return refdata.GeoConfig{
+		Source:            rd.GeoSource,
+		MaxMindAccountID:  rd.MaxMindAccountID,
+		MaxMindLicenseKey: rd.MaxMindLicenseKey,
+		IPinfoToken:       rd.IPinfoToken,
+	}
 }

@@ -1,10 +1,12 @@
 // Package settings holds the application settings that admins change in the
 // web UI: the organization's name and time zone, flow retention, the flow
-// listener addresses, the reference data source, the raw export row cap,
-// whether to check for new releases, and how long the audit log is kept.
+// listener addresses, the reference data source and its credentials, the raw
+// export row cap, whether to check for new releases, and how long the audit
+// log is kept.
 //
 // Settings are stored in PostgreSQL's settings table, one JSON value per key,
-// and cached in memory by a Service. Values that were never saved take their
+// and cached in memory by a Service. Secrets, such as a MaxMind license key,
+// are encrypted before they are stored. Values that were never saved take their
 // defaults. Each change is validated, applied to the running components (for
 // example, the flows table TTL or the collector's sockets), and only then
 // saved, so a change that can't take effect is rejected without being stored.
@@ -14,6 +16,7 @@
 package settings
 
 import (
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/netip"
@@ -26,6 +29,7 @@ import (
 
 	"github.com/jlbyh2o/Flowalyzer/internal/audit"
 	"github.com/jlbyh2o/Flowalyzer/internal/config"
+	"github.com/jlbyh2o/Flowalyzer/internal/refdata"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/clickhouse"
 	"github.com/jlbyh2o/Flowalyzer/internal/store/postgres"
 
@@ -107,9 +111,32 @@ func (c Collection) AllListenAddrs() []string {
 }
 
 // ReferenceData configures where AS and country data comes from.
+//
+// The license key and the token are secrets: they are stored encrypted and
+// never written as JSON. The JSON form says only whether each is set, as
+// maxmind_license_key_set and ipinfo_token_set.
 type ReferenceData struct {
 	// GeoSource names the AS and country data source; see GeoSources.
 	GeoSource string `json:"geo_source"`
+	// MaxMindAccountID is the numeric MaxMind account ID, needed with the
+	// license key for MaxMind GeoLite downloads.
+	MaxMindAccountID string `json:"maxmind_account_id"`
+	// MaxMindLicenseKey is the MaxMind license key.
+	MaxMindLicenseKey string `json:"-"`
+	// IPinfoToken is the IPinfo access token, needed for IPinfo Lite
+	// downloads.
+	IPinfoToken string `json:"-"`
+}
+
+// MarshalJSON writes the settings without their secrets, saying instead
+// whether each is set.
+func (r ReferenceData) MarshalJSON() ([]byte, error) {
+	type plain ReferenceData
+	return json.Marshal(struct {
+		plain
+		MaxMindLicenseKeySet bool `json:"maxmind_license_key_set"`
+		IPinfoTokenSet       bool `json:"ipinfo_token_set"`
+	}{plain(r), r.MaxMindLicenseKey != "", r.IPinfoToken != ""})
 }
 
 // Export configures CSV exports.
@@ -137,13 +164,27 @@ type GeoSource struct {
 	Name string `json:"name"`
 }
 
-// GeoSourceDBIPLite is DB-IP's free Lite databases, which need no account.
-const GeoSourceDBIPLite = "dbip-lite"
+// AS and country data sources.
+const (
+	// GeoSourceDBIPLite is DB-IP's free Lite databases, which need no
+	// account.
+	GeoSourceDBIPLite = refdata.SourceDBIPLite
+	// GeoSourceMaxMind is MaxMind's free GeoLite databases, which need an
+	// account ID and license key.
+	GeoSourceMaxMind = refdata.SourceMaxMind
+	// GeoSourceIPinfo is IPinfo's free Lite database, which needs an
+	// access token.
+	GeoSourceIPinfo = refdata.SourceIPinfo
+)
 
 // GeoSources lists the supported AS and country data sources.
-var GeoSources = []GeoSource{
-	{ID: GeoSourceDBIPLite, Name: "DB-IP Lite"},
-}
+var GeoSources = func() []GeoSource {
+	var out []GeoSource
+	for _, src := range refdata.Sources() {
+		out = append(out, GeoSource{ID: src.ID, Name: src.Name})
+	}
+	return out
+}()
 
 // Limits.
 const (
@@ -155,6 +196,9 @@ const (
 	DefaultRawRowCap = 1_000_000
 	// MaxRawRowCap is the largest raw export row cap.
 	MaxRawRowCap = 100_000_000
+	// MaxCredentialLength is the longest MaxMind account ID, license key,
+	// or IPinfo token, in bytes.
+	MaxCredentialLength = 200
 	// MinFlowRetentionDays and MaxFlowRetentionDays bound flow retention.
 	MinFlowRetentionDays = 1
 	MaxFlowRetentionDays = clickhouse.MaxFlowRetentionDays
@@ -241,6 +285,8 @@ type field struct {
 	// repair, if set, fixes a saved value that is no longer valid, when a
 	// better fix than the default exists. It reports whether it changed s.
 	repair func(s *Settings) bool
+	// secret marks a string value that is stored encrypted.
+	secret bool
 }
 
 // Setting keys in the settings table.
@@ -252,6 +298,9 @@ const (
 	KeyFlowListenAddrs     = "flow_listen_addrs"
 	KeySFlowListenAddrs    = "sflow_listen_addrs"
 	KeyGeoSource           = "geo_source"
+	KeyMaxMindAccountID    = "maxmind_account_id"
+	KeyMaxMindLicenseKey   = "maxmind_license_key"
+	KeyIPinfoToken         = "ipinfo_token"
 	KeyRawExportRowCap     = "raw_export_row_cap"
 	KeyCheckForUpdates     = "check_for_updates"
 	KeyAuditRetentionDays  = "audit_retention_days"
@@ -344,6 +393,38 @@ var (
 				}
 				return ""
 			}},
+		// After geo_source: each is required by its source.
+		{key: KeyMaxMindAccountID, name: "maxmind_account_id",
+			ptr: func(s *Settings) any { return &s.ReferenceData.MaxMindAccountID },
+			normalize: func(s *Settings) string {
+				r := &s.ReferenceData
+				r.MaxMindAccountID = strings.TrimSpace(r.MaxMindAccountID)
+				switch {
+				case r.MaxMindAccountID == "" && r.GeoSource == GeoSourceMaxMind:
+					return "Enter your MaxMind account ID."
+				case r.MaxMindAccountID != "" && (!isDigits(r.MaxMindAccountID) || len(r.MaxMindAccountID) > 20):
+					return "The account ID is a number, shown on your MaxMind account page."
+				}
+				return ""
+			}},
+		{key: KeyMaxMindLicenseKey, name: "maxmind_license_key", secret: true,
+			ptr: func(s *Settings) any { return &s.ReferenceData.MaxMindLicenseKey },
+			normalize: func(s *Settings) string {
+				r := &s.ReferenceData
+				var msg string
+				r.MaxMindLicenseKey, msg = normalizeCredential(r.MaxMindLicenseKey, "license key",
+					r.GeoSource == GeoSourceMaxMind, "Enter your MaxMind license key.")
+				return msg
+			}},
+		{key: KeyIPinfoToken, name: "ipinfo_token", secret: true,
+			ptr: func(s *Settings) any { return &s.ReferenceData.IPinfoToken },
+			normalize: func(s *Settings) string {
+				r := &s.ReferenceData
+				var msg string
+				r.IPinfoToken, msg = normalizeCredential(r.IPinfoToken, "token",
+					r.GeoSource == GeoSourceIPinfo, "Enter your IPinfo access token.")
+				return msg
+			}},
 	}
 	exportFields = []field{
 		{key: KeyRawExportRowCap, name: "raw_row_cap",
@@ -384,6 +465,21 @@ func normalizeFields(s *Settings, fields []field) error {
 		return &ValidationError{Fields: errs}
 	}
 	return nil
+}
+
+// normalizeCredential checks a license key or token, which is required if
+// needed is true.
+func normalizeCredential(v, what string, needed bool, missing string) (string, string) {
+	v = strings.TrimSpace(v)
+	switch {
+	case v == "" && needed:
+		return v, missing
+	case len(v) > MaxCredentialLength:
+		return v, fmt.Sprintf("The %s is too long.", what)
+	case strings.ContainsFunc(v, func(r rune) bool { return r > unicode.MaxASCII || !unicode.IsPrint(r) || unicode.IsSpace(r) }):
+		return v, fmt.Sprintf("The %s can't contain spaces or special characters.", what)
+	}
+	return v, ""
 }
 
 func normalizeName(name string) (string, string) {

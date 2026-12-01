@@ -12,8 +12,8 @@ import (
 
 // Dataset names.
 const (
-	DatasetASN     = "dbip-asn"
-	DatasetCountry = "dbip-country"
+	DatasetASN     = "asn"
+	DatasetCountry = "country"
 	DatasetIANA    = "iana"
 )
 
@@ -28,6 +28,9 @@ const (
 	StateOK State = "ok"
 	// StateOffline means the last update could not reach the internet.
 	StateOffline State = "offline"
+	// StateRejected means the source refused the configured credentials,
+	// or they are missing.
+	StateRejected State = "rejected"
 	// StateError means the last update failed for another reason, such as a
 	// missing or corrupt file.
 	StateError State = "error"
@@ -35,14 +38,19 @@ const (
 
 // Status describes one reference dataset.
 type Status struct {
-	// Name identifies the dataset: DatasetASN, DatasetCountry, or DatasetIANA.
+	// Name identifies the dataset: DatasetASN, DatasetCountry, or
+	// DatasetIANA.
 	Name string `json:"name"`
 	// Description says what the dataset provides.
 	Description string `json:"description"`
-	// Source names where the data comes from, such as "DB-IP Lite".
+	// Source names where the data comes from, such as "DB-IP Lite": the
+	// source of the loaded data, or if none is loaded, the configured one.
 	Source string `json:"source"`
+	// SourceID identifies the source, such as SourceDBIPLite or "iana".
+	SourceID string `json:"sourceId"`
 	// Version identifies the loaded data: a month (YYYY-MM) for DB-IP, a
-	// date (YYYY-MM-DD) for IANA. Empty when nothing is loaded.
+	// date (YYYY-MM-DD) for the other sources. Empty when nothing is
+	// loaded.
 	Version string `json:"version"`
 	// Loaded reports whether lookups can use the dataset. Lookups in a
 	// dataset that is not loaded return "unknown".

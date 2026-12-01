@@ -209,15 +209,60 @@ recorded in the [audit log](audit-log.md).
 | Setting | Default |
 |---|---|
 | AS and country source | DB-IP Lite |
+| MaxMind account ID and license key | none |
+| IPinfo access token | none |
 
-DB-IP Lite is free, needs no account, and is updated monthly. It is the only
-source for now; other sources may be added later.
+AS numbers, AS names, and countries come from one of three free sources:
+
+| Source | Needs | Updated | Flowalyzer checks |
+|---|---|---|---|
+| DB-IP Lite | nothing | monthly | every six hours from the start of each month until the new release is out |
+| MaxMind GeoLite | a free [MaxMind account](https://www.maxmind.com/en/geolite2/signup): its account ID and a license key | twice a week | daily, with a request that doesn't count against MaxMind's daily download limit |
+| IPinfo Lite | a free [IPinfo account](https://ipinfo.io/signup): its access token | daily | weekly, because checking means downloading the whole file (about 25 MB) |
+
+MaxMind downloads come from `download.maxmind.com`, which redirects to a
+Cloudflare R2 storage host; a firewall or proxy must allow both. IPinfo
+downloads come from `ipinfo.io`.
+
+The license key and the token are encrypted before they are stored in
+PostgreSQL, with the same key in `secret.key` that protects two-factor keys.
+If `secret.key` is lost or replaced, they can't be decrypted and must be
+entered again. The API never returns them: the settings say only whether
+each is set. Leave a field blank to keep the saved value. Saving another
+source deletes the saved credentials of the previous one; that is also how
+to remove them.
+
+**Test credentials** asks the chosen source whether it accepts the
+credentials in the form (or the saved ones, for blank fields) without saving
+them or downloading data. For MaxMind it checks the release date of the
+GeoLite ASN database; for IPinfo it asks for the first byte of the database.
+
+When you save a different source, Flowalyzer downloads its data at once in
+the background. The data in use stays in use until all of the new source's
+data has downloaded and checked out; then it is replaced, AS names update in
+reports, and the old source's files are deleted. If the download fails, for
+example because a key is wrong, the old data stays in use and the dataset
+status shows **Key rejected** or **Update failed** with the reason. A
+rejected key is tried again after six hours, or at once when you save new
+credentials or press **Check for updates now**.
+
+Each source requires an attribution wherever its data is shown, so the
+footer of every page shows the one for the data in use:
+
+| Source | License | Attribution |
+|---|---|---|
+| DB-IP Lite | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "IP Geolocation by DB-IP", linking to db-ip.com |
+| MaxMind GeoLite | [GeoLite End User License Agreement](https://www.maxmind.com/en/geolite2/eula) | "This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com." |
+| IPinfo Lite | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | "IP address data powered by IPinfo", linking to ipinfo.io |
+
+Each install downloads the data with its own account; Flowalyzer doesn't
+ship or redistribute any of it.
 
 The section lists each dataset (AS numbers, countries, and service and
-protocol names) with its version, status, and when it was last updated and
-checked. Flowalyzer checks for new data on its own; admins can press
-**Check for updates now** to check at once, for example after fixing the
-server's internet access. See [Architecture](architecture.md#reference-data)
+protocol names) with its source, version, status, and when it was last
+updated and checked. Flowalyzer checks for new data on its own; admins can
+press **Check for updates now** to check at once, for example after fixing
+the server's internet access. See [Architecture](architecture.md#reference-data)
 for how updates work offline.
 
 ## Export
@@ -275,12 +320,14 @@ The settings page uses these endpoints:
 | `PUT /api/settings/organization` | admins | `{"name": "Example Co", "time_zone": "America/Denver"}` |
 | `PUT /api/settings/retention` | admins | `{"flow_days": 30, "hourly_days": 365}`; without `hourly_days`, the hourly retention is kept |
 | `PUT /api/settings/collection` | admins | `{"listen_addrs": ["2055", "192.0.2.1:4739"], "sflow_listen_addrs": ["6343"]}`; without `sflow_listen_addrs`, the sFlow ports are kept. Every successful save, even an unchanged one, retries ports that could not be opened |
-| `PUT /api/settings/reference-data` | admins | `{"geo_source": "dbip-lite"}` |
+| `PUT /api/settings/reference-data` | admins | `{"geo_source": "maxmind-geolite", "maxmind_account_id": "123456", "maxmind_license_key": "…", "ipinfo_token": "…"}`; `geo_source` is `dbip-lite`, `maxmind-geolite`, or `ipinfo-lite`. An empty or missing account ID, key, or token of the chosen source keeps the saved one; the other sources' credentials are deleted. Responses never include the key or token, only `maxmind_license_key_set` and `ipinfo_token_set` |
+| `POST /api/settings/reference-data/test` | admins | The same body; checks the credentials without saving them. Returns `{"ok": true}`, or `{"ok": false, "rejected": true, "message": "…"}`, where `rejected` means the source refused them rather than couldn't be reached |
 | `PUT /api/settings/export` | admins | `{"raw_row_cap": 1000000}` |
 | `PUT /api/settings/updates` | admins | `{"check": true}`; without `check`, the setting is kept |
 | `PUT /api/settings/audit` | admins | `{"retention_days": 365}` |
 | `GET /api/updates` | admins | The running version and the latest release: `{"enabled": true, "current_version": "1.2.3", "development_build": false, "update_available": true, "latest_release": {"version": "1.3.0", "tag": "v1.3.0", "url": "https://github.com/…", "published_at": "…"}, "checked_at": "…"}` |
 | `GET /api/storage` | admins | Disk use, growth per day, free space, and the estimate for the saved retention (see below) |
+| `GET /api/reference-data` | anyone signed in | Each dataset's source, version, and status, and the configured AS and country source (`geoSource`); error messages are for admins only |
 | `POST /api/reference-data/check` | admins | Check for reference data updates now |
 | `GET /api/tls-certificate` | anyone signed in | The certificate in use, warnings, and upload limits |
 | `PUT /api/tls-certificate` | admins | `{"certificate": "-----BEGIN CERTIFICATE-----…", "private_key": "-----BEGIN PRIVATE KEY-----…"}` |

@@ -29,8 +29,10 @@ until you install your own, so your browser asks you to accept it first.
    it also estimates the disk space the retention needs; see
    [Storage](settings.md#storage). See [Settings](settings.md).
 5. **Reference data.** Flowalyzer downloads free AS and country data
-   (DB-IP Lite) and keeps it up to date. The step shows the download's
-   progress. Without internet access, it explains what is limited: AS
+   (DB-IP Lite, which needs no account) and keeps it up to date. You can
+   choose MaxMind GeoLite or IPinfo Lite instead, with your account's key or
+   token, and test it before saving. The step shows the download's
+   progress, and says so if the source rejects the key. Without internet access, it explains what is limited: AS
    numbers, network names, and countries show as unknown, and everything
    else works.
 6. **Add your first device.** The step shows this server's addresses and flow
