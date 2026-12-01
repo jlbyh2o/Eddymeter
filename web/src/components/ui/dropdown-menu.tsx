@@ -95,11 +95,19 @@ function DropdownMenuItem({
   );
 }
 
-/** A menu item that is a link, rendered as an `<a>` element. */
-function DropdownMenuLinkItem({ className, ...props }: MenuPrimitive.LinkItem.Props) {
+/**
+ * A menu item that is a link, rendered as an `<a>` element. Unlike Base UI's
+ * default, it closes the menu when clicked, as the other items do.
+ */
+function DropdownMenuLinkItem({
+  className,
+  closeOnClick = true,
+  ...props
+}: MenuPrimitive.LinkItem.Props) {
   return (
     <MenuPrimitive.LinkItem
       data-slot="dropdown-menu-item"
+      closeOnClick={closeOnClick}
       className={cn(dropdownMenuItemClassName, className)}
       {...props}
     />

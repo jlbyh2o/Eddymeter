@@ -22,12 +22,19 @@ configuration files to write.
 
 ## Install
 
-1. Make a directory for Flowalyzer and download `compose.yaml` into it:
+1. Make a directory for Flowalyzer, download `compose.yaml` from the
+   release you want to run, and pin that version in a `.env` file. Find the
+   latest version on the
+   [releases page](https://github.com/jlbyh2o/Flowalyzer/releases).
 
    ```sh
+   VERSION=1.2.3  # the release to install
    mkdir flowalyzer && cd flowalyzer
-   curl -fsSLO https://raw.githubusercontent.com/jlbyh2o/Flowalyzer/master/deploy/compose.yaml
+   curl -fsSLO "https://raw.githubusercontent.com/jlbyh2o/Flowalyzer/v$VERSION/deploy/compose.yaml"
+   echo "FLOWALYZER_VERSION=$VERSION" > .env
    ```
+
+   The compose file and the image then come from the same release.
 
 2. Start it:
 
@@ -67,19 +74,22 @@ FLOWALYZER_HTTP_PORT=9080
 
 Flowalyzer uses the host's network directly (`network_mode: host`), so it
 sees the real address of each router and switch that sends it flows; that
-address is how it tells devices apart. PostgreSQL and ClickHouse listen
-only on `127.0.0.1`.
+address is how it tells devices apart. For the same reason, PostgreSQL and
+ClickHouse listen on the host, but only on `127.0.0.1`, on ports 15432 and
+19000. If another program already uses one of them, choose others in
+`.env`:
+
+```sh
+FLOWALYZER_POSTGRES_PORT=25432
+FLOWALYZER_CLICKHOUSE_PORT=29000
+```
 
 ## Choosing a version
 
-Without a `.env` file, Compose runs the `latest` release. To stay on a
-specific version, set it in `.env`:
-
-```sh
-FLOWALYZER_VERSION=1.2.3
-```
-
-See [Upgrading](upgrading.md) for moving to a new release.
+`FLOWALYZER_VERSION` in `.env` sets the release Compose runs. Without it,
+Compose runs the `latest` release, which can be newer than your
+`compose.yaml`; pinning the version keeps the two in step. See
+[Upgrading](upgrading.md) for moving to a new release.
 
 ## Where data is kept
 
