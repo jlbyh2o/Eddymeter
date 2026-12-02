@@ -263,8 +263,13 @@ above works on Plus as well.
 
 ## Sources
 
-This guide is **based on vendor documentation for pfSense CE 2.9.2 and
-untested**. It follows:
+The flow export settings were **tested in a virtual machine on pfSense CE
+2.9.2** (softflowd package 1.2.6_4): softflowd runs one instance on the LAN
+as `-i 1:vtnet1`, and with **Direction from → Addresses** downloads and
+uploads are recorded once each, with the LAN host as the internal host.
+Flows a device exports before it is approved aren't stored, so approve the
+firewall before checking totals. The SNMP steps and pfSense Plus follow the
+documentation below and are untested. It follows:
 
 - [Exporting NetFlow with softflowd](https://docs.netgate.com/pfsense/en/latest/recipes/netflow-with-softflowd.html)
   and the [package list](https://docs.netgate.com/pfsense/en/latest/packages/package-list.html)
