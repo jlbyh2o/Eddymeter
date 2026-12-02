@@ -49,5 +49,5 @@ export const pfsense: StepsGuide = {
   docs: "exporters/pfsense",
   // softflowd reports the captured interface as both input and output.
   directionFrom: "addresses",
-  verification: { status: "vendor-docs", versions: "pfSense CE 2.9.2" },
+  verification: { status: "vm", versions: "pfSense CE 2.9.2" },
 };
