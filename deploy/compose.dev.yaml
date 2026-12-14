@@ -21,7 +21,7 @@ services:
       retries: 30
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.11.6.4@sha256:75d29438e179971ced4dddf72e3afcf04a45862e98b51b7bb2017b76075155ee
+    image: clickhouse/clickhouse-server:26.11.17.11@sha256:2a9d1396c9638925f41b8b317c768ab9454fa42319ea543e67018c7f2c8b9d68
     environment:
       CLICKHOUSE_USER: eddymeter
       CLICKHOUSE_PASSWORD: eddymeter
