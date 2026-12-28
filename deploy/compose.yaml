@@ -46,7 +46,7 @@ services:
     restart: unless-stopped
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.11.6.4@sha256:75d29438e179971ced4dddf72e3afcf04a45862e98b51b7bb2017b76075155ee
+    image: clickhouse/clickhouse-server:26.12.7.8@sha256:66f19bae0ad009625f8b474cf0946ab483b7b74303e4e7db310e1e477f12e050
     environment:
       CLICKHOUSE_USER: eddymeter
       CLICKHOUSE_DB: eddymeter
